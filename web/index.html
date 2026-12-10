@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<!--
+  Cuadrilla: tablero de escritorio que reparte tareas entre sesiones de Claude Code ("empleados").
+  Uso: instalar el artifact como app desde la app de escritorio de Claude y conceder acceso completo.
+  Cada tarea corre `claude -p` en la carpeta de su proyecto; las consultas suben empleado -> líder -> PM -> persona,
+  y las acciones que piden aprobación se bloquean y llegan a la bandeja. Estado y logs en ~/.cuadrilla.
+  Si la ventana se cierra, lo que estaba corriendo queda interrumpido y se reanuda con su sesión.
+  Diseño: sala de control; banda negra de lecturas, tablero en gris acero, rojo de alarma solo para lo que espera a la persona.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuadrilla</title>
+<meta name="claude:search" content="App de escritorio para coordinar sesiones de Claude Code como una cuadrilla de empleados. Cada tarea se asigna a un rol y corre en su proyecto; las consultas suben por un líder y un PM hasta la persona, que aprueba o responde desde una bandeja; un orquestador recibe pedidos en texto y los convierte en tareas. Tablero kanban con columnas de estado y medidor de uso del plan, en gris acero con acento rojo, como un panel de sala de control.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access","notifications","menu-bar"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#20252a);--well:light-dark(#eef1f3,#191d21);--ink:light-dark(#0b0d0f,#e9edf0);--mute:light-dark(#56616b,#9aa6b0);--line:light-dark(#b7c0c8,#343c43);--chip:light-dark(#e3e8ec,#2a3137);--run:light-dark(#1f5fae,#7ab0ff);--red:#e8251a;--redbg:light-dark(#fde8e6,#3b1a17)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{height:100%}
+body{margin:0;height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:'Inter Tight',Inter,sans-serif;letter-spacing:-.02em;margin:0}
+button{font:600 14px Inter,system-ui,sans-serif;min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--run);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button.pri{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+input,textarea,select{font:16px Inter,system-ui,sans-serif;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--well);color:var(--ink)}
+textarea{resize:vertical}
+code,.mono{font:13px/1.45 ui-monospace,Consolas,monospace}
+.top{background:#0b0d0f;color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;padding:12px max(2vw,16px)}
+.brand{display:flex;align-items:center;gap:10px;font:700 24px/1 'Inter Tight',Inter,sans-serif;letter-spacing:-.02em}
+.brand img{width:30px;height:30px}
+#ro{display:flex;flex-wrap:wrap;gap:8px 26px;flex:1}
+.mt span{display:block;font-size:12px;color:#9aa6b0}
+.mt b{font:600 22px/1.15 'Inter Tight',Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mt small{font-size:14px;color:#9aa6b0}
+.mt.al b{color:#ff4a3d}
+.mt i{display:block;width:110px;height:4px;background:#2c3339;margin-top:5px}
+.mt s{display:block;height:100%;background:#d5dbe0;text-decoration:none}
+.mt s.hot{background:var(--red)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.cmd{flex:1 1 260px;max-width:560px}
+.cmd input{background:#161b20;border-color:#3a434b;color:#fff;font-size:15px;padding:8px 12px}
+.cmd input::placeholder{color:#8a96a0}
+#oq{position:fixed;top:0;right:0;bottom:0;width:min(660px,100%);background:var(--bg);box-shadow:-14px 0 40px rgb(0 0 0/.3);display:grid;grid-template-rows:auto minmax(0,1fr) auto;z-index:5}
+.oqh{background:#0b0d0f;color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 22px}
+.oqh h2{font-size:24px;flex:1}
+.oqh label{font-size:13.5px;display:flex;gap:6px;align-items:center;color:#d5dbe0}
+.oqh input{width:16px;height:16px}
+.oqh button{background:transparent;color:#fff;border-color:#3a434b}
+#oql{overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:10px}
+.om{max-width:88%;border-radius:12px;padding:10px 14px;font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.om.vos{align-self:flex-end;background:var(--ink);color:var(--panel)}
+.om.orq{align-self:flex-start;background:var(--panel);border:1px solid var(--line);display:grid;gap:8px;white-space:normal}
+.om.orq>b{font-size:12.5px;color:var(--mute)}
+.om.orq p{margin:0;white-space:pre-wrap}
+.om.err{border-color:var(--red)}
+.plan{margin:0;padding:10px 12px 10px 30px;display:grid;gap:5px;font-size:14px;background:var(--well);border-radius:8px}
+.plan li.ok{color:var(--run)}
+.plan li.no{color:var(--red)}
+.plan small{display:block;font-size:12.5px}
+#oqf{display:flex;gap:8px;padding:12px 22px;border-top:1px solid var(--line);background:var(--panel);align-items:flex-end}
+#oqf button{flex:none}
+.top button{background:transparent;color:#fff;border-color:#3a434b}
+.top button:hover{border-color:#fff}
+.top button.pri{background:var(--red);border-color:var(--red)}
+.strip p.diag{flex:1 1 100%;font:11px ui-monospace,monospace;opacity:.6;margin:4px 0 0}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px max(2vw,16px);background:var(--panel);border-bottom:1px solid var(--line)}
+.strip p{margin:0;flex:1 1 320px}
+#aviso{background:var(--redbg)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px}
+#izq{display:flex;flex-direction:column;min-height:0}
+#pf{display:flex;gap:6px;padding:12px max(2vw,16px) 0;overflow-x:auto;flex:none}
+#pf button{min-height:34px;font-size:13.5px;font-weight:500;border-radius:99px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;padding:0 12px}
+#pf button i{width:9px;height:9px;border-radius:50%;background:var(--pc,var(--mute))}
+#pf button span{color:var(--mute);font-variant-numeric:tabular-nums}
+#pf button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+#pf button.on span{color:inherit;opacity:.7}
+#board{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(208px,1fr);gap:10px;padding:12px max(2vw,16px) 16px;overflow:auto;align-items:start}
+.col{display:flex;flex-direction:column;gap:6px;min-height:0;background:color-mix(in srgb,var(--panel) 35%,transparent);border-radius:10px;padding:8px}
+.col h2{border-bottom-color:var(--cc,var(--ink))!important;border-bottom-width:3px!important}
+.col h2 i{width:8px;height:8px;border-radius:50%;background:var(--cc,var(--ink));margin-right:7px;display:inline-block}
+.col h2 b{font-weight:inherit;flex:1;display:flex;align-items:center}
+.col.hecha .card{opacity:.72}
+.col h2,#inbox h2{font-size:15px;display:flex;justify-content:space-between;align-items:baseline;padding:0 2px 4px;border-bottom:2px solid var(--ink)}
+.col h2 span,#inbox h2 span{font-variant-numeric:tabular-nums;color:var(--mute)}
+.card{display:grid;gap:3px;width:100%;text-align:left;padding:7px 10px 8px;min-height:0;font-weight:400;border-radius:6px;border-left:4px solid var(--pc)}
+.card.on{outline:2px solid var(--ink);outline-offset:-1px}
+.cp{display:flex;align-items:baseline;gap:8px;font-size:12.5px;font-weight:600;color:color-mix(in srgb,var(--pc) 72%,var(--ink))}
+.cp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp time{margin-left:auto;font-weight:400;color:var(--mute);white-space:nowrap}
+.ct{font-weight:600;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cm{font-size:13px;color:var(--mute)}
+.cf{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;margin-top:2px}
+.ag{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.ag svg,.cl svg{width:13px;height:13px;flex:none}
+.tg{font-size:12.5px;color:var(--mute);white-space:nowrap}
+.cf .bd{margin-left:auto}
+.cl{display:flex;align-items:center;gap:6px;font:12.5px/1.4 ui-monospace,Consolas,monospace;color:var(--run);overflow:hidden;white-space:nowrap}
+.cl span{overflow:hidden;text-overflow:ellipsis}
+.tm{font-size:12.5px;color:var(--mute);white-space:nowrap}
+.bd{display:inline-flex;align-items:center;font:600 12px Inter,sans-serif;padding:1px 8px;border-radius:99px;background:var(--chip);white-space:nowrap}
+.bd.run{color:var(--run)}
+.bd.run::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px;animation:lat 1.4s infinite}
+.bd.al{background:var(--red);color:#fff}
+@keyframes lat{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.bd.run::before{animation:none}}
+.vac{color:var(--mute);font-size:13.5px;margin:4px 2px}
+#inbox{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+#inbox.hay{box-shadow:inset 0 4px 0 var(--red)}
+#inbox h3{font-size:14px;color:var(--mute);margin-top:8px}
+.ec{border:1px solid var(--line);border-left:4px solid var(--red);border-radius:8px;padding:12px;display:grid;gap:8px;background:var(--panel)}
+.eh{all:unset;cursor:pointer;font-size:13px;color:var(--mute)}
+.eh:hover{color:var(--ink);text-decoration:underline}
+.eq{margin:0;font-weight:600;font-size:15px;line-height:1.35}
+.ex,.tr{margin:0;font-size:14px}
+.tr{color:var(--mute)}
+.cmd{display:block;background:var(--well);border:1px solid var(--line);border-radius:6px;padding:6px 8px;overflow-wrap:anywhere}
+.op{display:flex;flex-wrap:wrap;gap:6px}
+.op button{min-height:34px;font-weight:500;font-size:13.5px}
+.bt{display:flex;flex-wrap:wrap;gap:8px}
+.bt.end{justify-content:flex-end}
+.ruta{display:grid;gap:2px;text-align:left;width:100%;font-weight:400;padding:8px 10px;min-height:0}
+.ruta b{font-size:13px;color:var(--run)}
+.ruta small{color:var(--mute)}
+details summary{cursor:pointer;font-size:13.5px;color:var(--mute)}
+.pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;font-size:14px}
+#veil{position:fixed;inset:0;background:rgb(0 0 0/.38);z-index:4}
+#dw{position:fixed;top:0;right:0;bottom:0;width:min(1060px,100%);background:var(--bg);box-shadow:-14px 0 40px rgb(0 0 0/.3);display:grid;grid-template-rows:auto minmax(0,1fr) auto;z-index:5}
+#dwh{background:#0b0d0f;color:#fff;padding:16px 22px 0;display:grid;gap:10px}
+.dt{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.dt h2{font-size:clamp(22px,2.6vw,30px);line-height:1.1;text-wrap:balance}
+.x{min-width:40px;padding:0;font-size:20px}
+#dwh button{background:transparent;color:#fff;border-color:#3a434b}
+#dwh button:hover{border-color:#fff}
+#dwh button.pri{background:var(--red);border-color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.pn{color:color-mix(in srgb,var(--pc) 55%,#fff)}
+.crew{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cw{display:flex;gap:10px;align-items:flex-start;background:#161b20;border:1px solid #2c3339;border-radius:8px;padding:8px 10px}
+.cw i{flex:none;width:36px;height:36px;border-radius:8px;display:grid;place-items:center;background:#22292f;color:#d5dbe0}
+.cw i svg{width:19px;height:19px}
+.cw span{display:block;font-size:12px;color:#9aa6b0}
+.cw b{display:block;font:600 17px/1.2 'Inter Tight',Inter,sans-serif}
+.cw small{font-size:12.5px;color:#9aa6b0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.chip{font-size:13px;padding:3px 10px;border-radius:99px;background:#22292f;color:#d5dbe0;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin:4px -22px 0}
+.st{padding:8px 10px 10px 22px;font-size:12.5px;color:#7d8891;border-top:4px solid #2c3339}
+.st.ok{color:#d5dbe0;border-color:#d5dbe0}
+.st.now{color:#fff;border-color:#7ab0ff;font-weight:600}
+.st.now.al{border-color:var(--red)}
+#dwb{overflow:auto;padding:18px 22px;display:grid;gap:16px;align-content:start}
+.vis{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:8px;align-content:start}
+.pan h3{font-size:14px;color:var(--mute)}
+.chain{display:flex;align-items:flex-start;padding-top:4px}
+.nd{flex:none;width:78px;display:grid;justify-items:center;gap:3px;text-align:center}
+.nd i{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--chip);color:var(--mute);border:2px solid var(--line)}
+.nd i svg{width:22px;height:22px}
+.nd b{font-size:13.5px}
+.nd small{font-size:12px;color:var(--mute);line-height:1.25}
+.nd.pas i{background:var(--panel);color:var(--ink);border-color:var(--ink)}
+.nd.now i{background:var(--run);border-color:var(--run);color:#fff}
+.nd.now.al i{background:var(--red);border-color:var(--red)}
+.nd.now b{color:var(--run)}
+.nd.now.al b{color:var(--red)}
+.nd.pulse i{animation:lat 1.4s infinite}
+.ln{flex:1;height:2px;background:var(--line);margin-top:24px}
+.ln.pas{background:var(--ink)}
+.cap{margin:4px 0 0;font-size:14.5px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-content:start}
+.tl{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tl b{display:block;font:600 26px/1.1 'Inter Tight',Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl span{font-size:12.5px;color:var(--mute)}
+#tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);overflow-x:auto}
+#tabs button{border:0;border-radius:6px 6px 0 0;background:transparent;font-weight:500;white-space:nowrap}
+#tabs button.on{background:var(--ink);color:var(--panel)}
+#tabs button span{margin-left:6px;opacity:.6;font-variant-numeric:tabular-nums}
+#dwt{display:grid;gap:12px}
+.fil{display:flex;flex-wrap:wrap;gap:6px}
+.fil button{min-height:34px;font-size:13.5px;font-weight:500;border-radius:99px}
+.fil button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.mas{justify-self:start}
+.tml{list-style:none;margin:0;padding:0;position:relative}
+.tml::before{content:'';position:absolute;left:15px;top:8px;bottom:8px;width:2px;background:var(--line)}
+.ev{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;padding:5px 0}
+.ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);color:var(--mute);position:relative}
+.ic svg{width:16px;height:16px}
+.ev.edit .ic{color:var(--run);border-color:var(--run)}
+.ev.cmd .ic{color:var(--ink);border-color:var(--ink)}
+.ev.txt .ic,.ev.yo .ic{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.ev.den .ic,.ev.bad .ic{background:var(--red);color:#fff;border-color:var(--red)}
+.eb{padding-top:5px;display:grid;gap:2px}
+.erow{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}
+.erow b{font-size:14px}
+.erow code{color:var(--mute);overflow-wrap:anywhere}
+.erow time{margin-left:auto;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.msg{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;margin-top:4px}
+.ev.yo .msg{background:var(--chip);border-color:transparent}
+.turno{list-style:none;display:flex;align-items:center;gap:10px;margin:16px 0 4px 44px;font:600 13px Inter,sans-serif;color:var(--mute)}
+.turno::after{content:'';flex:1;height:1px;background:var(--line)}
+.ev pre,.code{margin:6px 0 0;padding:8px 10px;border-radius:6px;background:var(--panel);border:1px solid var(--line);font:12.5px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto}
+.ev pre.del{background:light-dark(#fdecea,#3a1d1b);border-color:light-dark(#f2b8b2,#6b2a25)}
+.ev pre.add{background:light-dark(#e9f4ed,#17301f);border-color:light-dark(#acd6b9,#2c5a3a)}
+.ev pre.bad{border-color:var(--red)}
+.lbl{margin:8px 0 0;font-size:12.5px;color:var(--mute)}
+.ftab{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.ftab table{width:100%;border-collapse:collapse}
+.ftab th,.ftab td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:middle}
+.ftab th{font-size:12.5px;color:var(--mute);font-weight:600}
+.ftab td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ftab tr:last-child td{border-bottom:0}
+.ftab button{min-height:34px;font-size:13px}
+.bar{display:flex;align-items:center;gap:8px}
+.bar i{display:block;height:8px;border-radius:4px;background:var(--run);min-width:2px}
+.qs{list-style:none;margin:4px 0 0;padding:0 0 0 14px;border-left:2px solid var(--line);display:grid;gap:6px}
+.qs li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;font-size:14px}
+.qs li b{font-size:13px;color:var(--mute)}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 14px;margin:0;font-size:13.5px}
+dt{color:var(--mute)}
+dd{margin:0;overflow-wrap:anywhere}
+.err{margin:0;background:var(--redbg);border-radius:6px;padding:8px 10px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+#dwf{display:flex;gap:8px;padding:12px 22px;border-top:1px solid var(--line);align-items:flex-end;background:var(--panel)}
+#dwf button{flex:none}
+dialog{width:min(600px,94vw);border:0;border-radius:10px;padding:0;background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+#dlgf{display:grid;gap:12px;padding:20px}
+#dlgf h2{font-size:24px}
+#dlgf h3{font-size:15px;margin-top:4px}
+#dlgf label{display:grid;gap:4px;font-size:13.5px;font-weight:600}
+#dlgf label.ck{display:flex;gap:8px;align-items:center;font-weight:500;font-size:14.5px}
+.ck input{width:18px;height:18px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.hint{margin:0;font-size:13.5px;color:var(--mute)}
+.pl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:6px 6px 6px 10px}
+.pl code{grid-column:1;color:var(--mute);overflow-wrap:anywhere}
+.pl button{grid-row:1/3;grid-column:2}
+.cands{display:grid;gap:4px;max-height:220px;overflow:auto}
+.cands code{color:var(--mute);overflow-wrap:anywhere}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:8px;font-size:14px;z-index:9;max-width:min(560px,92vw)}
+@media(max-width:900px){body{overflow:auto;display:block}main{display:flex;flex-direction:column}#inbox{border-left:0;border-bottom:1px solid var(--line)}#board{order:2;min-height:70vh}}
+@media(max-width:760px){.vis{grid-template-columns:1fr}.st{font-size:11.5px;padding:6px 4px 8px}.nd{width:62px}}
+@media(max-width:600px){.two,.three{grid-template-columns:1fr}.mt i{width:80px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img id="logo" alt="">Cuadrilla</div>
+  <div id="ro"></div>
+  <form id="cmdf" class="cmd" role="search"><input id="cmd" autocomplete="off" placeholder="Pedile algo al orquestador (Ctrl+K)" aria-label="Pedido al orquestador"></form>
+  <div class="acts"><button data-a="abrirOq">Orquestador</button><button data-a="proyectos">Proyectos</button><button data-a="ajustes">Ajustes</button><button class="pri" data-a="nueva">Nueva tarea</button></div>
+</header>
+<div id="gate" class="strip" hidden></div>
+<div id="aviso" class="strip" hidden></div>
+<main><div id="izq"><nav id="pf" aria-label="Filtrar por proyecto"></nav><div id="board"></div></div><aside id="inbox"></aside></main>
+<div id="veil" data-a="cerrar" hidden></div>
+<aside id="dw" hidden><div id="dwh"></div><div id="dwb"><div id="dwv"></div><nav id="tabs" role="tablist"></nav><div id="dwt"></div></div><form id="dwf"><textarea id="msg" rows="2"></textarea><button id="send" class="pri">Enviar</button></form></aside>
+<aside id="oq" hidden><header class="oqh"><h2>Orquestador</h2><label><input type="checkbox" id="oq-conf"> Confirmar antes de ejecutar</label><button class="x" data-a="cerrar" aria-label="Cerrar">×</button></header><div id="oql"></div><form id="oqf"><textarea id="oqm" rows="2" placeholder="Ej.: en Portal de pedidos armá el filtro por estado: la pantalla con front-ui y la columna con migrador-db, ticket 50123"></textarea><button class="pri">Enviar</button></form></aside>
+<dialog id="dlg"><form id="dlgf"></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>crypto.randomUUID();
+const DIR='~/.cuadrilla';
+const DEMO='Esto funciona en la app instalada.';
+const COLS=[['porhacer','Por hacer'],['trabajando','Trabajando'],['esperando','Esperando respuesta'],['revisar','Para revisar'],['hecha','Hecho']];
+const VACIO={porhacer:'Creá una tarea con Nueva tarea.',trabajando:'Nadie trabajando.',esperando:'Sin consultas abiertas.',revisar:'Nada para revisar.',hecha:'Todavía nada cerrado.'};
+const MOD=['sonnet','opus','haiku','fable'];
+const base=()=>({version:1,config:{claude:'',max:3,mEmp:'sonnet',mLid:'opus',mPm:'opus',modo:'acceptEdits',orqConfirma:true,permisos:'Bash(git status *)\nBash(git diff *)\nBash(git log *)\nBash(git branch *)'},proyectos:[],tareas:[],esc:[],lideres:{},pm:null,uso:null});
+let D=null,demo=true,perm={},home='',S=base(),roles=[],sel=null,quitarArm=null,cands=null,instState='';
+const procs=new Map(),ocupadas=new Set(),vivos=new Map(),pendLog=new Map(),cargados=new Set();
+
+const tarea=id=>S.tareas.find(t=>t.id===id);
+const escId=id=>S.esc.find(x=>x.id===id);
+const escDe=id=>S.esc.find(x=>x.tareaId===id&&x.estado==='abierta');
+const proy=id=>S.proyectos.find(p=>p.id===id)||{id:'',nombre:'(sin proyecto)',path:home};
+const tk=t=>t.ticket?` (ticket ${t.ticket})`:'';
+const quienEsc=x=>x.nivel==='vos'?'Espera tu respuesta':x.nivel==='pm'?'Con el PM':'Con el líder';
+const isRes=o=>o.type==='result'||('total_cost_usd' in o&&'duration_api_ms' in o);
+const descItem=i=>`${i.tool}: ${i.input?.command||i.input?.file_path||i.input?.url||JSON.stringify(i.input||{}).slice(0,200)}`;
+const regla=i=>(i.tool==='Bash'||i.tool==='PowerShell')&&i.input?.command?`${i.tool}(${i.input.command})`:i.tool;
+const claudeExe=()=>S.config.claude||`${home}\\.local\\bin\\claude.exe`;
+const permBase=()=>S.config.permisos.split('\n').map(s=>s.trim()).filter(Boolean);
+
+function rel(ts){if(!ts)return'';const m=Math.round((Date.now()-ts)/6e4);if(m<1)return'recién';if(m<60)return`hace ${m} min`;const h=Math.round(m/60);return h<24?`hace ${h} h`:`hace ${Math.round(h/24)} d`}
+let tt;function toast(s){const el=$('#toast');el.textContent=s;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,4500)}
+function avisar(s){if(!demo&&perm.notifications==='granted')D.notification.show({body:s.slice(0,300)}).catch(()=>{})}
+
+function icono(n,alarma=true){const c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');g.fillStyle='#0b0d0f';g.beginPath();g.roundRect(0,0,n,n,n*.2);g.fill();[.5,.34,.42].forEach((h,i)=>{g.fillStyle='#d5dbe0';g.beginPath();g.roundRect(n*(.17+i*.23),n*(.82-h),n*.16,n*h,n*.04);g.fill()});if(alarma){g.fillStyle='#e8251a';g.beginPath();g.arc(n*.79,n*.22,n*.12,0,7);g.fill()}return c.toDataURL('image/png')}
+
+function col(t){const e=t.estado;if(e==='hecha'||e==='revisar'||e==='esperando')return e;if(e==='curso'||e==='interrumpida'||(e==='encola'&&t.sesion))return'trabajando';return'porhacer'}
+function badge(t){
+  if(t.estado==='curso')return'<span class="bd run">Trabajando</span>';
+  if(t.estado==='encola')return'<span class="bd">En cola</span>';
+  if(t.estado==='interrumpida')return`<span class="bd al">${t.error?'Error':'Interrumpida'}</span>`;
+  if(t.estado==='esperando'){const x=escDe(t.id);return`<span class="bd${x?.nivel==='vos'?' al':''}">${x?quienEsc(x):'Esperando'}</span>`}
+  return''}
+
+const PAL=['#3b7be0','#12a39a','#8a5ee6','#e07b24','#d6407f','#7d9a2a','#c9a227','#5f7a8c'];
+const pcol=id=>{const i=S.proyectos.findIndex(p=>p.id===id);return i<0?'#7d8891':PAL[i%PAL.length]};
+const CC={porhacer:'var(--mute)',trabajando:'var(--run)',esperando:'var(--red)',revisar:'var(--ink)',hecha:'var(--line)'};
+let fp=null;
+function card(t){const p=proy(t.proyectoId);const v=vivos.get(t.id);const ult=t.estado==='curso'&&v?.length?v[v.length-1]:null;
+  return`<button class="card${sel===t.id?' on':''}" style="--pc:${pcol(t.proyectoId)}" data-a="abrir" data-id="${esc(t.id)}"><span class="cp"><span>${esc(p.nombre)}</span><time>${rel(t.act||t.creada)}</time></span><span class="ct">${esc(t.titulo)}</span><span class="cf"><span class="ag" title="Agente">${ICO.emp}${esc(t.rol||'general')}</span>${t.ticket?`<span class="tg">#${esc(t.ticket)}</span>`:''}${badge(t)}</span>${ult?`<span class="cl">${ICO[ult.k==='tool'?cat(ult.tool):ult.k]||ICO.other}<span>${esc(ult.s.slice(0,140))}</span></span>`:''}</button>`}
+
+function renderTop(){
+  const m=(k,n)=>{const v=S.uso?.[k];const p=v==null?null:Math.round(v*100);return`<div class="mt"><span>${n}</span><b>${p==null?'—':p+'%'}</b><i><s class="${p>=80?'hot':''}" style="width:${p??0}%"></s></i></div>`};
+  const cola=S.tareas.filter(t=>t.estado==='encola').length;
+  const vos=S.esc.filter(x=>x.estado==='abierta'&&x.nivel==='vos').length;
+  $('#ro').innerHTML=`<div class="mt"><span>Trabajando</span><b>${procs.size}<small> / ${S.config.max}</small></b></div><div class="mt"><span>En cola</span><b>${cola}</b></div><div class="mt${vos?' al':''}"><span>Para vos</span><b>${vos}</b></div>${m('h5','Plan, 5 horas')}${m('d7','Plan, 7 días')}`}
+
+function renderBoard(){
+  const g=Object.fromEntries(COLS.map(([k])=>[k,[]]));
+  if(fp&&!S.proyectos.some(p=>p.id===fp))fp=null;
+  S.tareas.filter(t=>!fp||t.proyectoId===fp).sort((a,b)=>(b.act||b.creada)-(a.act||a.creada)).forEach(t=>g[col(t)].push(t));
+  g.hecha=g.hecha.slice(0,30);
+  const abiertasDe=id=>S.tareas.filter(t=>t.estado!=='hecha'&&(!id||t.proyectoId===id)).length;
+  $('#pf').hidden=S.proyectos.length<2;
+  $('#pf').innerHTML=`<button data-a="fp" data-id="" class="${fp?'':'on'}">Todos<span>${abiertasDe()}</span></button>${S.proyectos.map(p=>`<button data-a="fp" data-id="${esc(p.id)}" class="${fp===p.id?'on':''}" style="--pc:${pcol(p.id)}"><i></i>${esc(p.nombre)}<span>${abiertasDe(p.id)}</span></button>`).join('')}`;
+  $('#board').innerHTML=COLS.map(([k,n])=>`<section class="col ${k}" style="--cc:${CC[k]}"><h2><b><i></i>${n}</b><span>${g[k].length}</span></h2>${g[k].map(card).join('')||`<p class="vac">${VACIO[k]}</p>`}</section>`).join('')}
+
+function renderAviso(){const n=S.tareas.filter(t=>t.estado==='interrumpida').length;const a=$('#aviso');a.hidden=!n;if(n)a.innerHTML=`<p>${n===1?'Una tarea quedó interrumpida':`${n} tareas quedaron interrumpidas`}: siguen pendientes y retoman su misma sesión.</p><button class="pri" data-a="reanudarTodas">Reanudar ${n===1?'':'todas'}</button>`}
+
+let inKey='';
+function renderInbox(){
+  const mias=S.esc.filter(x=>x.estado==='abierta'&&x.nivel==='vos').sort((a,b)=>a.creada-b.creada);
+  const ruta=S.esc.filter(x=>x.estado==='abierta'&&x.nivel!=='vos');
+  const k=JSON.stringify([mias.map(x=>x.id),ruta.map(x=>[x.id,x.nivel,x.enRuta]),S.tareas.map(t=>t.titulo).join('|').length]);
+  if(k===inKey)return;inKey=k;
+  const ib=$('#inbox');ib.classList.toggle('hay',mias.length>0);
+  ib.innerHTML=`<h2>Para vos<span>${mias.length}</span></h2>${mias.map(escCard).join('')||'<p class="vac">Nada espera tu respuesta. Las consultas que el líder y el PM no resuelven, y los permisos bloqueados, llegan acá.</p>'}${ruta.length?`<h3>Subiendo por la cadena</h3>${ruta.map(x=>`<button class="ruta" data-a="abrir" data-id="${esc(x.tareaId)}"><b>${quienEsc(x)}${x.enRuta?', pensando':''}</b><span>${esc(x.pregunta)}</span><small>${esc(tarea(x.tareaId)?.titulo)}</small></button>`).join('')}`:''}`}
+
+function escCard(x){const t=tarea(x.tareaId)||{};const p=proy(t.proyectoId);const id=esc(x.id);
+  const head=`<button class="eh" data-a="abrir" data-id="${esc(x.tareaId)}">${esc(p.nombre)} · ${esc(t.titulo)} · ${esc(t.rol||'general')}</button>`;
+  if(x.tipo==='permiso')return`<article class="ec">${head}<p class="eq">Pide permiso para:</p>${x.items.map(i=>`<code class="cmd">${esc(descItem(i))}</code>`).join('')}${x.texto?`<details><summary>Lo que dijo el empleado</summary><p class="pre">${esc(x.texto)}</p></details>`:''}<input id="m-${id}" placeholder="Motivo, si rechazás"><div class="bt"><button class="pri" data-a="aprobar" data-id="${id}">Aprobar y seguir</button><button data-a="rechazar" data-id="${id}">Rechazar</button></div></article>`;
+  return`<article class="ec">${head}<p class="eq">${esc(x.pregunta)}</p>${x.contexto?`<p class="ex">${esc(x.contexto)}</p>`:''}${(x.trail||[]).map(r=>`<p class="tr"><b>${r.nivel==='lider'?'Líder':'PM'}:</b> ${esc(r.motivo||'no pudo decidir')}</p>`).join('')}${x.opciones?.length?`<div class="op">${x.opciones.map((o,i)=>`<button data-a="opcion" data-id="${id}" data-i="${i}">${esc(o)}</button>`).join('')}</div>`:''}<textarea id="r-${id}" rows="3" placeholder="Tu respuesta"></textarea><div class="bt"><button class="pri" data-a="responder" data-id="${id}">Responder</button></div></article>`}
+
+function acciones(t){const b=[];const s=t.estado;
+  if(s==='nueva')b.push('<button class="pri" data-a="iniciar">Iniciar</button>');
+  if(s==='encola')b.push('<button data-a="sacar">Sacar de la cola</button>');
+  if(s==='curso')b.push('<button data-a="detener">Detener</button>');
+  if(s==='interrumpida')b.push('<button class="pri" data-a="reanudar">Reanudar</button>');
+  if(s==='revisar')b.push('<button class="pri" data-a="hecha">Marcar hecha</button>');
+  if(s==='hecha')b.push('<button data-a="reabrir">Reabrir</button>');
+  if(t.sesion&&s!=='curso'&&s!=='encola')b.push('<button data-a="terminal" title="Abre la sesión en una terminal para hablarle directo. No la reanudes acá mientras esté abierta allá.">Abrir en terminal</button>');
+  b.push(`<button data-a="quitar">${quitarArm===t.id?'Confirmar: quitar del tablero':'Quitar'}</button>`);
+  return b.map(h=>h.replace('data-a=',`data-id="${esc(t.id)}" data-a=`)).join('')}
+
+const sv=d=>`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICO={read:sv('<path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13M6 8.5h5M6 11h5"/>'),edit:sv('<path d="M2.5 13.5l.8-3.2 7.5-7.5 2.4 2.4-7.5 7.5z"/><path d="M9.3 4.3l2.4 2.4"/>'),cmd:sv('<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M4.5 6l2 2-2 2M8.5 10.5h3"/>'),search:sv('<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2l3.8 3.8"/>'),agent:sv('<circle cx="5.5" cy="5.5" r="2.2"/><circle cx="11" cy="6.5" r="1.8"/><path d="M1.8 13.5c.5-2.6 2-3.8 3.7-3.8s3.2 1.2 3.7 3.8M9.5 10.2c1.7-.4 3.6.6 4.2 3.3"/>'),web:sv('<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/>'),mcp:sv('<path d="M6 1.5v3M10 1.5v3M4 4.5h8v3a4 4 0 01-8 0zM8 11.5v3"/>'),other:sv('<circle cx="8" cy="8" r="2.5"/>'),txt:sv('<path d="M2 3h12v8H7l-3.5 3v-3H2z"/>'),den:sv('<rect x="3" y="7" width="10" height="7" rx="1.2"/><path d="M5.2 7V5a2.8 2.8 0 015.6 0v2"/>'),yo:sv('<path d="M2 8h10.5M9 4.5L12.5 8 9 11.5"/>'),fin:sv('<path d="M3.5 14.5v-13M3.5 2h8.5l-2 3 2 3H3.5"/>'),emp:sv('<path d="M10.5 2a3.5 3.5 0 00-3.3 4.6L2 11.8 4.2 14l5.2-5.2A3.5 3.5 0 0014 5.5l-2 2-2-.5-.5-2 2-2a3.5 3.5 0 00-1-.1z"/>'),cpu:sv('<rect x="4" y="4" width="8" height="8" rx="1.2"/><path d="M6.5 6.5h3v3h-3zM6 1.5V4M10 1.5V4M6 12v2.5M10 12v2.5M1.5 6H4M1.5 10H4M12 6h2.5M12 10h2.5"/>'),lid:sv('<circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/>'),pm:sv('<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>'),vos:sv('<circle cx="7" cy="5" r="2.6"/><path d="M2 14c.6-3 2.6-4.5 5-4.5 1 0 1.9.2 2.6.7M9.5 12.2l1.6 1.6 3.2-3.3"/>')};
+const NOM={read:'Leyó',edit:'Editó',cmd:'Ejecutó',search:'Buscó',agent:'Delegó',web:'Consultó la web',mcp:'Usó un conector'};
+const FIL=[['todo','Todo'],['msg','Mensajes'],['arch','Archivos'],['cmd','Comandos'],['bloq','Bloqueos y errores']];
+const PASOS=[['porhacer','Por hacer'],['trabajando','Trabajando'],['esperando','Esperando'],['revisar','Para revisar'],['hecha','Hecho']];
+let dwKey='',tab='act',filtro='todo',limite=250,arriba=false;const abiertos=new Set();
+function cat(n=''){if(/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(n))return'edit';if(/^(Read|NotebookRead)$/.test(n))return'read';if(/^(Bash|PowerShell)$/.test(n))return'cmd';if(/^(Grep|Glob|ToolSearch|LS)$/.test(n))return'search';if(/^(Task|Agent)$/.test(n))return'agent';if(/^Web/.test(n))return'web';if(n.startsWith('mcp__'))return'mcp';return'other'}
+const hora=ts=>ts?new Date(ts).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):'';
+const fecha=ts=>ts?new Date(ts).toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+const dur=ms=>{const m=Math.round((ms||0)/6e4);return m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`};
+const num=n=>(n||0).toLocaleString('es-AR');
+function relp(f,t){const c=(t.worktree||proy(t.proyectoId).path||'').toLowerCase();const s=String(f||'');return c&&s.toLowerCase().startsWith(c)?s.slice(c.length).replace(/^[\\/]/,''):s}
+
+function cabecera(t){const p=proy(t.proyectoId);const c=col(t),i=PASOS.findIndex(q=>q[0]===c);const al=t.estado==='interrumpida'||(c==='esperando'&&escDe(t.id)?.nivel==='vos');
+  const dedicado=t.rol&&t.rol!=='general';const ag=dedicado?roles.find(r=>r.n===t.rol):null;const mod=t.modelo||S.config.mEmp;
+  return`<div class="dt"><h2><span class="pn" style="--pc:${pcol(t.proyectoId)}">${esc(p.nombre)}</span> - ${esc(t.titulo)}</h2><button class="x" data-a="cerrar" aria-label="Cerrar">×</button></div>${t.ticket||t.rama?`<div class="chips">${t.ticket?`<span class="chip">Ticket ${esc(t.ticket)}</span>`:''}${t.rama?`<span class="chip">${esc(t.rama)}</span>`:''}</div>`:''}
+  <div class="crew"><div class="cw"><i>${ICO.cpu}</i><div><span>Modelo desplegado</span><b>${esc(mod[0].toUpperCase()+mod.slice(1))}</b><small>${esc(t.modeloReal||(t.modelo?'Elegido para esta tarea':'Por defecto de Ajustes'))}</small></div></div><div class="cw"><i>${ICO.emp}</i><div><span>Agente dedicado</span><b>${esc(dedicado?t.rol:'Ninguno')}</b><small>${esc(dedicado?(ag?.d||'Agente de ~/.claude/agents'):'Claude Code estándar, sin agente especial')}</small></div></div></div><div class="bt">${acciones(t)}</div>
+  <div class="steps">${PASOS.map(([k,n],j)=>`<div class="st${j<i?' ok':''}${j===i?' now'+(al?' al':''):''}">${j===i&&t.estado==='interrumpida'?'Interrumpida':j===i&&t.estado==='encola'?'En cola':n}</div>`).join('')}</div>`}
+
+function cadena(t){const x=escDe(t.id);const N=[['Empleado',t.rol||'general','emp'],['Líder','del proyecto','lid'],['PM','coordina','pm'],['Vos','decisión final','vos']];
+  let pos=-1,cap;const sub=N.map(n=>n[1]),pas=[0,0,0,0];
+  if(x){pos={lider:1,pm:2,vos:3}[x.nivel];pas[0]=1;sub[0]=x.tipo==='permiso'?'pidió permiso':'preguntó';
+    if(x.tipo==='permiso')sub[1]=sub[2]='no interviene';else(x.trail||[]).forEach(r=>{const j=r.nivel==='lider'?1:2;pas[j]=1;sub[j]='escaló'});
+    sub[pos]=x.enRuta?'pensando':pos===3?'te toca':'en espera';
+    cap=x.tipo==='permiso'?`Pide permiso para ${x.items.length===1?'una acción':x.items.length+' acciones'}. Lo respondés en tu bandeja.`:`“${x.pregunta}”`}
+  else{if(t.estado==='curso'){pos=0;sub[0]='trabajando'}const r=S.esc.filter(e=>e.tareaId===t.id&&e.estado==='resuelta').sort((a,b)=>(b.cerrada||0)-(a.cerrada||0))[0];
+    cap=r?`Última consulta ${rel(r.cerrada)}: ${r.tipo==='permiso'?(r.respuesta==='aprobado'?'aprobaste un permiso':'rechazaste un permiso'):`respondió ${r.por}`}.`:'Sin consultas todavía. Si el empleado se traba, la consulta sube por esta cadena.'}
+  const pulso=j=>j===pos&&(x?.enRuta||(j===0&&t.estado==='curso'));
+  return`<div class="pan"><h3>Cadena de consulta</h3><div class="chain">${N.map((n,j)=>`${j?`<span class="ln${pos>0&&j<=pos?' pas':''}"></span>`:''}<div class="nd${pas[j]?' pas':''}${j===pos?' now'+(j===3?' al':''):''}${pulso(j)?' pulse':''}"><i>${ICO[n[2]]}</i><b>${esc(n[0])}</b><small>${esc(sub[j])}</small></div>`).join('')}</div><p class="cap">${esc(cap)}</p></div>`}
+
+function metricas(t){const v=vivos.get(t.id)||[];const tools=v.filter(e=>e.k==='tool');const ed=new Set();tools.forEach(e=>{const f=e.input?.file_path||e.input?.notebook_path;if(f&&cat(e.tool)==='edit')ed.add(f)});const m=t.met||{};
+  const T=[[m.turnos||0,'turnos'],[dur(m.durMs),'trabajando'],[tools.length,'pasos'],[ed.size,'archivos editados'],[tools.filter(e=>cat(e.tool)==='cmd').length,'comandos'],[S.esc.filter(x=>x.tareaId===t.id).length,'consultas']];
+  return`<div class="tiles">${T.map(([b,s])=>`<div class="tl"><b>${esc(b)}</b><span>${s}</span></div>`).join('')}</div>`}
+
+function objeto(e,t){const i=e.input||{};const f=i.file_path||i.notebook_path;if(f)return relp(f,t);const v=i.command||i.pattern||i.description||i.url||i.query||i.prompt||'';return v?String(v).split('\n')[0].slice(0,160):e.s||''}
+function cuerpo(e){const i=e.input||{};let h='';
+  if(i.old_string!=null||i.new_string!=null)h+=`<pre class="del">${esc(i.old_string)}</pre><pre class="add">${esc(i.new_string)}</pre>`;
+  else if(Array.isArray(i.edits))h+=i.edits.slice(0,12).map(d=>`<pre class="del">${esc(d.old_string)}</pre><pre class="add">${esc(d.new_string)}</pre>`).join('');
+  else if(i.content!=null)h+=`<pre class="add">${esc(i.content)}</pre>`;
+  else if(i.command)h+=`<pre>${esc(i.command)}</pre>`;
+  else if(Object.keys(i).length)h+=`<pre>${esc(JSON.stringify(i,null,1))}</pre>`;
+  if(e.out!=null)h+=`<p class="lbl">${e.err?'Resultado con error':'Resultado'}</p><pre class="${e.err?'bad':''}">${esc(e.out||'(vacío)')}</pre>`;
+  return h||'<p class="lbl">Sin más detalle.</p>'}
+function ev(e,i,n,t){const tm=e.t?`<time>${hora(e.t)}</time>`:'';const dk=id=>`data-k="${esc(id)}"${abiertos.has(id)?' open':''}`;
+  if(e.k==='yo'){const id='y'+i;const s=e.s||'';return`<li class="turno">Turno ${n}${e.t?' · '+fecha(e.t):''}</li><li class="ev yo"><span class="ic">${ICO.yo}</span><div class="eb"><div class="erow"><b>${n===1?'Pedido inicial':'Cuadrilla le escribió'}</b>${tm}</div>${s.length>420?`<div class="msg">${esc(s.slice(0,300))}…</div><details ${dk(id)}><summary>Ver completo</summary><div class="msg">${esc(s)}</div></details>`:`<div class="msg">${esc(s)}</div>`}</div></li>`}
+  if(e.k==='txt')return`<li class="ev txt"><span class="ic">${ICO.txt}</span><div class="eb"><div class="erow"><b>Empleado</b>${tm}</div><div class="msg">${esc(e.s)}</div></div></li>`;
+  if(e.k==='den')return`<li class="ev den"><span class="ic">${ICO.den}</span><div class="eb"><div class="erow"><b>Bloqueado: subió a tu bandeja</b>${tm}</div><code>${esc(e.s)}</code></div></li>`;
+  if(e.k==='fin'||e.k==='sis')return`<li class="ev fin"><span class="ic">${ICO.fin}</span><div class="eb"><div class="erow"><b>${esc(e.s)}</b>${tm}</div></div></li>`;
+  const c=cat(e.tool),id='d'+(e.id||i);
+  return`<li class="ev ${c}${e.err?' bad':''}"><span class="ic">${ICO[c]||ICO.other}</span><div class="eb"><div class="erow"><b>${esc(e.tool==='Write'?'Escribió':NOM[c]||e.tool||'Herramienta')}</b><code>${esc(objeto(e,t))}</code>${tm}</div><details ${dk(id)}><summary>${c==='edit'?'Ver cambio':c==='cmd'?'Ver comando y salida':'Ver detalle'}</summary>${cuerpo(e)}</details></div></li>`}
+function actividad(t){const v=vivos.get(t.id)||[];
+  const f={todo:()=>1,msg:e=>e.k==='txt'||e.k==='yo',arch:e=>e.k==='tool'&&['edit','read'].includes(cat(e.tool)),cmd:e=>e.k==='tool'&&cat(e.tool)==='cmd',bloq:e=>e.k==='den'||e.err}[filtro];
+  let n=0;const it=[];v.forEach((e,i)=>{if(e.k==='yo')n++;if(f(e))it.push([e,i,n])});const vis=it.slice(-limite);
+  return`<div class="fil">${FIL.map(([k,l])=>`<button data-a="filtro" data-id="${k}" class="${filtro===k?'on':''}">${l}</button>`).join('')}</div>${it.length>vis.length?`<button class="mas" data-a="mas">Mostrar ${Math.min(250,it.length-vis.length)} anteriores</button>`:''}${vis.length?`<ul class="tml">${vis.map(([e,i,k])=>ev(e,i,k,t)).join('')}</ul>`:`<p class="vac">${v.length?'Nada con este filtro.':'Sin actividad todavía. Cuando el empleado arranque, cada paso aparece acá.'}</p>`}`}
+function archivos(t){const m=new Map();for(const e of vivos.get(t.id)||[]){if(e.k!=='tool')continue;const c=cat(e.tool);const f=e.input?.file_path||e.input?.notebook_path;if(!f||(c!=='edit'&&c!=='read'))continue;const a=m.get(f)||{f,l:0,e:0,u:0};if(c==='edit')a.e++;else a.l++;a.u=e.t||a.u;m.set(f,a)}return[...m.values()].sort((a,b)=>b.e-a.e||b.l-a.l)}
+function tablaArch(t){const L=archivos(t);if(!L.length)return'<p class="vac">Todavía no leyó ni editó archivos.</p>';const mx=Math.max(1,...L.map(a=>a.e));
+  return`<div class="ftab"><table><thead><tr><th>Archivo</th><th>Ediciones</th><th class="n">Lecturas</th><th class="n">Último</th><th></th></tr></thead><tbody>${L.map(a=>`<tr><td class="mono">${esc(relp(a.f,t))}</td><td><span class="bar"><i style="width:${Math.round(a.e/mx*90)}px"></i>${a.e}</span></td><td class="n">${a.l}</td><td class="n">${hora(a.u)}</td><td><button data-a="mostrar" data-id="${esc(a.f)}">Mostrar</button></td></tr>`).join('')}</tbody></table></div>`}
+function pasosEsc(x){const L=[`<li><b>Empleado</b><span>${x.tipo==='permiso'?'pidió permiso':'preguntó'} ${rel(x.creada)}</span></li>`];
+  (x.trail||[]).forEach(r=>L.push(`<li><b>${r.nivel==='lider'?'Líder':'PM'}</b><span>${r.decision==='responder'?'respondió: '+esc(r.respuesta):'escaló: '+esc(r.motivo||'no pudo decidir')}</span></li>`));
+  if(x.estado==='abierta')L.push(`<li><b>${x.nivel==='vos'?'Vos':x.nivel==='pm'?'PM':'Líder'}</b><span>${x.enRuta?'pensando…':x.nivel==='vos'?'falta tu respuesta, está en tu bandeja':'en espera'}</span></li>`);
+  else if(!(x.trail||[]).some(r=>r.decision==='responder'))L.push(`<li><b>Vos</b><span>${x.tipo==='permiso'?(x.respuesta==='aprobado'?'aprobaste':'rechazaste'):'respondiste: '+esc(x.respuesta)} ${rel(x.cerrada)}</span></li>`);
+  return L.join('')}
+function consultas(t){const xs=S.esc.filter(x=>x.tareaId===t.id).sort((a,b)=>b.creada-a.creada);
+  if(!xs.length)return'<p class="vac">Sin consultas. Cuando el empleado escale algo o pida un permiso, queda acá con todo su recorrido.</p>';
+  return xs.map(x=>`<article class="pan"><div class="erow"><b>${x.tipo==='permiso'?'Permiso':'Consulta'}</b><span class="bd${x.estado==='abierta'?(x.nivel==='vos'?' al':' run'):''}">${x.estado==='abierta'?quienEsc(x):'Resuelta'}</span><time>${fecha(x.creada)}</time></div>${x.tipo==='permiso'?x.items.map(i=>`<code class="cmd">${esc(descItem(i))}</code>`).join(''):`<p class="eq">${esc(x.pregunta)}</p>${x.contexto?`<p class="ex">${esc(x.contexto)}</p>`:''}`}<ol class="qs">${pasosEsc(x)}</ol></article>`).join('')}
+function detalles(t){const p=proy(t.proyectoId);const m=t.met||{};const rd=roles.find(r=>r.n===t.rol)?.d;
+  return`<div class="vis"><div class="pan"><h3>Pedido</h3><p class="pre" style="margin:0">${esc(t.detalle||'(sin detalle)')}</p></div><div class="pan"><h3>Datos</h3><dl><dt>Proyecto</dt><dd>${esc(p.nombre)}</dd><dt>Rol</dt><dd>${esc(t.rol||'general')}${rd?`<br><span class="hint">${esc(rd)}</span>`:''}</dd><dt>Carpeta</dt><dd class="mono">${esc(t.worktree||p.path)}</dd>${t.rama?`<dt>Rama</dt><dd class="mono">${esc(t.rama)}</dd>`:''}<dt>Modelo</dt><dd>${esc(t.modelo||S.config.mEmp)}</dd><dt>Sesión</dt><dd class="mono">${esc(t.sesion||'todavía no arrancó')}</dd><dt>Creada</dt><dd>${fecha(t.creada)}</dd><dt>Última actividad</dt><dd>${fecha(t.act)}</dd><dt>Tiempo trabajando</dt><dd>${dur(m.durMs)}</dd><dt>Tokens generados</dt><dd>${num(m.tokOut)}</dd><dt>Tokens leídos</dt><dd>${num(m.tokIn)}</dd></dl><div class="bt"><button data-a="carpeta" data-id="${esc(t.id)}">Abrir carpeta</button>${t.sesion?`<button data-a="copiar" data-id="${esc(t.id)}">Copiar id de sesión</button>`:''}</div></div></div>`}
+
+let oqOpen=false,oqBusy=false,oqKey='',oqPend='',fase='navegador';
+function avisoFase(){if(!demo)return'';
+  if(fase==='acceso')return`<div class="om orq err"><b>Falta dar acceso</b><p>La app está instalada pero todavía no puede ejecutar claude ni guardar en tu equipo. Dale acceso y tu pedido sale solo.</p><div class="bt"><button class="pri" data-a="acceso">Dar acceso</button></div></div>`;
+  const ok=instState==='available'||(instState==='installed'&&D?.install?.open);
+  return`<div class="om orq err"><b>Esta ventana no puede ejecutar nada</b><p>Estás viendo Cuadrilla en el navegador o en el panel del chat. El orquestador y los empleados corren solo en la app instalada.${ok?'':' Instalala desde el menú del artifact en la app de escritorio de Claude y abrila desde tus aplicaciones.'}</p>${ok?`<div class="bt"><button class="pri" data-a="instalar">${instState==='installed'?'Abrir la app':'Instalar como app'}</button></div>`:''}</div>`}
+const buscarProy=v=>S.proyectos.find(p=>p.id===v)||S.proyectos.find(p=>p.nombre.toLowerCase()===String(v||'').toLowerCase());
+const sisOrq=()=>`Sos el orquestador de Cuadrilla, el tablero con el que la persona reparte tareas entre sesiones de Claude Code (empleados con un rol). La persona te habla en lenguaje natural y vos lo traducís a acciones sobre el tablero. Con cada mensaje recibís el estado actual en JSON. Podés leer los repos para entender un pedido; no editás nada.
+Acciones disponibles:
+- {"tipo": "crear_tarea", "proyecto": "<id>", "titulo": "...", "detalle": "pedido claro y completo para el empleado", "rol": "<rol de la lista o general>", "ticket": "<número o vacío>", "modelo": "<sonnet, opus, haiku, fable o vacío>", "worktree": true o false, "iniciar": true o false}
+- {"tipo": "iniciar", "tarea": "<id>"}
+- {"tipo": "detener", "tarea": "<id>"}
+- {"tipo": "mensaje", "tarea": "<id>", "texto": "..."}
+- {"tipo": "responder", "consulta": "<id>", "texto": "..."}
+- {"tipo": "hecha", "tarea": "<id>"}
+Reglas: dividí los pedidos grandes en tareas chicas, cada una con el rol que mejor encaja; usá solo ids que estén en el estado; worktree solo si hay ticket; "iniciar" true solo si la persona pide arrancar. Respondé una consulta solo con lo que la persona dijo explícitamente. Nunca apruebes permisos: eso lo hace la persona en su bandeja. Si falta un dato clave (proyecto, alcance), preguntalo en la respuesta y no propongas acciones. Si te preguntan cómo va algo, respondé con el estado y sin acciones.
+Respondé siempre y solo con un JSON: {"respuesta": "texto breve para la persona", "acciones": [...]}`;
+function snapshot(){const ts=S.tareas.filter(t=>t.estado!=='hecha'||Date.now()-(t.act||0)<864e5).slice(-60).map(t=>({id:t.id,proyecto:proy(t.proyectoId).nombre,titulo:t.titulo,rol:t.rol,estado:t.estado,ticket:t.ticket||undefined,ultima_actividad:rel(t.act)}));
+  return JSON.stringify({proyectos:S.proyectos.map(p=>({id:p.id,nombre:p.nombre,carpeta:p.path})),roles:['general: Claude Code estándar',...roles.map(r=>`${r.n}: ${r.d.slice(0,160)}`)],tareas:ts,consultas_abiertas:S.esc.filter(x=>x.estado==='abierta').map(x=>({id:x.id,tarea:x.tareaId,tipo:x.tipo,esta_con:x.nivel,pregunta:x.tipo==='permiso'?x.items.map(descItem).join('; '):x.pregunta})),empleados_a_la_vez:S.config.max,trabajando_ahora:procs.size},null,1)}
+function parseOrq(s){const m=/\{[\s\S]*\}/.exec(s||'');if(m){try{const j=JSON.parse(m[0]);return{respuesta:String(j.respuesta||''),acciones:Array.isArray(j.acciones)?j.acciones.filter(a=>a&&typeof a.tipo==='string').slice(0,20):[]}}catch{}}return{respuesta:String(s||'').trim(),acciones:[]}}
+function orquestar(texto){if(oqBusy)return toast('El orquestador todavía está pensando.');
+  S.orqHist=(S.orqHist||[]).concat({id:uid(),rol:'vos',texto,t:Date.now()}).slice(-60);oqBusy=true;
+  const nueva=!S.orq,sid=S.orq||uid();S.orq=sid;const ctx={final:null,init:false};
+  const fin=r=>{oqBusy=false;let m;
+    if(ctx.final==null||ctx.err){if(nueva&&!ctx.init)S.orq=null;m={rol:'orq',texto:'No pude responder: '+((ctx.err&&ctx.final)||(r.err||'').trim().slice(-300)||'error desconocido'),acciones:[],estado:'error'}}
+    else{const j=parseOrq(ctx.final);m={rol:'orq',texto:j.respuesta||'(sin texto)',acciones:j.acciones,estado:j.acciones.length?'propuesta':'info'}}
+    m.id=uid();m.t=Date.now();S.orqHist.push(m);if(m.estado==='propuesta'&&S.config.orqConfirma===false)ejecutarPlan(m);
+    if(!oqOpen)avisar('El orquestador respondió.');guardar();render();planificar()};
+  try{correr({cwd:home,a:args({nueva,sesion:sid,modelo:S.config.mPm,sistema:sisOrq(),nombre:'Orquestador Cuadrilla',tools:'Read,Glob,Grep'}),prompt:`Estado actual del tablero:\n${snapshot()}\n\nPedido de la persona:\n${texto}`,log:'orquestador',
+    onEvent:o=>{if(o.type==='system'&&o.subtype==='init')ctx.init=true;if(isRes(o)){ctx.final=o.result??'';ctx.err=!!o.is_error}},onFin:fin})}catch(e){fin({code:-1,err:e.message})}
+  guardar();render()}
+function describir(a){const t=tarea(a.tarea),tt=t?`“${t.titulo}”`:`la tarea ${a.tarea}`;
+  switch(a.tipo){case'crear_tarea':return`Crear en ${buscarProy(a.proyecto)?.nombre||a.proyecto}: “${a.titulo}” · ${a.rol||'general'}${a.ticket?' · ticket '+a.ticket:''}${a.modelo?' · '+a.modelo:''}${a.worktree?' · worktree':''}${a.iniciar?' · a la cola':''}`;
+    case'iniciar':return`Iniciar ${tt}`;case'detener':return`Detener ${tt}`;case'hecha':return`Marcar hecha ${tt}`;
+    case'mensaje':return`Escribirle a ${tt}: ${a.texto}`;case'responder':return`Responder “${escId(a.consulta)?.pregunta||a.consulta}”: ${a.texto}`;
+    default:return`Acción desconocida: ${a.tipo}`}}
+function ejecutar(a){const t=a.tarea?tarea(a.tarea):null;
+  switch(a.tipo){
+    case'crear_tarea':{const p=buscarProy(a.proyecto);if(!p)return'No existe ese proyecto.';const titulo=String(a.titulo||'').trim();if(!titulo)return'Falta el título.';const ticket=String(a.ticket||'').replace(/\D/g,'');const now=Date.now();
+      S.tareas.push({id:uid(),titulo,detalle:String(a.detalle||''),proyectoId:p.id,rol:roles.some(r=>r.n===a.rol)?a.rol:'general',ticket,usarWt:!!a.worktree&&!!ticket,modelo:MOD.includes(a.modelo)?a.modelo:'',estado:a.iniciar?'encola':'nueva',creada:now,act:now,colaT:now,origen:'orquestador'});
+      return a.worktree&&!ticket?'Creada sin worktree: falta el ticket.':'ok'}
+    case'iniciar':if(!t)return'No existe la tarea.';if(!['nueva','interrumpida'].includes(t.estado))return'No está para iniciar.';encolar(t);return'ok';
+    case'detener':{const c=procs.get(a.tarea);if(!t||!c)return'No está trabajando.';t._det=true;c.kill().catch(()=>{});return'ok'}
+    case'mensaje':{if(!t?.sesion)return'La tarea todavía no arrancó.';if(['curso','encola'].includes(t.estado))return'Está trabajando: probá cuando termine el turno.';const x=escDe(t.id);if(x)cerrarEsc(x,a.texto,'vos');encolar(t,String(a.texto||''));return'ok'}
+    case'hecha':if(!t)return'No existe la tarea.';t.estado='hecha';t.act=Date.now();return'ok';
+    case'responder':{const x=escId(a.consulta);if(!x||x.estado!=='abierta')return'Esa consulta ya no está abierta.';if(x.tipo==='permiso')return'Los permisos los aprobás vos en la bandeja.';responderEsc(x,String(a.texto||''),'la persona');return'ok'}
+    default:return'Acción desconocida.'}}
+function ejecutarPlan(m){m.resultados=m.acciones.map(a=>{try{return ejecutar(a)}catch(e){return e.message}});m.estado='ejecutada'}
+function om(m){if(m.rol==='vos')return`<div class="om vos">${esc(m.texto)}</div>`;
+  const acc=m.acciones?.length?`<ol class="plan">${m.acciones.map((a,i)=>{const r=m.resultados?.[i];return`<li class="${r==null?'':r==='ok'?'ok':'no'}">${esc(describir(a))}${r&&r!=='ok'?`<small>${esc(r)}</small>`:''}</li>`}).join('')}</ol>${m.estado==='propuesta'?`<div class="bt"><button class="pri" data-a="oqEjecutar" data-id="${esc(m.id)}">Ejecutar</button><button data-a="oqDescartar" data-id="${esc(m.id)}">Descartar</button></div>`:m.estado==='descartada'?'<span class="hint">Descartado.</span>':'<span class="hint">Ejecutado.</span>'}`:'';
+  return`<div class="om orq${m.estado==='error'?' err':''}"><b>Orquestador · ${hora(m.t)}</b><p>${esc(m.texto)}</p>${acc}</div>`}
+function renderOq(){$('#oq').hidden=!oqOpen;if(!oqOpen){oqKey='';return}const H=S.orqHist||[];const k=JSON.stringify([H.length,H.map(m=>m.estado).join(),oqBusy]);if(k===oqKey)return;oqKey=k;
+  $('#oq-conf').checked=S.config.orqConfirma!==false;
+  const l=$('#oql');l.innerHTML=avisoFase()+(H.length?H.map(om).join(''):'<p class="vac">Decile qué necesitás: crear y repartir tareas, arrancarlas o frenarlas, preguntar cómo va todo o responder una consulta. Antes de tocar el tablero te muestra el plan para que lo apruebes.</p>')+(oqBusy?'<div class="om orq"><span class="bd run">Pensando</span></div>':'');l.scrollTop=l.scrollHeight}
+
+function renderDrawer(){renderOq();const t=sel&&tarea(sel);const dw=$('#dw');dw.hidden=!t;$('#veil').hidden=!t&&!oqOpen;if(!t)return;
+  const x=escDe(t.id);
+  const k=JSON.stringify([t.id,t.estado,t.error,t.sesion,t.rama,t.modelo,t.modeloReal,quitarArm,x?.nivel,S.proyectos.length,roles.length]);
+  if(k!==dwKey){dwKey=k;$('#dwh').innerHTML=cabecera(t)}
+  const ok=!demo&&!!t.sesion&&!['curso','encola'].includes(t.estado);
+  $('#msg').disabled=!ok;$('#send').disabled=!ok;
+  $('#msg').placeholder=!t.sesion?'Disponible cuando la tarea arranque':t.estado==='curso'?'Trabajando: escribile cuando termine el turno':x?'Tu respuesta cierra la consulta abierta y la tarea sigue':t.estado==='revisar'?'Pedí cambios o indicá el próximo paso':'Mensaje para el empleado';
+  renderLog()}
+function renderLog(){const t=sel&&tarea(sel);if(!t)return;const b=$('#dwb');const cerca=b.scrollHeight-b.scrollTop-b.clientHeight<120;
+  const nA=(vivos.get(t.id)||[]).length,nF=archivos(t).length,nQ=S.esc.filter(e=>e.tareaId===t.id).length;
+  $('#dwv').innerHTML=`${t.error?`<p class="err">${esc(t.error)}</p>`:''}<div class="vis">${cadena(t)}${metricas(t)}</div>`;
+  $('#tabs').innerHTML=[['act','Actividad',nA],['arch','Archivos',nF],['cons','Consultas',nQ],['det','Detalles','']].map(([k,n,c])=>`<button role="tab" aria-selected="${tab===k}" class="${tab===k?'on':''}" data-a="tab" data-id="${k}">${n}${c!==''?`<span>${c}</span>`:''}</button>`).join('');
+  $('#dwt').innerHTML=tab==='act'?actividad(t):tab==='arch'?tablaArch(t):tab==='cons'?consultas(t):detalles(t);
+  if(arriba){arriba=false;b.scrollTop=0}else if(cerca&&tab==='act'&&t.estado==='curso')b.scrollTop=b.scrollHeight}
+
+let rq=0;const R={all:0,board:0,log:0};
+function pedir(k){R[k]=1;if(!rq)rq=requestAnimationFrame(()=>{rq=0;if(R.all){renderTop();renderAviso();renderBoard();renderInbox();renderDrawer()}else{if(R.board){renderTop();renderBoard()}if(R.log)renderLog()}R.all=R.board=R.log=0})}
+const render=()=>pedir('all'),pedirBoard=()=>pedir('board'),pedirLog=()=>pedir('log');
+
+let gt=0;
+function guardar(){if(demo)return;clearTimeout(gt);gt=setTimeout(async()=>{const s=JSON.stringify(S,(k,v)=>k.startsWith('_')?undefined:v,1);try{await D.fs.writeFile(`${DIR}/state.json.tmp`,s,'utf8');await D.fs.rename(`${DIR}/state.json.tmp`,`${DIR}/state.json`)}catch(e){toast('No pude guardar el estado: '+e.message)}},300)}
+function logLine(n,l){pendLog.set(n,(pendLog.get(n)||'')+l+'\n')}
+async function flushLogs(){if(demo)return;for(const[n,s]of[...pendLog]){pendLog.delete(n);await D.fs.appendFile(`${DIR}/logs/${n}.jsonl`,s,'utf8').catch(()=>{})}}
+function push(id,e){let v=vivos.get(id);if(!v)vivos.set(id,v=[]);v.push(e);if(v.length>600)v.splice(0,v.length-600);if(sel===id)pedirLog();pedirBoard()}
+function marca(t,k,s){const ts=Date.now();logLine(t.id,JSON.stringify({type:'cuadrilla',k,s,t:ts}));push(t.id,{k,s,t:ts})}
+function setUsage(i){const w=i?.unifiedWindows;if(!w)return;S.uso={h5:w.five_hour?.utilization,d7:w.seven_day?.utilization,t:Date.now()};pedirBoard()}
+
+function resTool(b){const i=b.input||{};const v=i.command||i.file_path||i.pattern||i.description||i.url||i.query||'';return(b.name||'?')+(v?': '+String(v).replace(/\s+/g,' ').slice(0,220):'')}
+function recortar(i){if(!i||typeof i!=='object')return i;if(Array.isArray(i))return i.slice(0,20).map(recortar);const o={};for(const[k,v]of Object.entries(i))o[k]=typeof v==='string'&&v.length>6000?v.slice(0,6000)+'\n…':recortar(v);return o}
+const textoRes=c=>typeof c==='string'?c:Array.isArray(c)?c.map(b=>b.type==='text'?b.text:b.type==='image'?'[imagen]':'').join('\n'):'';
+function entradas(o,cx){const r=[],t=o._t||o.t||null;
+  if(o.type==='cuadrilla')r.push({k:o.k,s:o.s,t});
+  else if(o.type==='assistant')for(const b of o.message?.content||[]){if(b.type==='tool_use')cx.tools[b.id]=b;if(o.parent_tool_use_id)continue;if(b.type==='text'&&b.text?.trim())r.push({k:'txt',s:b.text.trim(),t});else if(b.type==='tool_use'){const e={k:'tool',id:b.id,tool:b.name,input:recortar(b.input),s:resTool(b),t};cx.by[b.id]=e;r.push(e)}}
+  else if(o.type==='user'&&Array.isArray(o.message?.content)){for(const b of o.message.content)if(b.type==='tool_result'){const e=cx.by[b.tool_use_id];if(e){e.out=textoRes(b.content).slice(0,4000);e.err=!!b.is_error}}}
+  else if(o.type==='system'&&o.subtype==='permission_denied')r.push({k:'den',s:resTool(cx.tools[o.tool_use_id]||{name:o.tool_name}),t});
+  else if(isRes(o))r.push({k:'fin',s:`Fin del turno${o.is_error?' con error':''}${o.num_turns?`, ${o.num_turns} pasos`:''}${o.duration_ms?`, ${dur(o.duration_ms)}`:''}`,t});
+  return r}
+async function cargarLog(t){if(demo||cargados.has(t.id))return;cargados.add(t.id);await flushLogs();try{const s=await D.fs.readFile(`${DIR}/logs/${t.id}.jsonl`,'utf8');const cx={tools:{},by:{}},v=[];for(const l of s.split('\n')){if(!l.trim())continue;try{v.push(...entradas(JSON.parse(l),cx))}catch{}}vivos.set(t.id,v.slice(-600))}catch{}pedirLog();pedirBoard()}
+
+function args(o){const a=['-p','--output-format','stream-json','--verbose','--permission-prompts','none'];a.push(...(o.nueva?['--session-id',o.sesion]:['--resume',o.sesion]));
+  if(o.modelo)a.push('--model',o.modelo);if(o.agente)a.push('--agent',o.agente);if(o.nueva&&o.sistema)a.push('--append-system-prompt',o.sistema);if(o.nueva&&o.nombre)a.push('-n',o.nombre);if(o.modo)a.push('--permission-mode',o.modo);if(o.tools)a.push('--tools',o.tools);if(o.permisos?.length)a.push('--allowedTools',...o.permisos);return a}
+function correr({cwd,a,prompt,log,onEvent,onFin}){
+  const c=D.childProcess.spawn(claudeExe(),a,{cwd});let buf='',err='',fin=false;
+  const linea=l=>{let o;try{o=JSON.parse(l)}catch{if(log)logLine(log,l);return}o._t=Date.now();if(log)logLine(log,JSON.stringify(o));if(o.type==='rate_limit_event')setUsage(o.rate_limit_info);onEvent(o)};
+  c.stdout.on('data',ch=>{buf+=ch;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(l)linea(l)}});
+  c.stderr.on('data',ch=>{err=(err+ch).slice(-2000)});
+  const end=(code,e)=>{if(fin)return;fin=true;if(buf.trim())linea(buf.trim());onFin({code,err:e||err})};
+  c.on('close',code=>end(code));c.on('error',e=>end(-1,e.message));
+  c.stdin.write(prompt).then(()=>c.stdin.end()).catch(()=>{});
+  return c}
+
+function sisEmp(t){return`Trabajás como empleado de Cuadrilla, el tablero con el que la persona reparte tareas entre sesiones de Claude Code. Tu tarea: "${t.titulo}"${tk(t)}. Corrés sin nadie mirando la terminal: no hagas preguntas interactivas.
+- Si necesitás una decisión, un dato o un criterio que no podés resolver solo, terminá el turno con este bloque y nada después:
+\`\`\`escalar
+{"pregunta": "...", "contexto": "...", "opciones": ["...", "..."]}
+\`\`\`
+La consulta sube al líder del proyecto, después al PM y, si hace falta, a la persona. La respuesta te llega como próximo mensaje.
+- Las acciones que piden aprobación se bloquean y suben solas a la persona. No las reintentes ni busques otro camino para hacerlas: seguí con el resto y nombrá en el cierre lo que quedó bloqueado.
+- Al terminar, cerrá con un resumen corto: qué hiciste, qué archivos tocaste y qué queda pendiente.`}
+const FORMATO='Respondé siempre y solo con un JSON: {"decision": "responder" o "escalar", "respuesta": "lo que le decís al empleado", "motivo": "por qué, en una línea"}';
+const sisLider=p=>`Sos el líder técnico del proyecto ${p.nombre} (${p.path}) en Cuadrilla. Los empleados del proyecto te escalan consultas. Podés leer el repositorio para decidir; no editás nada.
+Respondé lo técnico que se puede decidir con el código, las convenciones y la memoria del proyecto. Escalá al PM lo que sea alcance, prioridad, negocio, algo que cruza proyectos o algo que no sabés con seguridad. Nunca apruebes commits, push, PRs, despliegues, tests ni cambios en bases o servidores: eso lo decide la persona, así que escalalo.
+${FORMATO}`;
+const sisPm=()=>`Sos el PM de Cuadrilla: coordinás los proyectos de la persona. Te llegan consultas que el líder de un proyecto no pudo resolver. Respondé lo que se puede decidir con criterio general, con las reglas y memorias de la persona y con lo que sabés de los otros proyectos. Escalá a la persona lo que sea de negocio, prioridad, alcance o riesgo, y cualquier aprobación de commits, push, PRs, despliegues, tests o cambios en bases o servidores. Ante la duda, escalá.
+${FORMATO}`;
+const promptTarea=(t,p)=>`Tarea: ${t.titulo}${tk(t)}\nProyecto: ${p.nombre}\n${t.worktree?`Trabajás en el worktree ${t.worktree}, rama ${t.rama}.\n`:''}\n${t.detalle||'(sin más detalle)'}`;
+function promptEsc(t,p,x,lid){const prev=(x.trail||[]).map(r=>`- ${r.nivel==='lider'?'Líder':'PM'} escaló: ${r.motivo}`).join('\n');
+  return`${lid?'':`Proyectos de la persona: ${S.proyectos.map(q=>q.nombre).join(', ')||'ninguno cargado'}.\n`}Consulta del empleado ${t.rol||'general'} en la tarea "${t.titulo}"${tk(t)}, proyecto ${p.nombre}:
+Pregunta: ${x.pregunta}
+Contexto: ${x.contexto||'(sin contexto)'}
+${x.opciones?.length?`Opciones que propone: ${x.opciones.join(' | ')}\n`:''}${prev?`Ya pasó por:\n${prev}\n`:''}Respondé solo con el JSON.`}
+function sacarEsc(s){const m=/```escalar\s*([\s\S]*?)```/i.exec(s||'');if(!m)return null;try{const j=JSON.parse(m[1]);return{pregunta:String(j.pregunta||'').trim()||m[1].trim(),contexto:String(j.contexto||''),opciones:Array.isArray(j.opciones)?j.opciones.map(String).slice(0,6):[]}}catch{return{pregunta:m[1].trim(),contexto:'',opciones:[]}}}
+function decision(s){const m=/\{[\s\S]*\}/.exec(s||'');if(m){try{const j=JSON.parse(m[0]);return{decision:j.decision==='responder'?'responder':'escalar',respuesta:String(j.respuesta||''),motivo:String(j.motivo||'')}}catch{}}return{decision:'escalar',respuesta:'',motivo:'Respuesta sin el formato esperado: '+String(s||'').slice(0,200)}}
+
+async function crearWt(t,p){const n=String(t.ticket||'').replace(/\D/g,'');if(!n)throw new Error('falta el número de ticket');
+  const slug=t.titulo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
+  const rama=`feature/${n}-${slug}`,dir=`${p.path.replace(/[\\/]+$/,'')}.wt\\${n}-${slug}`;
+  const r=await D.childProcess.exec(`git -C "${p.path}" worktree add "${dir}" -b "${rama}"`,{timeout:60000});
+  if(r.code!==0)throw new Error((r.stderr||r.stdout||'').trim().slice(-300));t.worktree=dir;t.rama=rama}
+
+async function iniciar(t){procs.set(t.id,null);const p=proy(t.proyectoId);const nueva=!t.sesion;
+  try{if(nueva&&t.usarWt&&!t.worktree)await crearWt(t,p)}catch(e){procs.delete(t.id);t.estado='interrumpida';t.error='No pude crear el worktree: '+e.message;guardar();render();return}
+  if(nueva)t.sesion=uid();
+  const prompt=nueva?promptTarea(t,p):(t.mensaje||'Seguí con la tarea donde quedaste.');
+  marca(t,'yo',prompt);
+  const permisos=[...permBase(),...(t.permisosTurno||[])];
+  t.mensaje=null;t.estado='curso';t.error=null;t.act=Date.now();
+  const ctx={tools:{},by:{},den:[],final:null,init:false,nueva};
+  try{procs.set(t.id,correr({cwd:t.worktree||p.path,a:args({nueva,sesion:t.sesion,modelo:t.modelo||S.config.mEmp,agente:t.rol&&t.rol!=='general'?t.rol:null,sistema:sisEmp(t),nombre:`${t.ticket?'#'+t.ticket+' ':''}${t.titulo}`.slice(0,60),modo:S.config.modo,permisos}),prompt,log:t.id,onEvent:o=>evEmp(t,o,ctx),onFin:r=>finEmp(t,ctx,r)}))}
+  catch(e){finEmp(t,ctx,{code:-1,err:e.message})}
+  guardar();render()}
+function evEmp(t,o,ctx){if(o.type==='system'&&o.subtype==='init'){ctx.init=true;if(o.model)t.modeloReal=o.model}
+  if(o.type==='assistant'&&!o.parent_tool_use_id&&o.message?.model&&o.message.model!==t.modeloReal){t.modeloReal=o.message.model;if(sel===t.id)render()}for(const e of entradas(o,ctx))push(t.id,e);if(o.type==='user'&&sel===t.id)pedirLog();
+  if(isRes(o)){const m=t.met||(t.met={});const u=o.usage||{};m.turnos=(m.turnos||0)+1;m.durMs=(m.durMs||0)+(o.duration_ms||0);m.tokOut=(m.tokOut||0)+(u.output_tokens||0);m.tokIn=(m.tokIn||0)+(u.input_tokens||0)+(u.cache_creation_input_tokens||0)+(u.cache_read_input_tokens||0)}
+  if(o.type==='system'&&o.subtype==='permission_denied'){const b=ctx.tools[o.tool_use_id];const it={tool:o.tool_name,input:b?.input||{}};if(!ctx.den.some(d=>descItem(d)===descItem(it)))ctx.den.push(it)}
+  if(isRes(o)){ctx.final=o.result??'';ctx.err=!!o.is_error}t.act=Date.now()}
+function finEmp(t,ctx,r){procs.delete(t.id);if(!S.tareas.includes(t)){planificar();return}
+  t.permisosTurno=[];t.act=Date.now();t.turnos=(t.turnos||0)+1;
+  if(t._det){delete t._det;t.estado='interrumpida';marca(t,'sis','Detenida por vos.')}
+  else if(ctx.den.length){t.estado='esperando';nuevaEsc(t,{tipo:'permiso',nivel:'vos',items:ctx.den,texto:ctx.final||''})}
+  else if(ctx.final==null||ctx.err){t.estado='interrumpida';t.error=(ctx.err&&ctx.final)||(r.err||'').trim().slice(-400)||`El proceso terminó con código ${r.code}.`;if(ctx.nueva&&!ctx.init)t.sesion=null}
+  else{const e=sacarEsc(ctx.final);if(e){t.estado='esperando';nuevaEsc(t,{tipo:'consulta',nivel:'lider',...e})}else{t.estado='revisar';avisar(`Terminó su turno: ${t.titulo}`)}}
+  guardar();render();planificar()}
+
+function nuevaEsc(t,o){const x={id:uid(),tareaId:t.id,estado:'abierta',trail:[],opciones:[],creada:Date.now(),...o};S.esc.push(x);if(x.nivel==='vos')avisar(x.tipo==='permiso'?`Pide permiso: ${t.titulo}`:`Consulta para vos: ${x.pregunta}`);return x}
+function encolar(t,msg){if(!t)return;if(msg)t.mensaje=msg;t.estado='encola';t.colaT=Date.now();t.error=null;t.act=Date.now()}
+function cerrarEsc(x,texto,por){x.estado='resuelta';x.respuesta=texto;x.por=por;x.cerrada=Date.now()}
+function responderEsc(x,texto,quien){cerrarEsc(x,texto,quien);encolar(tarea(x.tareaId),`Respuesta de ${quien} a tu consulta "${x.pregunta}":\n${texto}\n\nSeguí con la tarea.`)}
+function permiso(x,ok){if(!x)return;const t=tarea(x.tareaId);const mot=document.getElementById('m-'+x.id)?.value.trim();cerrarEsc(x,ok?'aprobado':'rechazado','vos');if(!t)return;const lista=x.items.map(descItem).join('\n');
+  if(ok){t.permisosTurno=x.items.map(regla);encolar(t,`La persona aprobó estas acciones para este turno:\n${lista}\nEjecutalas ahora y seguí con la tarea.`)}
+  else encolar(t,`La persona rechazó:\n${lista}${mot?`\nMotivo: ${mot}`:''}\nNo las ejecutes. Seguí con lo que se pueda o cerrá el turno explicando qué falta.`)}
+
+function rutear(x){const t=tarea(x.tareaId);if(!t){x.estado='resuelta';return}
+  const p=proy(t.proyectoId);if(x.nivel==='lider'&&!p.id)x.nivel='pm';const lid=x.nivel==='lider';
+  const key=lid?'L:'+p.id:'PM';if(ocupadas.has(key))return;ocupadas.add(key);x.enRuta=true;
+  const ses=lid?S.lideres[p.id]:S.pm;const nueva=!ses;const sid=ses||uid();if(lid)S.lideres[p.id]=sid;else S.pm=sid;
+  const ctx={final:null,init:false};
+  const fin=r=>{ocupadas.delete(key);x.enRuta=false;
+    if(x.estado!=='abierta'){guardar();render();planificar();return}
+    if(ctx.final==null||ctx.err){if(nueva&&!ctx.init){if(lid)delete S.lideres[p.id];else S.pm=null}x.trail.push({nivel:x.nivel,decision:'escalar',motivo:`No pudo responder (${(r.err||'error').trim().slice(-160)}).`})}
+    else{const d=decision(ctx.final);x.trail.push({nivel:x.nivel,...d});if(d.decision==='responder'&&d.respuesta){responderEsc(x,d.respuesta,lid?'el líder del proyecto':'el PM');guardar();render();planificar();return}}
+    x.nivel=lid?'pm':'vos';if(x.nivel==='vos')avisar(`Consulta para vos: ${x.pregunta}`);guardar();render();planificar()};
+  try{correr({cwd:lid?p.path:home,a:args({nueva,sesion:sid,modelo:lid?S.config.mLid:S.config.mPm,sistema:lid?sisLider(p):sisPm(),nombre:lid?`Líder ${p.nombre}`:'PM Cuadrilla',tools:'Read,Glob,Grep'}),prompt:promptEsc(t,p,x,lid),log:'esc-'+x.id,
+    onEvent:o=>{if(o.type==='system'&&o.subtype==='init')ctx.init=true;if(isRes(o)){ctx.final=o.result??'';ctx.err=!!o.is_error}},onFin:fin})}catch(e){fin({code:-1,err:e.message})}
+  render()}
+
+function planificar(){if(demo)return;const libres=S.config.max-procs.size;
+  if(libres>0)S.tareas.filter(t=>t.estado==='encola'&&!procs.has(t.id)).sort((a,b)=>(a.colaT||0)-(b.colaT||0)).slice(0,libres).forEach(iniciar);
+  for(const x of S.esc)if(x.estado==='abierta'&&x.nivel!=='vos'&&!x.enRuta)rutear(x);
+  tray()}
+let trayKey='';
+async function tray(){if(demo||perm['menu-bar']!=='granted')return;const n=S.esc.filter(x=>x.estado==='abierta'&&x.nivel==='vos').length;const k=n+'|'+procs.size;if(k===trayKey)return;trayKey=k;
+  try{await D.tray.set({icon:icono(32,n>0),iconIsTemplate:false,toolTip:`${n} para vos, ${procs.size} trabajando`,menu:[{label:n?`${n} esperan tu respuesta`:'Nada para vos',enabled:false},{label:'Mostrar Cuadrilla',click:()=>D.window.show()}]})}catch{}}
+async function terminal(t){if(!t?.sesion)return;try{await D.childProcess.exec(`start "Cuadrilla" /D "${t.worktree||proy(t.proyectoId).path}" "${claudeExe()}" --resume ${t.sesion}`,{timeout:10000})}catch(e){toast('No pude abrir la terminal: '+e.message)}}
+
+async function cargarRoles(){roles=[];try{for(const e of await D.fs.readdir('~/.claude/agents'))if(e.isFile&&e.name.endsWith('.md')){const s=await D.fs.readFile(`~/.claude/agents/${e.name}`,'utf8').catch(()=>'');roles.push({n:/^name:\s*(.+)$/m.exec(s)?.[1]?.trim()||e.name.slice(0,-3),d:/^description:\s*(.+)$/m.exec(s)?.[1]?.trim()||''})}}catch{}}
+async function buscarRepos(){const b=`${home}\\Projects`,out=[];const repo=async d=>D.fs.exists(d+'\\.git');
+  try{for(const e of await D.fs.readdir(b)){if(!e.isDirectory||e.name.endsWith('.wt'))continue;const d=`${b}\\${e.name}`;if(await repo(d)){out.push({nombre:e.name,path:d});continue}for(const f of await D.fs.readdir(d).catch(()=>[]))if(f.isDirectory&&!f.name.endsWith('.wt')&&await repo(`${d}\\${f.name}`))out.push({nombre:`${e.name} ${f.name}`,path:`${d}\\${f.name}`})}}catch(e){toast('No pude leer Projects: '+e.message)}
+  return out.filter(o=>!S.proyectos.some(p=>p.path.toLowerCase()===o.path.toLowerCase()))}
+
+function abrirDlg(k,h){$('#dlg').dataset.k=k;$('#dlgf').innerHTML=h;if(!$('#dlg').open)$('#dlg').showModal()}
+const cerrarDlg=()=>$('#dlg').close();
+const selMod=(id,n,v)=>`<label>${n}<select id="${id}">${MOD.map(m=>`<option${m===v?' selected':''}>${m}</option>`).join('')}</select></label>`;
+function modalTarea(){if(!S.proyectos.length){toast('Primero agregá un proyecto.');return modalProy()}
+  abrirDlg('tarea',`<h2>Nueva tarea</h2><label>Título<input id="f-titulo" required maxlength="140"></label><label>Pedido<textarea id="f-detalle" rows="5" placeholder="Qué tiene que hacer, criterios de aceptación, archivos o pantallas"></textarea></label>
+  <div class="two"><label>Proyecto<select id="f-proy">${S.proyectos.map(p=>`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('')}</select></label><label>Rol<select id="f-rol"><option value="general">general</option>${roles.map(r=>`<option value="${esc(r.n)}">${esc(r.n)}</option>`).join('')}</select></label></div>
+  <p id="f-rold" class="hint">Sesión de Claude Code sin agente especial.</p>
+  <div class="two"><label>Ticket<input id="f-ticket" inputmode="numeric" placeholder="Número de ticket, opcional"></label><label>Modelo<select id="f-modelo"><option value="">Por defecto (${esc(S.config.mEmp)})</option>${MOD.map(m=>`<option>${m}</option>`).join('')}</select></label></div>
+  <label class="ck"><input type="checkbox" id="f-wt"> Worktree propio, rama feature/ticket-título</label><label class="ck"><input type="checkbox" id="f-ya" checked> Ponerla en cola ahora</label>
+  <div class="bt end"><button type="button" data-a="cerrarDlg">Cancelar</button><button class="pri">Crear tarea</button></div>`);$('#f-titulo').focus()}
+function modalProy(){abrirDlg('proy',`<h2>Proyectos</h2>${S.proyectos.length?`<ul class="pl">${S.proyectos.map(p=>`<li><b>${esc(p.nombre)}</b><code>${esc(p.path)}</code><button type="button" data-a="quitarProy" data-id="${esc(p.id)}">Quitar</button></li>`).join('')}</ul>`:'<p class="hint">Todavía no hay proyectos. Cada proyecto es una carpeta de repo donde trabajan sus empleados y su líder.</p>'}
+  <h3>Agregar</h3><div class="two"><label>Nombre<input id="p-nombre"></label><label>Carpeta<input id="p-path" placeholder="${esc(home||'C:\\Users\\...')}\\Projects\\repo"></label></div>
+  <div class="bt"><button class="pri">Agregar</button><button type="button" data-a="buscar">Buscar repos en Projects</button></div>
+  ${cands?cands.length?`<h3>Encontrados</h3><div class="cands">${cands.map((c,i)=>`<label class="ck"><input type="checkbox" data-c="${i}" checked> ${esc(c.nombre)} <code>${esc(c.path)}</code></label>`).join('')}</div><div class="bt"><button type="button" class="pri" data-a="agregarCands">Agregar seleccionados</button></div>`:'<p class="hint">No encontré repos nuevos.</p>':''}
+  <div class="bt end"><button type="button" data-a="cerrarDlg">Listo</button></div>`)}
+function modalAjustes(){abrirDlg('ajustes',`<h2>Ajustes</h2><label>Programa claude<input id="a-claude" value="${esc(S.config.claude)}" placeholder="${esc(claudeExe())}"></label>
+  <div class="two"><label>Empleados a la vez<input id="a-max" type="number" min="1" max="8" value="${S.config.max}"></label><label>Modo de permisos<select id="a-modo">${['default','acceptEdits','auto','plan'].map(m=>`<option${m===S.config.modo?' selected':''}>${m}</option>`).join('')}</select></label></div>
+  <div class="three">${selMod('a-memp','Empleados',S.config.mEmp)}${selMod('a-mlid','Líderes',S.config.mLid)}${selMod('a-mpm','PM',S.config.mPm)}</div>
+  <label>Permitido sin preguntar, una regla por línea<textarea id="a-perm" rows="5" class="mono">${esc(S.config.permisos)}</textarea></label>
+  <p class="hint">Lo demás que pida aprobación se bloquea y sube a tu bandeja; al aprobar, vale solo para el turno siguiente. Líderes y PM solo leen.</p>
+  <div class="bt end"><button type="button" data-a="cerrarDlg">Cancelar</button><button class="pri">Guardar</button></div>`)}
+
+async function submitDlg(){const k=$('#dlg').dataset.k;const v=id=>$('#'+id).value.trim();
+  if(k==='tarea'){const titulo=v('f-titulo');if(!titulo)return;const ticket=v('f-ticket').replace(/\D/g,'');const wt=$('#f-wt').checked;if(wt&&!ticket)return toast('El worktree necesita el número de ticket para nombrar la rama.');
+    const now=Date.now();const t={id:uid(),titulo,detalle:v('f-detalle'),proyectoId:v('f-proy'),rol:v('f-rol'),ticket,usarWt:wt,modelo:v('f-modelo'),estado:$('#f-ya').checked?'encola':'nueva',creada:now,act:now,colaT:now};
+    S.tareas.push(t);cerrarDlg();sel=t.id;cargados.add(t.id)}
+  else if(k==='proy'){const path=v('p-path').replace(/[\\/]+$/,'');if(!path)return;if(!await D.fs.exists(path))return toast('No existe esa carpeta.');if(S.proyectos.some(p=>p.path.toLowerCase()===path.toLowerCase()))return toast('Ese proyecto ya está.');S.proyectos.push({id:uid(),nombre:v('p-nombre')||path.split(/[\\/]/).pop(),path});modalProy()}
+  else if(k==='ajustes'){Object.assign(S.config,{claude:v('a-claude'),max:Math.min(8,Math.max(1,+v('a-max')||3)),modo:v('a-modo'),mEmp:v('a-memp'),mLid:v('a-mlid'),mPm:v('a-mpm'),permisos:$('#a-perm').value});cerrarDlg()}
+  guardar();render();planificar()}
+
+const A={
+  abrir:id=>{if(sel!==id){tab='act';filtro='todo';limite=250;arriba=true}sel=id;oqOpen=false;quitarArm=null;dwKey='';const t=tarea(id);if(t)cargarLog(t)},
+  cerrar:()=>{sel=null;oqOpen=false},
+  abrirOq:()=>{sel=null;oqOpen=true;setTimeout(()=>$('#oqm').focus(),50)},
+  oqEjecutar:id=>{const m=(S.orqHist||[]).find(x=>x.id===id);if(m?.estado==='propuesta')ejecutarPlan(m)},
+  oqDescartar:id=>{const m=(S.orqHist||[]).find(x=>x.id===id);if(m?.estado==='propuesta')m.estado='descartada'},
+  tab:id=>{tab=id;arriba=true},
+  fp:id=>{fp=id||null},
+  filtro:id=>{filtro=id;limite=250},
+  mas:()=>{limite+=250},
+  copiar:id=>navigator.clipboard.writeText(tarea(id)?.sesion||'').then(()=>toast('Id de sesión copiado.'),()=>toast('No pude copiar.')),
+  carpeta:id=>{const t=tarea(id);D.shell.openPath(t.worktree||proy(t.proyectoId).path).catch(e=>toast(e.message))},
+  mostrar:f=>D.shell.showItemInFolder(f).catch(e=>toast(e.message)),
+  nueva:modalTarea,proyectos:()=>{cands=null;modalProy()},ajustes:modalAjustes,cerrarDlg,
+  opcion:(id,b)=>{const x=escId(id);const el=document.getElementById('r-'+id);if(x&&el)el.value=x.opciones[+b.dataset.i]||''},
+  iniciar:id=>encolar(tarea(id)),
+  sacar:id=>{const t=tarea(id);t.estado=t.sesion?'interrumpida':'nueva'},
+  detener:id=>{const c=procs.get(id);if(c){tarea(id)._det=true;c.kill().catch(()=>{})}},
+  reanudar:id=>encolar(tarea(id)),
+  reanudarTodas:()=>S.tareas.filter(t=>t.estado==='interrumpida').forEach(t=>encolar(t)),
+  hecha:id=>{const t=tarea(id);t.estado='hecha';t.act=Date.now()},
+  reabrir:id=>{tarea(id).estado='revisar'},
+  terminal:id=>terminal(tarea(id)),
+  quitar:id=>{if(quitarArm!==id){quitarArm=id;return}procs.get(id)?.kill().catch(()=>{});S.tareas=S.tareas.filter(t=>t.id!==id);S.esc=S.esc.filter(x=>x.tareaId!==id);sel=null;quitarArm=null},
+  aprobar:id=>permiso(escId(id),true),rechazar:id=>permiso(escId(id),false),
+  responder:id=>{const x=escId(id);const s=document.getElementById('r-'+id)?.value.trim();if(!s)return toast('Escribí la respuesta.');responderEsc(x,s,'la persona')},
+  quitarProy:id=>{if(S.tareas.some(t=>t.proyectoId===id&&t.estado!=='hecha'))return toast('Tiene tareas abiertas: cerralas o quitalas antes.');S.proyectos=S.proyectos.filter(p=>p.id!==id);modalProy()},
+  buscar:async()=>{cands=await buscarRepos();modalProy()},
+  agregarCands:()=>{document.querySelectorAll('[data-c]').forEach(c=>{if(c.checked){const o=cands[+c.dataset.c];S.proyectos.push({id:uid(),nombre:o.nombre,path:o.path})}});cands=null;modalProy()},
+  reintentar:()=>location.reload(),
+  acceso:async()=>{try{const r=await D.permissions.request(['full-access','notifications','menu-bar']);diag.pedido=JSON.stringify(r);if(r['full-access']==='granted')arrancar(r);else gate(r['full-access'])}catch(e){diag.error=e.message;toast(e.message);gate(diag.acceso)}},
+  permisosApp:()=>D.permissions.manage().catch(e=>toast(e.message)),
+  instalar:()=>(instState==='installed'?D.install.open():D.install.request()).then(r=>{if(r==='failed'||r==='unavailable')toast('No se pudo desde acá: instalala desde el menú del artifact en la app de escritorio de Claude.')},e=>toast(e.message))
+};
+const LIBRES=new Set(['abrir','cerrar','nueva','proyectos','ajustes','cerrarDlg','opcion','instalar','acceso','permisosApp','tab','filtro','mas','copiar','fp','abrirOq']);
+function pedirOq(s){s=s.trim();sel=null;oqOpen=true;oqKey='';if(!s){render();setTimeout(()=>$('#oqm').focus(),50);return}if(demo){oqPend=s;render();$('#oqm').value=s;return}orquestar(s)}
+$('#cmdf').addEventListener('submit',e=>{e.preventDefault();const s=$('#cmd').value;$('#cmd').value='';pedirOq(s)});
+$('#oqf').addEventListener('submit',e=>{e.preventDefault();const s=$('#oqm').value;if(!s.trim())return;$('#oqm').value='';pedirOq(s)});
+$('#oqm').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#oqf').requestSubmit()}});
+$('#oq-conf').addEventListener('change',e=>{if(demo)return;S.config.orqConfirma=e.target.checked;guardar()});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#cmd').focus()}});
+document.addEventListener('toggle',e=>{const k=e.target?.dataset?.k;if(k){if(e.target.open)abiertos.add(k);else abiertos.delete(k)}},true);
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+  if(demo&&!LIBRES.has(a))return toast(DEMO);
+  if(a!=='quitar')quitarArm=null;
+  await A[a]?.(id,b);
+  if(!LIBRES.has(a)){guardar();planificar()}render()});
+document.addEventListener('change',e=>{if(e.target.id==='f-rol')$('#f-rold').textContent=roles.find(r=>r.n===e.target.value)?.d||'Sesión de Claude Code sin agente especial.'});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#dlg').open&&(sel||oqOpen)){sel=null;oqOpen=false;render()}});
+$('#dlgf').addEventListener('submit',e=>{e.preventDefault();if(demo)return toast(DEMO);submitDlg().catch(er=>toast(er.message))});
+$('#dwf').addEventListener('submit',e=>{e.preventDefault();const t=tarea(sel);const s=$('#msg').value.trim();if(!t||!s||demo)return;const x=escDe(t.id);if(x)cerrarEsc(x,s,'vos');encolar(t,s);$('#msg').value='';guardar();render();planificar()});
+$('#msg').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))$('#dwf').requestSubmit()});
+
+const diag={};function diagTxt(){return'<p class="diag">Diagnóstico: '+Object.entries(diag).map(([k,v])=>k+'='+esc(String(v))).join(' · ')+'</p>'}
+function gate(st){const g=$('#gate');g.hidden=false;diag.acceso=st;
+  g.innerHTML=(st==='denied'?'<p><b>Sin acceso.</b> Cuadrilla necesita ejecutar claude y guardar su estado en tu equipo.</p><button class="pri" data-a="permisosApp">Abrir permisos</button>'
+  :st==='unavailable'?'<p><b>Todavía no se puede dar acceso en esta ventana.</b> Pasa mientras la app de escritorio de Claude inicia sesión, o si arriba tiene elegida otra organización. Reintento solo; si no se destraba, revisá la organización y tocá Reintentar.</p><button class="pri" data-a="reintentar">Reintentar</button> <button data-a="acceso">Pedir acceso igual</button>'
+  :'<p><b>Falta un paso.</b> Cuadrilla necesita acceso completo para ejecutar claude y guardar su estado en ~/.cuadrilla, más avisos y el ícono de la bandeja del sistema.</p><button class="pri" data-a="acceso">Dar acceso</button>')+diagTxt()}
+
+async function arrancar(st){try{await arrancar0(st)}catch(e){diag.error=e.message;const g=$('#gate');g.hidden=false;g.innerHTML='<p><b>No pude arrancar.</b> '+esc(e.message)+'</p><button class="pri" data-a="reintentar">Reintentar</button>'+diagTxt()}}
+async function arrancar0(st){perm=st||{};$('#gate').hidden=true;demo=false;vivos.clear();
+  home=await D.os.homedir();await D.fs.mkdir(`${DIR}/logs`,{recursive:true}).catch(()=>{});
+  S=base();try{const j=JSON.parse(await D.fs.readFile(`${DIR}/state.json`,'utf8'));S={...base(),...j,config:{...base().config,...j.config}}}
+  catch(e){if(!String(e.message).startsWith('ENOENT')){await D.fs.copyFile(`${DIR}/state.json`,`${DIR}/state.json.bak-${Date.now()}`).catch(()=>{});toast('El estado guardado no se pudo leer; quedó una copia .bak en ~/.cuadrilla.')}}
+  for(const t of S.tareas)if(t.estado==='curso')t.estado='interrumpida';
+  for(const x of S.esc)x.enRuta=false;
+  await cargarRoles();setInterval(flushLogs,800);setInterval(pedirBoard,30000);
+  inKey='';dwKey='';oqKey='';sel=null;fase='lista';guardar();render();planificar();
+  if(oqPend){const s=oqPend;oqPend='';$('#oqm').value='';oqOpen=true;orquestar(s)}}
+
+
+async function ofrecer(){instState=await D?.install?.state?.().catch(()=>'unavailable')||'unavailable';const g=$('#gate');g.hidden=false;
+  const txt='<p><b>Cuadrilla corre como app de escritorio.</b> Instalada, lanza sesiones reales de Claude Code en tu equipo; desde el navegador solo se ve vacía.</p>';diag.instalacion=instState;
+  g.innerHTML=(instState==='available'||(instState==='installed'&&D.install.open))?`${txt}<button class="pri" data-a="instalar">${instState==='installed'?'Abrir la app':'Instalar como app'}</button>`:`${txt}<p>Instalala desde el menú del artifact en la app de escritorio de Claude y abrila desde tus aplicaciones.</p>`;g.innerHTML+=diagTxt();oqKey='';render()}
+
+const esperar=ms=>new Promise(r=>setTimeout(r,ms));
+async function boot(){$('#logo').src=icono(64);render();
+  for(let i=0;i<75&&!window.claude?.use;i++)await esperar(200);
+  diag.claude=window.claude?.use?'sí':'no';
+  D=window.claude?.use?await window.claude.use('desktop').catch(e=>{diag.error=e.message;return null}):null;
+  diag.desktop=D?'sí':'no';diag.fs=D?.fs?'sí':'no';
+  if(!D?.fs){ofrecer();return}
+  S=base();vivos.clear();roles=[];sel=null;oqOpen=false;inKey='';dwKey='';render();
+  D.app.dock.setIcon(icono(256)).catch(()=>{});
+  let st={};for(let i=0;i<20;i++){st=await D.permissions.state().catch(e=>{diag.error=e.message;return{}});if(st['full-access']&&st['full-access']!=='unavailable')break;fase='acceso';gate(st['full-access']||'unavailable');await esperar(3000)}
+  if(st['full-access']==='granted')arrancar(st);else{fase='acceso';gate(st['full-access']||'unavailable')}}
+boot();
+}
+</script>
+</body>
+</html>
