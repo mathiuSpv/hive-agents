@@ -1,26 +1,40 @@
 <!DOCTYPE html>
 <!--
-  Cuadrilla: tablero de escritorio que reparte tareas entre sesiones de Claude Code ("empleados").
-  Uso: instalar el artifact como app desde la app de escritorio de Claude y conceder acceso completo.
-  Cada tarea corre `claude -p` en la carpeta de su proyecto; las consultas suben empleado -> líder -> PM -> persona,
-  y las acciones que piden aprobación se bloquean y llegan a la bandeja. Estado y logs en ~/.cuadrilla.
-  Si la ventana se cierra, lo que estaba corriendo queda interrumpido y se reanuda con su sesión.
+  GestOS: tablero de escritorio que reparte tareas entre sesiones de Claude Code ("empleados").
+  Uso: la sirve GestOS.exe en su ventana (ver main.go y shim.js); todo se pide por chat a EL CHAD, el orquestador.
+  Cada tarea corre `claude -p` en la carpeta de su proyecto; su agente es responsable y puede sumar equipo.
+  Las consultas suben por los responsables hasta la persona; permisos y pedidos llegan al chat y a notificaciones. Estado y logs en ~/.gestos.
+  Si la app se cierra, lo que estaba corriendo queda interrumpido y se reanuda con su sesión.
   Diseño: sala de control; banda negra de lecturas, tablero en gris acero, rojo de alarma solo para lo que espera a la persona.
 -->
-<html lang="es">
+<html lang="es" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cuadrilla</title>
-<meta name="claude:search" content="App de escritorio para coordinar sesiones de Claude Code como una cuadrilla de empleados. Cada tarea se asigna a un rol y corre en su proyecto; las consultas suben por un líder y un PM hasta la persona, que aprueba o responde desde una bandeja; un orquestador recibe pedidos en texto y los convierte en tareas. Tablero kanban con columnas de estado y medidor de uso del plan, en gris acero con acento rojo, como un panel de sala de control.">
-<script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access","notifications","menu-bar"]}</script>
+<title>GestOS</title>
+<meta name="claude:search" content="App de escritorio para coordinar sesiones de Claude Code como un equipo de empleados. Cada tarea se asigna a un rol y corre en su proyecto; cada responsable arma su equipo y las consultas suben por los responsables hasta la persona, que responde en el chat; EL CHAD, el orquestador, recibe pedidos en texto y los convierte en tareas. Tablero kanban con columnas de estado y medidor de uso del plan, en gris acero con acento rojo, como un panel de sala de control.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#20252a);--well:light-dark(#eef1f3,#191d21);--ink:light-dark(#0b0d0f,#e9edf0);--mute:light-dark(#56616b,#9aa6b0);--line:light-dark(#b7c0c8,#343c43);--chip:light-dark(#e3e8ec,#2a3137);--run:light-dark(#1f5fae,#7ab0ff);--red:#e8251a;--redbg:light-dark(#fde8e6,#3b1a17)}
 :root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--well:#0b0f14;--ink:#e6edf3;--mute:#8b949e;--line:#30363d;--chip:#21262d;--run:#58a6ff;--red:#f85149;--redbg:#3d1d1c;--mono:'Cascadia Code','JetBrains Mono',Consolas,ui-monospace,monospace}
+:root[data-theme=dark] body{font-family:'Segoe UI Variable','Segoe UI',Inter,system-ui,sans-serif}
+:root[data-theme=dark] #inbox,:root[data-theme=dark] #chm,:root[data-theme=dark] .md code,:root[data-theme=dark] .md pre,:root[data-theme=dark] .cmd{font-family:var(--mono)}
+:root[data-theme=dark] #inbox{background:var(--well)}
+:root[data-theme=dark] .om{font-size:13.5px}
+:root[data-theme=dark] .om.vos{background:#1f6feb;color:#fff}
+:root[data-theme=dark] .om.orq{background:var(--panel);border-color:var(--line)}
+:root[data-theme=dark] .om.orq>b{color:#3fb950;letter-spacing:.04em}
+:root[data-theme=dark] .md code{background:var(--chip);color:#79c0ff}
+:root[data-theme=dark] .md pre{background:#010409;border:1px solid var(--line)}
+:root[data-theme=dark] .mt s{background:#8b949e}
+:root[data-theme=dark] .st.ok{color:#8b949e;border-color:#8b949e}
+:root[data-theme=dark] .fe:hover{background:rgb(255 255 255/.04)}
+:root[data-theme=dark] .md th{background:rgb(255 255 255/.05)}
+:root[data-theme=dark] #split{background:var(--line)}:root[data-theme=dark] #split:hover,:root[data-theme=dark] #split.drag{background:#484f58}
+:root[data-theme=dark] ::-webkit-scrollbar{width:10px;height:10px}:root[data-theme=dark] ::-webkit-scrollbar-thumb{background:#30363d;border-radius:6px;border:2px solid transparent;background-clip:padding-box}:root[data-theme=dark] ::-webkit-scrollbar-track{background:transparent}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{height:100%}
@@ -49,34 +63,93 @@ code,.mono{font:13px/1.45 ui-monospace,Consolas,monospace}
 .cmd{flex:1 1 260px;max-width:560px}
 .cmd input{background:#161b20;border-color:#3a434b;color:#fff;font-size:15px;padding:8px 12px}
 .cmd input::placeholder{color:#8a96a0}
-#oq{position:fixed;top:0;right:0;bottom:0;width:min(660px,100%);background:var(--bg);box-shadow:-14px 0 40px rgb(0 0 0/.3);display:grid;grid-template-rows:auto minmax(0,1fr) auto;z-index:5}
+#notif{position:fixed;top:0;right:0;bottom:0;width:min(660px,100%);background:var(--bg);box-shadow:-14px 0 40px rgb(0 0 0/.3);display:grid;grid-template-rows:auto minmax(0,1fr) auto;z-index:5}
 .oqh{background:#0b0d0f;color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 22px}
 .oqh h2{font-size:24px;flex:1}
-.oqh label{font-size:13.5px;display:flex;gap:6px;align-items:center;color:#d5dbe0}
-.oqh input{width:16px;height:16px}
 .oqh button{background:transparent;color:#fff;border-color:#3a434b}
-#oql{overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:10px}
 .om{max-width:88%;border-radius:12px;padding:10px 14px;font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere}
 .om.vos{align-self:flex-end;background:var(--ink);color:var(--panel)}
 .om.orq{align-self:flex-start;background:var(--panel);border:1px solid var(--line);display:grid;gap:8px;white-space:normal}
 .om.orq>b{font-size:12.5px;color:var(--mute)}
 .om.orq p{margin:0;white-space:pre-wrap}
+.om.resp{opacity:.55}
+.om.vos.cola{opacity:.6;border:1px dashed currentColor}
+.om .enc{display:block;font-size:11.5px;margin-top:4px;opacity:.9}
+.ib{min-width:34px;padding-inline:8px;font-size:15px;line-height:1}
+.dec{margin:0;padding-left:20px;display:grid;gap:4px;font-size:13px}
+.eqp{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.eqp button{min-height:0;padding:2px 8px;font-size:12.5px}
+.ag small{opacity:.7;font-weight:500}
+.om.vivo .ult{font-family:var(--mono,Consolas,monospace);font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.om.vivo small{font-weight:400;color:var(--mute);font-size:11px}
+.om .rp.on{opacity:1;border-color:var(--line)}
+.traza{list-style:none;margin:8px 0 0;padding:8px 0 0;border-top:1px solid var(--line);display:grid;gap:6px;max-height:42vh;overflow:auto;font-size:12.5px}
+.traza li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:6px;align-items:start}
+.traza li.tool,.traza li.sub{font-family:var(--mono,Consolas,monospace);color:var(--mute);word-break:break-all}
+.traza li.sub{padding-left:14px}
+.traza li.pen{color:var(--mute);font-style:italic}
+.traza li.err{color:#ff7b72}
+.traza li .md p{margin:0}
+.om.orq>b{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.om .rp{min-height:0;font-size:11.5px;font-weight:500;padding:1px 8px;border-radius:10px;background:transparent;color:var(--mute);border-color:transparent;opacity:0;transition:opacity .15s}
+.om.orq:hover .rp,.om .rp:focus{opacity:1;border-color:var(--line)}
+.om .q{font-size:12px;opacity:.75;border-left:3px solid currentColor;padding:1px 0 1px 8px;margin-bottom:6px;white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#chq{grid-column:1/3;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);border-left:3px solid var(--run);padding:2px 0 2px 8px}
+#chq span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chq button{min-height:0;padding:0 7px;font-size:14px;line-height:18px;background:transparent;border-color:transparent;color:var(--mute)}
 .om.err{border-color:var(--red)}
 .plan{margin:0;padding:10px 12px 10px 30px;display:grid;gap:5px;font-size:14px;background:var(--well);border-radius:8px}
 .plan li.ok{color:var(--run)}
 .plan li.no{color:var(--red)}
 .plan small{display:block;font-size:12.5px}
-#oqf{display:flex;gap:8px;padding:12px 22px;border-top:1px solid var(--line);background:var(--panel);align-items:flex-end}
-#oqf button{flex:none}
+#notif{grid-template-rows:auto minmax(0,1fr)}
+#notl{overflow:auto;padding:18px 22px;display:flex;flex-direction:column;gap:12px}
+#notl h3{font-size:14px;color:var(--mute);margin-top:8px}
+.acts .ico{font-size:15px;line-height:1;padding-inline:8px;min-width:32px}
+.top{padding:5px max(1.5vw,12px);gap:6px 22px}
+.brand{font-size:16px;gap:7px}.brand img{width:20px;height:20px}
+#ro{gap:4px 20px;align-items:center}
+.mt{display:flex;align-items:center;gap:6px}
+.mt span{display:inline;font-size:11.5px}
+.mt b{font-size:14px;line-height:1}
+.mt small{font-size:11.5px}
+.mt i{width:56px;height:3px;margin-top:0}
+.top button{min-height:28px;font-size:12.5px;padding:0 10px}
+#notb.al{background:var(--red);border-color:var(--red);color:#fff}
+#chl{overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px 2px 8px}
+#chf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;border-top:1px solid var(--line);padding-top:10px}
+#chf textarea{resize:none;font-size:12.5px;line-height:1.4;padding:6px 9px}#chf button{font-size:12.5px;padding:5px 14px}
+.fe{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 8px;text-align:left;width:100%;padding:7px 9px;border:0;border-left:3px solid var(--pc,var(--line));background:transparent;font:inherit;color:inherit;cursor:pointer;border-radius:0 6px 6px 0}
+.fe:hover{background:rgb(0 0 0/.04)}
+.fe i{width:8px;height:8px;border-radius:50%;background:#9aa3ab;margin-top:6px;grid-row:span 2}
+.fe i.on{background:#2fb36b}.fe i.al{background:var(--red)}.fe i.wt{background:#e5a524}.fe i.ok{background:#3b7ddd}
+.fe b{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fe b time{font-weight:400;color:var(--mute);margin-left:6px}
+.fe span{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.md{white-space:normal;overflow-wrap:anywhere}.md p{margin:0 0 6px}.md>:last-child{margin-bottom:0}
+.md ul,.md ol{margin:0 0 6px;padding-left:20px}.md li{margin:1px 0}.md h4{margin:8px 0 4px;font-size:14px}
+.md code{font:12px ui-monospace,Consolas,monospace;background:rgb(0 0 0/.06);padding:1px 4px;border-radius:4px}
+.md pre{background:#0b0d0f;color:#e6e9ec;padding:8px 10px;border-radius:6px;overflow:auto;font:12px/1.45 ui-monospace,Consolas,monospace;margin:0 0 6px;white-space:pre}
+.md pre code{background:none;padding:0;color:inherit}
+.md table{border-collapse:collapse;font-size:12.5px;margin:2px 0 8px;display:block;overflow:auto}
+.md td,.md th{border:1px solid var(--line);padding:3px 8px;text-align:left;vertical-align:top}.md th{background:rgb(0 0 0/.04)}
+.md hr{border:0;border-top:1px solid var(--line);margin:8px 0}.md .url{color:var(--mute);font-size:.92em;word-break:break-all}
+.fe.vivo{background:rgb(47 179 107/.07)}
+.fe .ir{grid-column:2;justify-self:start;margin-top:4px;font-size:12px;padding:3px 8px}
+#inbox .om{font-size:13.5px}
+button.em{cursor:pointer}button.em:hover{border-color:var(--pc,#9aa3ab)}
 .top button{background:transparent;color:#fff;border-color:#3a434b}
 .top button:hover{border-color:#fff}
 .top button.pri{background:var(--red);border-color:var(--red)}
-.strip p.diag{flex:1 1 100%;font:11px ui-monospace,monospace;opacity:.6;margin:4px 0 0}
 .strip{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px max(2vw,16px);background:var(--panel);border-bottom:1px solid var(--line)}
 .strip p{margin:0;flex:1 1 320px}
 #aviso{background:var(--redbg)}
-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px}
-#izq{display:flex;flex-direction:column;min-height:0}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 7px minmax(0,var(--ch,40%))}
+label.chk{display:flex;gap:8px;align-items:center;flex-direction:row}label.chk input{width:16px;height:16px;flex:none}
+#split{cursor:row-resize;background:var(--line);touch-action:none;position:relative}
+#split::after{content:'';position:absolute;left:50%;top:2px;width:44px;height:3px;margin-left:-22px;border-radius:2px;background:#9aa3ab}
+#split:hover,#split.drag{background:#c9d0d6}
+#izq{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 #pf{display:flex;gap:6px;padding:12px max(2vw,16px) 0;overflow-x:auto;flex:none}
 #pf button{min-height:34px;font-size:13.5px;font-weight:500;border-radius:99px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;padding:0 12px}
 #pf button i{width:9px;height:9px;border-radius:50%;background:var(--pc,var(--mute))}
@@ -113,7 +186,9 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px}
 @keyframes lat{50%{opacity:.25}}
 @media(prefers-reduced-motion:reduce){.bd.run::before{animation:none}}
 .vac{color:var(--mute);font-size:13.5px;margin:4px 2px}
-#inbox{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+#inbox{background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -6px 18px rgb(0 0 0/.06);overflow:hidden;padding:14px 14px 12px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;min-height:0;padding-top:0}
+#cht{font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;padding:8px 0 6px;border-bottom:1px solid var(--line);margin:0}
+#chs{font-size:12px;font-weight:400;color:var(--mute)}
 #inbox.hay{box-shadow:inset 0 4px 0 var(--red)}
 #inbox h3{font-size:14px;color:var(--mute);margin-top:8px}
 .ec{border:1px solid var(--line);border-left:4px solid var(--red);border-radius:8px;padding:12px;display:grid;gap:8px;background:var(--panel)}
@@ -184,7 +259,18 @@ details summary{cursor:pointer;font-size:13.5px;color:var(--mute)}
 #tabs button.on{background:var(--ink);color:var(--panel)}
 #tabs button span{margin-left:6px;opacity:.6;font-variant-numeric:tabular-nums}
 #dwt{display:grid;gap:12px}
-.fil{display:flex;flex-wrap:wrap;gap:6px}
+.fil{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:-18px;z-index:2;background:var(--bg);padding:10px 0 8px;margin-top:-10px;border-bottom:1px solid var(--line)}
+#dw.res{width:min(640px,55vw)}
+#dws{position:fixed;top:0;bottom:0;left:0;right:min(640px,55vw);background:var(--bg);z-index:5;overflow:auto;padding:0 22px 22px;border-right:1px solid var(--line);box-shadow:14px 0 40px rgb(0 0 0/.25)}
+#dws>header{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:12px;padding:16px 0 12px;border-bottom:1px solid var(--line);margin-bottom:16px}
+#dws>header h2{flex:1;font-size:18px;margin:0}
+#dws .vis{grid-template-columns:minmax(0,1fr);margin-bottom:16px}
+.rtabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);margin-bottom:12px;overflow-x:auto}
+.rtabs button{border:0;border-radius:6px 6px 0 0;background:transparent;font-weight:500;white-space:nowrap}
+.rtabs button.on{background:var(--ink);color:var(--panel)}
+.rtabs button span{margin-left:6px;opacity:.6}
+.rcont{display:grid;gap:12px}
+#dws .vis{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
 .fil button{min-height:34px;font-size:13.5px;font-weight:500;border-radius:99px}
 .fil button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
 .mas{justify-self:start}
@@ -240,53 +326,46 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .hint{margin:0;font-size:13.5px;color:var(--mute)}
-.pl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.pl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:6px 6px 6px 10px}
-.pl code{grid-column:1;color:var(--mute);overflow-wrap:anywhere}
-.pl button{grid-row:1/3;grid-column:2}
-.cands{display:grid;gap:4px;max-height:220px;overflow:auto}
-.cands code{color:var(--mute);overflow-wrap:anywhere}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:8px;font-size:14px;z-index:9;max-width:min(560px,92vw)}
-@media(max-width:900px){body{overflow:auto;display:block}main{display:flex;flex-direction:column}#inbox{border-left:0;border-bottom:1px solid var(--line)}#board{order:2;min-height:70vh}}
+@media(max-width:900px){body{overflow:auto;display:block}main{display:flex;flex-direction:column}#inbox{border-left:0;border-bottom:1px solid var(--line)}#board{order:2;min-height:70vh}#split{display:none}}
 @media(max-width:760px){.vis{grid-template-columns:1fr}.st{font-size:11.5px;padding:6px 4px 8px}.nd{width:62px}}
 @media(max-width:600px){.two,.three{grid-template-columns:1fr}.mt i{width:80px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img id="logo" alt="">Cuadrilla</div>
+  <div class="brand"><img id="logo" alt="">GestOS</div>
   <div id="ro"></div>
-  <form id="cmdf" class="cmd" role="search"><input id="cmd" autocomplete="off" placeholder="Pedile algo al orquestador (Ctrl+K)" aria-label="Pedido al orquestador"></form>
-  <div class="acts"><button data-a="abrirOq">Orquestador</button><button data-a="proyectos">Proyectos</button><button data-a="ajustes">Ajustes</button><button class="pri" data-a="nueva">Nueva tarea</button></div>
+  <div class="acts"><button data-a="notif" id="notb" class="ico" title="Notificaciones" aria-label="Notificaciones">🔔</button><button data-a="ajustes" class="ico" title="Ajustes" aria-label="Ajustes">⚙️</button></div>
 </header>
 <div id="gate" class="strip" hidden></div>
 <div id="aviso" class="strip" hidden></div>
-<main><div id="izq"><nav id="pf" aria-label="Filtrar por proyecto"></nav><div id="board"></div></div><aside id="inbox"></aside></main>
+<main><div id="izq"><nav id="pf" aria-label="Filtrar por proyecto"></nav><div id="board"></div></div><div id="split" title="Arrastrá para ajustar el alto del chat (doble clic: volver al tamaño inicial)"></div><aside id="inbox"><h2 id="cht">Chat<span id="chs"></span></h2><div id="chl"></div><form id="chf"><div id="chq" hidden></div><textarea id="chm" rows="2" placeholder="Pedí lo que necesites: proyectos, tareas, empleados (Ctrl+K)"></textarea><button class="pri ib" title="Enviar" aria-label="Enviar">➤</button></form></aside></main>
 <div id="veil" data-a="cerrar" hidden></div>
-<aside id="dw" hidden><div id="dwh"></div><div id="dwb"><div id="dwv"></div><nav id="tabs" role="tablist"></nav><div id="dwt"></div></div><form id="dwf"><textarea id="msg" rows="2"></textarea><button id="send" class="pri">Enviar</button></form></aside>
-<aside id="oq" hidden><header class="oqh"><h2>Orquestador</h2><label><input type="checkbox" id="oq-conf"> Confirmar antes de ejecutar</label><button class="x" data-a="cerrar" aria-label="Cerrar">×</button></header><div id="oql"></div><form id="oqf"><textarea id="oqm" rows="2" placeholder="Ej.: en Portal de pedidos armá el filtro por estado: la pantalla con front-ui y la columna con migrador-db, ticket 50123"></textarea><button class="pri">Enviar</button></form></aside>
+<section id="dws" hidden></section>
+<aside id="dw" hidden><div id="dwh"></div><div id="dwb"><div id="dwv"></div><div id="dwt"></div></div><form id="dwf"><textarea id="msg" rows="2"></textarea><button id="send" class="pri ib" title="Enviar" aria-label="Enviar">➤</button></form></aside>
+<aside id="notif" hidden><header class="oqh"><h2>Notificaciones</h2><button class="x" data-a="cerrar" aria-label="Cerrar">×</button></header><div id="notl"></div></aside>
 <dialog id="dlg"><form id="dlgf"></form></dialog>
 <div id="toast" role="status" hidden></div>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const uid=()=>crypto.randomUUID();
-const DIR='~/.cuadrilla';
-const DEMO='Esto funciona en la app instalada.';
+const uid=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=crypto.getRandomValues(new Uint8Array(1))[0]&15;return(c==='x'?r:(r&3)|8).toString(16)});
+const DIR='~/.gestos';
 const COLS=[['porhacer','Por hacer'],['trabajando','Trabajando'],['esperando','Esperando respuesta'],['revisar','Para revisar'],['hecha','Hecho']];
-const VACIO={porhacer:'Creá una tarea con Nueva tarea.',trabajando:'Nadie trabajando.',esperando:'Sin consultas abiertas.',revisar:'Nada para revisar.',hecha:'Todavía nada cerrado.'};
+const VACIO={porhacer:'Pedile trabajo a EL CHAD en el chat.',trabajando:'Nadie trabajando.',esperando:'Sin consultas abiertas.',revisar:'Nada para revisar.',hecha:'Todavía nada cerrado.'};
 const MOD=['sonnet','opus','haiku','fable'];
-const base=()=>({version:1,config:{claude:'',max:3,mEmp:'sonnet',mLid:'opus',mPm:'opus',modo:'acceptEdits',orqConfirma:true,permisos:'Bash(git status *)\nBash(git diff *)\nBash(git log *)\nBash(git branch *)'},proyectos:[],tareas:[],esc:[],lideres:{},pm:null,uso:null});
-let D=null,demo=true,perm={},home='',S=base(),roles=[],sel=null,quitarArm=null,cands=null,instState='';
-const procs=new Map(),ocupadas=new Set(),vivos=new Map(),pendLog=new Map(),cargados=new Set();
+const base=()=>({version:1,config:{claude:'',mEmp:'sonnet',mPm:'opus',modo:'acceptEdits',orqConfirma:false,permisos:'Bash(git status *)\nBash(git diff *)\nBash(git log *)\nBash(git branch *)'},proyectos:[],tareas:[],esc:[],uso:null});
+let D=null,home='',S=base(),roles=[],sel=null,quitarArm=null;
+const procs=new Map(),vivos=new Map(),pendLog=new Map(),cargados=new Set();
 
 const tarea=id=>S.tareas.find(t=>t.id===id);
 const escId=id=>S.esc.find(x=>x.id===id);
 const escDe=id=>S.esc.find(x=>x.tareaId===id&&x.estado==='abierta');
 const proy=id=>S.proyectos.find(p=>p.id===id)||{id:'',nombre:'(sin proyecto)',path:home};
 const tk=t=>t.ticket?` (ticket ${t.ticket})`:'';
-const quienEsc=x=>x.nivel==='vos'?'Espera tu respuesta':x.nivel==='pm'?'Con el PM':'Con el líder';
+const quienEsc=x=>x.nivel==='vos'?'Espera tu respuesta':x.nivel==='chad'?'Con EL CHAD':x.nivel==='jefe'?'Con '+(tarea(x.con)?.nombre||'su responsable'):x.nivel==='pm'?'Con el PM':'Con el líder';
 const isRes=o=>o.type==='result'||('total_cost_usd' in o&&'duration_api_ms' in o);
 const descItem=i=>`${i.tool}: ${i.input?.command||i.input?.file_path||i.input?.url||JSON.stringify(i.input||{}).slice(0,200)}`;
 const regla=i=>(i.tool==='Bash'||i.tool==='PowerShell')&&i.input?.command?`${i.tool}(${i.input.command})`:i.tool;
@@ -295,7 +374,7 @@ const permBase=()=>S.config.permisos.split('\n').map(s=>s.trim()).filter(Boolean
 
 function rel(ts){if(!ts)return'';const m=Math.round((Date.now()-ts)/6e4);if(m<1)return'recién';if(m<60)return`hace ${m} min`;const h=Math.round(m/60);return h<24?`hace ${h} h`:`hace ${Math.round(h/24)} d`}
 let tt;function toast(s){const el=$('#toast');el.textContent=s;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,4500)}
-function avisar(s){if(!demo&&perm.notifications==='granted')D.notification.show({body:s.slice(0,300)}).catch(()=>{})}
+function avisar(s){if(D)D.notification.show({body:s.slice(0,300)}).catch(()=>{})}
 
 function icono(n,alarma=true){const c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');g.fillStyle='#0b0d0f';g.beginPath();g.roundRect(0,0,n,n,n*.2);g.fill();[.5,.34,.42].forEach((h,i)=>{g.fillStyle='#d5dbe0';g.beginPath();g.roundRect(n*(.17+i*.23),n*(.82-h),n*.16,n*h,n*.04);g.fill()});if(alarma){g.fillStyle='#e8251a';g.beginPath();g.arc(n*.79,n*.22,n*.12,0,7);g.fill()}return c.toDataURL('image/png')}
 
@@ -312,13 +391,13 @@ const pcol=id=>{const i=S.proyectos.findIndex(p=>p.id===id);return i<0?'#7d8891'
 const CC={porhacer:'var(--mute)',trabajando:'var(--run)',esperando:'var(--red)',revisar:'var(--ink)',hecha:'var(--line)'};
 let fp=null;
 function card(t){const p=proy(t.proyectoId);const v=vivos.get(t.id);const ult=t.estado==='curso'&&v?.length?v[v.length-1]:null;
-  return`<button class="card${sel===t.id?' on':''}" style="--pc:${pcol(t.proyectoId)}" data-a="abrir" data-id="${esc(t.id)}"><span class="cp"><span>${esc(p.nombre)}</span><time>${rel(t.act||t.creada)}</time></span><span class="ct">${esc(t.titulo)}</span><span class="cf"><span class="ag" title="Agente">${ICO.emp}${esc(t.rol||'general')}</span>${t.ticket?`<span class="tg">#${esc(t.ticket)}</span>`:''}${badge(t)}</span>${ult?`<span class="cl">${ICO[ult.k==='tool'?cat(ult.tool):ult.k]||ICO.other}<span>${esc(ult.s.slice(0,140))}</span></span>`:''}</button>`}
+  return`<button class="card${sel===t.id?' on':''}" style="--pc:${pcol(t.proyectoId)}" data-a="abrir" data-id="${esc(t.id)}"><span class="cp"><span>${esc(p.nombre)}</span><time>${rel(t.act||t.creada)}</time></span><span class="ct">${esc(t.titulo)}</span><span class="cf"><span class="ag" title="Agente">${ICO.emp}${esc(agente(t))}${t.jefeId?` <small>↳ ${esc(jefeDe(t)?.nombre||"equipo")}</small>`:""}${hijos(t).length?` <small>👥 ${hijos(t).length}</small>`:""}${t.prio==="alta"?" <small>⬆ alta</small>":t.prio==="baja"?" <small>⬇ baja</small>":""}${t.estado==="encola"&&t.frena?` <small>⏸ ${t.frena==="uso"?"frenada por uso":"espera lugar"}</small>`:""}</span>${t.ticket?`<span class="tg">#${esc(t.ticket)}</span>`:''}${badge(t)}</span>${ult?`<span class="cl">${ICO[ult.k==='tool'?cat(ult.tool):ult.k]||ICO.other}<span>${esc(ult.s.slice(0,140))}</span></span>`:''}</button>`}
 
 function renderTop(){
-  const m=(k,n)=>{const v=S.uso?.[k];const p=v==null?null:Math.round(v*100);return`<div class="mt"><span>${n}</span><b>${p==null?'—':p+'%'}</b><i><s class="${p>=80?'hot':''}" style="width:${p??0}%"></s></i></div>`};
+  const m=(k,n)=>{const v=S.uso?.[k];const p=v==null?null:Math.round(v*100);return`<div class="mt" title="Uso del plan · ${n}"><span>${n}</span><b>${p==null?'—':p+'%'}</b><i><s class="${p>=80?'hot':''}" style="width:${p??0}%"></s></i></div>`};
   const cola=S.tareas.filter(t=>t.estado==='encola').length;
   const vos=S.esc.filter(x=>x.estado==='abierta'&&x.nivel==='vos').length;
-  $('#ro').innerHTML=`<div class="mt"><span>Trabajando</span><b>${procs.size}<small> / ${S.config.max}</small></b></div><div class="mt"><span>En cola</span><b>${cola}</b></div><div class="mt${vos?' al':''}"><span>Para vos</span><b>${vos}</b></div>${m('h5','Plan, 5 horas')}${m('d7','Plan, 7 días')}`}
+  const tp=topePrio();$('#ro').innerHTML=`<div class="mt" title="Trabajando"><span>▶</span><b>${procs.size}${+S.config.maxPar?' / '+S.config.maxPar:''}</b></div>${tp<2?`<div class="mt al" title="Freno por uso del plan"><span>🛑</span><b>${tp===0?'solo alta':'sin baja'}</b></div>`:''}<div class="mt" title="En cola"><span>⏳</span><b>${cola}</b></div><div class="mt${vos?' al':''}" title="Esperan tu respuesta"><span>🙋</span><b>${vos}</b></div>${m('h5','5 h')}${m('d7','7 d')}`}
 
 function renderBoard(){
   const g=Object.fromEntries(COLS.map(([k])=>[k,[]]));
@@ -333,37 +412,71 @@ function renderBoard(){
 function renderAviso(){const n=S.tareas.filter(t=>t.estado==='interrumpida').length;const a=$('#aviso');a.hidden=!n;if(n)a.innerHTML=`<p>${n===1?'Una tarea quedó interrumpida':`${n} tareas quedaron interrumpidas`}: siguen pendientes y retoman su misma sesión.</p><button class="pri" data-a="reanudarTodas">Reanudar ${n===1?'':'todas'}</button>`}
 
 let inKey='';
-function renderInbox(){
+function renderInbox(){renderChat();renderNotif()}
+function renderChat(){const H=S.orqHist||[];
+  const ts=S.tareas.filter(t=>t.estado!=='hecha').sort((a,b)=>(a.creada||0)-(b.creada||0));
+  const n=ts.filter(t=>t.estado==='curso').length;
+  const k=JSON.stringify([H.length,H.map(m=>(m.estado||'')+(m.cola?'c':'')).join(),(S.logins||[]).map(l=>l.estado[0]).join(''),oqBusy,oqVivo.length,oqVer,[...trazaAb].join(),n]);if(k===chKey)return;chKey=k;
+  const l=$('#chl');const abajo=l.scrollHeight-l.scrollTop-l.clientHeight<80;
+  l.innerHTML=(H.length?H.map(om).join(''):'<p class="vac">Escribí abajo lo que necesitás: agregar un proyecto, crear y arrancar tareas, preguntar cómo va algo.</p>')+(oqBusy?vivoOrq():'');
+  {const cm=$('#chm');cm.dataset.ph=cm.dataset.ph||cm.placeholder;const nc=H.filter(m=>m.cola).length;cm.placeholder=oqBusy?`EL CHAD está pensando: lo que mandes queda en cola${nc?' ('+nc+')':''} · Esc lo corta`:cm.dataset.ph}
+  $('#chs').textContent=n?(n===1?'1 agente trabajando':n+' agentes trabajando'):'';
+  if(abajo||!H.length)l.scrollTop=l.scrollHeight}
+function vivoOrq(){const u=oqVivo[oqVivo.length-1];const ul=u?(OQI[u.k]||'')+' '+String(u.s).replace(/\s+/g,' ').slice(0,180):'Arrancando…';
+  return`<div class="om orq vivo"><b><span><span class="bd run">Pensando</span> <small>Esc corta</small></span>${oqVivo.length?`<button type="button" class="rp on" data-a="oqVer" title="Ver qué hace" aria-label="Ver qué hace">${oqVer?'👁 ✕':'👁 '+oqVivo.length}</button>`:''}</b>${oqVer?traza(oqVivo,true):`<div class="ult">${esc(ul)}</div>`}</div>`}
+function renderNotif(){
+  for(const x of S.esc)if(x.estado==='abierta'){const t=tarea(x.tareaId);if(!t||t.estado==='hecha')cerrarEsc(x,'(tarea cerrada)','sistema')}
   const mias=S.esc.filter(x=>x.estado==='abierta'&&x.nivel==='vos').sort((a,b)=>a.creada-b.creada);
   const ruta=S.esc.filter(x=>x.estado==='abierta'&&x.nivel!=='vos');
-  const k=JSON.stringify([mias.map(x=>x.id),ruta.map(x=>[x.id,x.nivel,x.enRuta]),S.tareas.map(t=>t.titulo).join('|').length]);
+  const k=JSON.stringify([notifOpen,(S.okOrq||[]).map(o=>o.id+o.estado).join(),mias.map(x=>x.id),(S.orqHist||[]).map(m=>m.estado).join(),ruta.map(x=>[x.id,x.nivel,x.enRuta]),S.tareas.map(t=>t.titulo).join('|').length]);
   if(k===inKey)return;inKey=k;
-  const ib=$('#inbox');ib.classList.toggle('hay',mias.length>0);
-  ib.innerHTML=`<h2>Para vos<span>${mias.length}</span></h2>${mias.map(escCard).join('')||'<p class="vac">Nada espera tu respuesta. Las consultas que el líder y el PM no resuelven, y los permisos bloqueados, llegan acá.</p>'}${ruta.length?`<h3>Subiendo por la cadena</h3>${ruta.map(x=>`<button class="ruta" data-a="abrir" data-id="${esc(x.tareaId)}"><b>${quienEsc(x)}${x.enRuta?', pensando':''}</b><span>${esc(x.pregunta)}</span><small>${esc(tarea(x.tareaId)?.titulo)}</small></button>`).join('')}`:''}`}
+  const planes=(S.orqHist||[]).filter(m=>m.estado==='propuesta');const oks=(S.okOrq||[]).filter(o=>o.estado==='abierta');const n=mias.length+planes.length+oks.length;const nb=$('#notb');nb.textContent=n?`🔔 ${n}`:'🔔';nb.title=n?`${n} esperan tu OK`:'Notificaciones';nb.classList.toggle('al',n>0);
+  $('#notif').hidden=!notifOpen;if(!notifOpen)return;
+  const ib=$('#notl');
+  ib.innerHTML=`${oks.map(o=>`<article class="ec"><b class="eh">EL CHAD · fuera de esta máquina</b><div class="eq md">${md(o.que)}</div>${o.como?`<pre class="cmd">${esc(o.como)}</pre>`:''}<div class="bt"><button class="pri ib" data-a="okSi" data-id="${esc(o.id)}" title="Aprobar y ejecutar" aria-label="Aprobar y ejecutar">✓</button><button class="ib" data-a="okNo" data-id="${esc(o.id)}" title="Rechazar" aria-label="Rechazar">✕</button></div></article>`).join('')}${mias.map(escCard).join('')}${planes.map(om).join('')}${n?'':'<p class="vac">Nada espera tu OK. Los permisos que piden los agentes, las consultas que sus responsables no resuelven y lo que EL CHAD necesita hacer fuera de esta máquina llegan acá.</p>'}${ruta.length?`<h3>Subiendo por la cadena</h3>${ruta.map(x=>`<button class="ruta" data-a="abrir" data-id="${esc(x.tareaId)}"><b>${quienEsc(x)}${x.enRuta?', pensando':''}</b><span>${esc(x.pregunta)}</span><small>${esc(tarea(x.tareaId)?.titulo)}</small></button>`).join('')}`:''}`}
 
 function escCard(x){const t=tarea(x.tareaId)||{};const p=proy(t.proyectoId);const id=esc(x.id);
-  const head=`<button class="eh" data-a="abrir" data-id="${esc(x.tareaId)}">${esc(p.nombre)} · ${esc(t.titulo)} · ${esc(t.rol||'general')}</button>`;
-  if(x.tipo==='permiso')return`<article class="ec">${head}<p class="eq">Pide permiso para:</p>${x.items.map(i=>`<code class="cmd">${esc(descItem(i))}</code>`).join('')}${x.texto?`<details><summary>Lo que dijo el empleado</summary><p class="pre">${esc(x.texto)}</p></details>`:''}<input id="m-${id}" placeholder="Motivo, si rechazás"><div class="bt"><button class="pri" data-a="aprobar" data-id="${id}">Aprobar y seguir</button><button data-a="rechazar" data-id="${id}">Rechazar</button></div></article>`;
-  return`<article class="ec">${head}<p class="eq">${esc(x.pregunta)}</p>${x.contexto?`<p class="ex">${esc(x.contexto)}</p>`:''}${(x.trail||[]).map(r=>`<p class="tr"><b>${r.nivel==='lider'?'Líder':'PM'}:</b> ${esc(r.motivo||'no pudo decidir')}</p>`).join('')}${x.opciones?.length?`<div class="op">${x.opciones.map((o,i)=>`<button data-a="opcion" data-id="${id}" data-i="${i}">${esc(o)}</button>`).join('')}</div>`:''}<textarea id="r-${id}" rows="3" placeholder="Tu respuesta"></textarea><div class="bt"><button class="pri" data-a="responder" data-id="${id}">Responder</button></div></article>`}
+  const head=`<button class="eh" data-a="abrir" data-id="${esc(x.tareaId)}">${esc(agente(t))} · ${esc(p.nombre)} · ${esc(t.titulo)}</button>`;
+  if(x.tipo==='permiso')return`<article class="ec">${head}<p class="eq">Pide permiso para:</p>${x.items.map(i=>`<code class="cmd">${esc(descItem(i))}</code>`).join('')}${x.texto?`<details><summary>Lo que dijo el empleado</summary><div class="md">${md(x.texto)}</div></details>`:''}<input id="m-${id}" placeholder="Motivo, si rechazás"><div class="bt"><button class="pri ib" data-a="aprobar" data-id="${id}" title="Aprobar y seguir" aria-label="Aprobar y seguir">✓</button><button class="ib" data-a="rechazar" data-id="${id}" title="Rechazar" aria-label="Rechazar">✕</button></div></article>`;
+  return`<article class="ec">${head}<div class="eq md">${md(x.pregunta)}</div>${x.contexto?`<div class="ex md">${md(x.contexto)}</div>`:''}${(x.trail||[]).map(r=>`<p class="tr"><b>${r.nivel==='jefe'?esc(r.quien||'Responsable'):r.nivel==='lider'?'Líder':'PM'}:</b> ${esc(r.motivo||'no pudo decidir')}</p>`).join('')}${x.opciones?.length?`<div class="op">${x.opciones.map((o,i)=>`<button data-a="opcion" data-id="${id}" data-i="${i}">${esc(o)}</button>`).join('')}</div>`:''}<textarea id="r-${id}" rows="3" placeholder="Tu respuesta"></textarea><div class="bt"><button class="pri ib" data-a="responder" data-id="${id}" title="Responder" aria-label="Responder">➤</button></div></article>`}
 
 function acciones(t){const b=[];const s=t.estado;
-  if(s==='nueva')b.push('<button class="pri" data-a="iniciar">Iniciar</button>');
-  if(s==='encola')b.push('<button data-a="sacar">Sacar de la cola</button>');
-  if(s==='curso')b.push('<button data-a="detener">Detener</button>');
-  if(s==='interrumpida')b.push('<button class="pri" data-a="reanudar">Reanudar</button>');
-  if(s==='revisar')b.push('<button class="pri" data-a="hecha">Marcar hecha</button>');
-  if(s==='hecha')b.push('<button data-a="reabrir">Reabrir</button>');
-  if(t.sesion&&s!=='curso'&&s!=='encola')b.push('<button data-a="terminal" title="Abre la sesión en una terminal para hablarle directo. No la reanudes acá mientras esté abierta allá.">Abrir en terminal</button>');
-  b.push(`<button data-a="quitar">${quitarArm===t.id?'Confirmar: quitar del tablero':'Quitar'}</button>`);
+  if(s==='nueva')b.push('<button class="pri ib" data-a="iniciar" title="Iniciar" aria-label="Iniciar">▶</button>');
+  if(s==='encola')b.push('<button class="ib" data-a="sacar" title="Sacar de la cola" aria-label="Sacar de la cola">⏏</button>');
+  if(s==='curso')b.push('<button class="ib" data-a="detener" title="Detener" aria-label="Detener">⏹</button>');
+  if(s==='interrumpida')b.push('<button class="pri ib" data-a="reanudar" title="Reanudar" aria-label="Reanudar">▶</button>');
+  if(s==='revisar')b.push('<button class="pri ib" data-a="hecha" title="Marcar hecha" aria-label="Marcar hecha">✓</button>');
+  if(s==='hecha')b.push('<button class="ib" data-a="reabrir" title="Reabrir" aria-label="Reabrir">↺</button>');
+  if(t.sesion&&s!=='curso'&&s!=='encola')b.push('<button class="ib" data-a="terminal" title="Abrir en terminal: para hablarle directo. No la reanudes acá mientras esté abierta allá." aria-label="Abrir en terminal">⌨</button>');
+  b.push(`<button class="ib" data-a="resumen" title="${resOpen?'Cerrar resumen':'Resumen'}" aria-label="${resOpen?'Cerrar resumen':'Resumen'}">${resOpen?'✕':'📊'}</button>`);
+  b.push(`<button class="ib" data-a="quitar" title="${quitarArm===t.id?'Confirmar: quitar del tablero':'Quitar del tablero'}" aria-label="Quitar del tablero">${quitarArm===t.id?'🗑 ¿Seguro?':'🗑'}</button>`);
   return b.map(h=>h.replace('data-a=',`data-id="${esc(t.id)}" data-a=`)).join('')}
 
 const sv=d=>`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICO={read:sv('<path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13M6 8.5h5M6 11h5"/>'),edit:sv('<path d="M2.5 13.5l.8-3.2 7.5-7.5 2.4 2.4-7.5 7.5z"/><path d="M9.3 4.3l2.4 2.4"/>'),cmd:sv('<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M4.5 6l2 2-2 2M8.5 10.5h3"/>'),search:sv('<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2l3.8 3.8"/>'),agent:sv('<circle cx="5.5" cy="5.5" r="2.2"/><circle cx="11" cy="6.5" r="1.8"/><path d="M1.8 13.5c.5-2.6 2-3.8 3.7-3.8s3.2 1.2 3.7 3.8M9.5 10.2c1.7-.4 3.6.6 4.2 3.3"/>'),web:sv('<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/>'),mcp:sv('<path d="M6 1.5v3M10 1.5v3M4 4.5h8v3a4 4 0 01-8 0zM8 11.5v3"/>'),other:sv('<circle cx="8" cy="8" r="2.5"/>'),txt:sv('<path d="M2 3h12v8H7l-3.5 3v-3H2z"/>'),den:sv('<rect x="3" y="7" width="10" height="7" rx="1.2"/><path d="M5.2 7V5a2.8 2.8 0 015.6 0v2"/>'),yo:sv('<path d="M2 8h10.5M9 4.5L12.5 8 9 11.5"/>'),fin:sv('<path d="M3.5 14.5v-13M3.5 2h8.5l-2 3 2 3H3.5"/>'),emp:sv('<path d="M10.5 2a3.5 3.5 0 00-3.3 4.6L2 11.8 4.2 14l5.2-5.2A3.5 3.5 0 0014 5.5l-2 2-2-.5-.5-2 2-2a3.5 3.5 0 00-1-.1z"/>'),cpu:sv('<rect x="4" y="4" width="8" height="8" rx="1.2"/><path d="M6.5 6.5h3v3h-3zM6 1.5V4M10 1.5V4M6 12v2.5M10 12v2.5M1.5 6H4M1.5 10H4M12 6h2.5M12 10h2.5"/>'),lid:sv('<circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/>'),pm:sv('<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>'),vos:sv('<circle cx="7" cy="5" r="2.6"/><path d="M2 14c.6-3 2.6-4.5 5-4.5 1 0 1.9.2 2.6.7M9.5 12.2l1.6 1.6 3.2-3.3"/>')};
 const NOM={read:'Leyó',edit:'Editó',cmd:'Ejecutó',search:'Buscó',agent:'Delegó',web:'Consultó la web',mcp:'Usó un conector'};
-const FIL=[['todo','Todo'],['msg','Mensajes'],['arch','Archivos'],['cmd','Comandos'],['bloq','Bloqueos y errores']];
+const FIL=[['todo','☰','Todo'],['msg','💬','Mensajes'],['arch','📄','Archivos'],['cmd','⌨','Comandos'],['bloq','⛔','Bloqueos y errores']];
 const PASOS=[['porhacer','Por hacer'],['trabajando','Trabajando'],['esperando','Esperando'],['revisar','Para revisar'],['hecha','Hecho']];
-let dwKey='',tab='act',filtro='todo',limite=250,arriba=false;const abiertos=new Set();
+let dwKey='',filtro='todo',limite=250,abajo=false,resOpen=false,tabR='arch';const abiertos=new Set();
 function cat(n=''){if(/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(n))return'edit';if(/^(Read|NotebookRead)$/.test(n))return'read';if(/^(Bash|PowerShell)$/.test(n))return'cmd';if(/^(Grep|Glob|ToolSearch|LS)$/.test(n))return'search';if(/^(Task|Agent)$/.test(n))return'agent';if(/^Web/.test(n))return'web';if(n.startsWith('mcp__'))return'mcp';return'other'}
+function md(src){const out=[],L=esc(src||'').split('\n');let i=0,list=null,para=[];
+  const inl=t=>t.replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+?)\*\*/g,'<b>$1</b>').replace(/__([^_\n]+?)__/g,'<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*\n]*?)\*(?=[\s).,;:!?]|$)/g,'$1<i>$2</i>').replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,'$1 <span class="url">$2</span>');
+  const item=l=>/^( {0,1})([-*•]|\d+[.)])\s+(.*)$/.exec(l);
+  const tipo=m=>/\d/.test(m[2])?'ol':'ul';
+  const cerrarPara=()=>{if(para.length){out.push('<p>'+para.map(inl).join('<br>')+'</p>');para=[]}};
+  const cerrarLista=()=>{if(list){out.push('<'+list.t+(list.t==='ol'&&list.start!==1?' start="'+list.start+'"':'')+'>'+list.it.map(x=>'<li>'+x.map(inl).join('<br>')+'</li>').join('')+'</'+list.t+'>');list=null}};
+  const flush=()=>{cerrarPara();cerrarLista()};
+  const fila=r=>/^\s*\|.*\|\s*$/.test(r),sepr=r=>/^\s*\|[\s:|-]+\|\s*$/.test(r),celdas=r=>r.trim().slice(1,-1).split('|').map(c=>c.trim());
+  while(i<L.length){const l=L[i];let m;
+    if(/^\s*```/.test(l)){flush();const b=[];i++;while(i<L.length&&!/^\s*```/.test(L[i]))b.push(L[i++]);i++;out.push('<pre><code>'+b.join('\n')+'</code></pre>');continue}
+    if(fila(l)){flush();const rows=[];while(i<L.length&&fila(L[i]))rows.push(L[i++]);const head=rows.length>1&&sepr(rows[1]);out.push('<table>'+rows.filter(r=>!sepr(r)).map((r,j)=>'<tr>'+celdas(r).map(c=>head&&j===0?'<th>'+inl(c)+'</th>':'<td>'+inl(c)+'</td>').join('')+'</tr>').join('')+'</table>');continue}
+    if(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)){flush();out.push('<hr>');i++;continue}
+    if(m=/^\s*#{1,6}\s+(.*)$/.exec(l)){flush();out.push('<h4>'+inl(m[1])+'</h4>');i++;continue}
+    if(list&&/^\s{2,}\S/.test(l)){const sub=/^\s*([-*•]|\d+[.)])\s+(.*)$/.exec(l);list.it[list.it.length-1].push(sub?(/\d/.test(sub[1])?sub[1]+' ':'• ')+sub[2]:l.trim());i++;continue}
+    if(m=item(l)){cerrarPara();const t=tipo(m);if(list&&list.t!==t)cerrarLista();if(!list)list={t,it:[],start:t==='ol'?parseInt(m[2],10)||1:1};list.it.push([m[3]]);i++;continue}
+    if(!l.trim()){if(list){let j=i+1;while(j<L.length&&!L[j].trim())j++;const nx=j<L.length?item(L[j]):null;if(nx&&tipo(nx)===list.t){i=j;continue}if(j<L.length&&/^\s{2,}\S/.test(L[j])){i=j;continue}}flush();i++;continue}
+    if(list)cerrarLista();para.push(l);i++}
+  flush();return out.join('')}
 const hora=ts=>ts?new Date(ts).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):'';
 const fecha=ts=>ts?new Date(ts).toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
 const dur=ms=>{const m=Math.round((ms||0)/6e4);return m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`};
@@ -373,19 +486,19 @@ function relp(f,t){const c=(t.worktree||proy(t.proyectoId).path||'').toLowerCase
 function cabecera(t){const p=proy(t.proyectoId);const c=col(t),i=PASOS.findIndex(q=>q[0]===c);const al=t.estado==='interrumpida'||(c==='esperando'&&escDe(t.id)?.nivel==='vos');
   const dedicado=t.rol&&t.rol!=='general';const ag=dedicado?roles.find(r=>r.n===t.rol):null;const mod=t.modelo||S.config.mEmp;
   return`<div class="dt"><h2><span class="pn" style="--pc:${pcol(t.proyectoId)}">${esc(p.nombre)}</span> - ${esc(t.titulo)}</h2><button class="x" data-a="cerrar" aria-label="Cerrar">×</button></div>${t.ticket||t.rama?`<div class="chips">${t.ticket?`<span class="chip">Ticket ${esc(t.ticket)}</span>`:''}${t.rama?`<span class="chip">${esc(t.rama)}</span>`:''}</div>`:''}
-  <div class="crew"><div class="cw"><i>${ICO.cpu}</i><div><span>Modelo desplegado</span><b>${esc(mod[0].toUpperCase()+mod.slice(1))}</b><small>${esc(t.modeloReal||(t.modelo?'Elegido para esta tarea':'Por defecto de Ajustes'))}</small></div></div><div class="cw"><i>${ICO.emp}</i><div><span>Agente dedicado</span><b>${esc(dedicado?t.rol:'Ninguno')}</b><small>${esc(dedicado?(ag?.d||'Agente de ~/.claude/agents'):'Claude Code estándar, sin agente especial')}</small></div></div></div><div class="bt">${acciones(t)}</div>
+  <div class="crew"><div class="cw"><i>${ICO.cpu}</i><div><span>Modelo desplegado</span><b>${esc(mod[0].toUpperCase()+mod.slice(1))}</b><small>${esc(t.modeloReal||(t.modelo?'Elegido para esta tarea':'Por defecto de Ajustes'))}</small></div></div><div class="cw"><i>${ICO.emp}</i><div><span>Agente</span><b>${esc(agente(t))}</b><small>${esc(dedicado?(ag?.d||'Agente de ~/.claude/agents'):'Claude Code estándar, sin agente especial')}</small></div></div></div><div class="bt">${acciones(t)}</div>
   <div class="steps">${PASOS.map(([k,n],j)=>`<div class="st${j<i?' ok':''}${j===i?' now'+(al?' al':''):''}">${j===i&&t.estado==='interrumpida'?'Interrumpida':j===i&&t.estado==='encola'?'En cola':n}</div>`).join('')}</div>`}
 
-function cadena(t){const x=escDe(t.id);const N=[['Empleado',t.rol||'general','emp'],['Líder','del proyecto','lid'],['PM','coordina','pm'],['Vos','decisión final','vos']];
-  let pos=-1,cap;const sub=N.map(n=>n[1]),pas=[0,0,0,0];
-  if(x){pos={lider:1,pm:2,vos:3}[x.nivel];pas[0]=1;sub[0]=x.tipo==='permiso'?'pidió permiso':'preguntó';
-    if(x.tipo==='permiso')sub[1]=sub[2]='no interviene';else(x.trail||[]).forEach(r=>{const j=r.nivel==='lider'?1:2;pas[j]=1;sub[j]='escaló'});
-    sub[pos]=x.enRuta?'pensando':pos===3?'te toca':'en espera';
-    cap=x.tipo==='permiso'?`Pide permiso para ${x.items.length===1?'una acción':x.items.length+' acciones'}. Lo respondés en tu bandeja.`:`“${x.pregunta}”`}
+function cadena(t){const x=escDe(t.id);const L=[t,...linaje(t)];const N=[...L.map((u,i)=>[u.nombre||'Empleado',i===0?(u.rol||'general'):i===1?'responsable':'coordina','emp']),['Vos','decisión final','vos']];const V=N.length-1;
+  let pos=-1,cap;const sub=N.map(n=>n[1]),pas=N.map(()=>0);
+  if(x){pos=x.nivel==='jefe'?Math.max(1,L.findIndex(u=>u.id===x.con)):V;pas[0]=1;sub[0]=x.tipo==='permiso'?'pidió permiso':'preguntó';
+    for(let j=1;j<pos;j++){pas[j]=1;sub[j]=x.tipo==='permiso'?'no interviene':'subió'}
+    sub[pos]=pos===V?'te toca':'la tiene';
+    cap=x.tipo==='permiso'?`Pide permiso para ${x.items.length===1?'una acción':x.items.length+' acciones'}. Lo respondés en el chat o en 🔔.`:`“${x.pregunta}”`}
   else{if(t.estado==='curso'){pos=0;sub[0]='trabajando'}const r=S.esc.filter(e=>e.tareaId===t.id&&e.estado==='resuelta').sort((a,b)=>(b.cerrada||0)-(a.cerrada||0))[0];
-    cap=r?`Última consulta ${rel(r.cerrada)}: ${r.tipo==='permiso'?(r.respuesta==='aprobado'?'aprobaste un permiso':'rechazaste un permiso'):`respondió ${r.por}`}.`:'Sin consultas todavía. Si el empleado se traba, la consulta sube por esta cadena.'}
-  const pulso=j=>j===pos&&(x?.enRuta||(j===0&&t.estado==='curso'));
-  return`<div class="pan"><h3>Cadena de consulta</h3><div class="chain">${N.map((n,j)=>`${j?`<span class="ln${pos>0&&j<=pos?' pas':''}"></span>`:''}<div class="nd${pas[j]?' pas':''}${j===pos?' now'+(j===3?' al':''):''}${pulso(j)?' pulse':''}"><i>${ICO[n[2]]}</i><b>${esc(n[0])}</b><small>${esc(sub[j])}</small></div>`).join('')}</div><p class="cap">${esc(cap)}</p></div>`}
+    cap=r?`Última consulta ${rel(r.cerrada)}: ${r.tipo==='permiso'?(r.respuesta==='aprobado'?'aprobaste un permiso':'rechazaste un permiso'):`respondió ${r.por}`}.`:'Sin consultas todavía. Si se traba, la consulta sube por esta cadena.'}
+  const pulso=j=>j===pos&&(x?.enRuta||(j===0&&t.estado==='curso'));const eq=hijos(t);
+  return`<div class="pan"><h3>Cadena de consulta</h3><div class="chain">${N.map((n,j)=>`${j?`<span class="ln${pos>0&&j<=pos?' pas':''}"></span>`:''}<div class="nd${pas[j]?' pas':''}${j===pos?' now'+(j===V?' al':''):''}${pulso(j)?' pulse':''}"><i>${ICO[n[2]]}</i><b>${esc(n[0])}</b><small>${esc(sub[j])}</small></div>`).join('')}</div><p class="cap">${esc(cap)}</p>${eq.length?`<h3>Su equipo</h3><ul class="eqp">${eq.map(h=>`<li><button data-a="abrir" data-id="${esc(h.id)}">${esc(agente(h))}</button> <span class="hint">${esc(h.titulo)} · ${esc(ESTADOS.find(e=>e[0]===h.estado)?.[1]||h.estado)}</span></li>`).join('')}</ul>`:''}</div>`}
 
 function metricas(t){const v=vivos.get(t.id)||[];const tools=v.filter(e=>e.k==='tool');const ed=new Set();tools.forEach(e=>{const f=e.input?.file_path||e.input?.notebook_path;if(f&&cat(e.tool)==='edit')ed.add(f)});const m=t.met||{};
   const T=[[m.turnos||0,'turnos'],[dur(m.durMs),'trabajando'],[tools.length,'pasos'],[ed.size,'archivos editados'],[tools.filter(e=>cat(e.tool)==='cmd').length,'comandos'],[S.esc.filter(x=>x.tareaId===t.id).length,'consultas']];
@@ -401,125 +514,265 @@ function cuerpo(e){const i=e.input||{};let h='';
   if(e.out!=null)h+=`<p class="lbl">${e.err?'Resultado con error':'Resultado'}</p><pre class="${e.err?'bad':''}">${esc(e.out||'(vacío)')}</pre>`;
   return h||'<p class="lbl">Sin más detalle.</p>'}
 function ev(e,i,n,t){const tm=e.t?`<time>${hora(e.t)}</time>`:'';const dk=id=>`data-k="${esc(id)}"${abiertos.has(id)?' open':''}`;
-  if(e.k==='yo'){const id='y'+i;const s=e.s||'';return`<li class="turno">Turno ${n}${e.t?' · '+fecha(e.t):''}</li><li class="ev yo"><span class="ic">${ICO.yo}</span><div class="eb"><div class="erow"><b>${n===1?'Pedido inicial':'Cuadrilla le escribió'}</b>${tm}</div>${s.length>420?`<div class="msg">${esc(s.slice(0,300))}…</div><details ${dk(id)}><summary>Ver completo</summary><div class="msg">${esc(s)}</div></details>`:`<div class="msg">${esc(s)}</div>`}</div></li>`}
-  if(e.k==='txt')return`<li class="ev txt"><span class="ic">${ICO.txt}</span><div class="eb"><div class="erow"><b>Empleado</b>${tm}</div><div class="msg">${esc(e.s)}</div></div></li>`;
-  if(e.k==='den')return`<li class="ev den"><span class="ic">${ICO.den}</span><div class="eb"><div class="erow"><b>Bloqueado: subió a tu bandeja</b>${tm}</div><code>${esc(e.s)}</code></div></li>`;
+  if(e.k==='yo'){const id='y'+i;const s=e.s||'';return`<li class="turno">Turno ${n}${e.t?' · '+fecha(e.t):''}</li><li class="ev yo"><span class="ic">${ICO.yo}</span><div class="eb"><div class="erow"><b>${n===1?'Pedido inicial':'GestOS le escribió'}</b>${tm}</div>${s.length>420?`<div class="msg">${esc(s.slice(0,300))}…</div><details ${dk(id)}><summary>Ver completo</summary><div class="msg">${esc(s)}</div></details>`:`<div class="msg">${esc(s)}</div>`}</div></li>`}
+  if(e.k==='txt')return`<li class="ev txt"><span class="ic">${ICO.txt}</span><div class="eb"><div class="erow"><b>Empleado</b>${tm}</div><div class="msg md">${md(e.s)}</div></div></li>`;
+  if(e.k==='den')return`<li class="ev den"><span class="ic">${ICO.den}</span><div class="eb"><div class="erow"><b>Bloqueado: te pide OK</b>${tm}</div><code>${esc(e.s)}</code></div></li>`;
   if(e.k==='fin'||e.k==='sis')return`<li class="ev fin"><span class="ic">${ICO.fin}</span><div class="eb"><div class="erow"><b>${esc(e.s)}</b>${tm}</div></div></li>`;
   const c=cat(e.tool),id='d'+(e.id||i);
   return`<li class="ev ${c}${e.err?' bad':''}"><span class="ic">${ICO[c]||ICO.other}</span><div class="eb"><div class="erow"><b>${esc(e.tool==='Write'?'Escribió':NOM[c]||e.tool||'Herramienta')}</b><code>${esc(objeto(e,t))}</code>${tm}</div><details ${dk(id)}><summary>${c==='edit'?'Ver cambio':c==='cmd'?'Ver comando y salida':'Ver detalle'}</summary>${cuerpo(e)}</details></div></li>`}
 function actividad(t){const v=vivos.get(t.id)||[];
   const f={todo:()=>1,msg:e=>e.k==='txt'||e.k==='yo',arch:e=>e.k==='tool'&&['edit','read'].includes(cat(e.tool)),cmd:e=>e.k==='tool'&&cat(e.tool)==='cmd',bloq:e=>e.k==='den'||e.err}[filtro];
   let n=0;const it=[];v.forEach((e,i)=>{if(e.k==='yo')n++;if(f(e))it.push([e,i,n])});const vis=it.slice(-limite);
-  return`<div class="fil">${FIL.map(([k,l])=>`<button data-a="filtro" data-id="${k}" class="${filtro===k?'on':''}">${l}</button>`).join('')}</div>${it.length>vis.length?`<button class="mas" data-a="mas">Mostrar ${Math.min(250,it.length-vis.length)} anteriores</button>`:''}${vis.length?`<ul class="tml">${vis.map(([e,i,k])=>ev(e,i,k,t)).join('')}</ul>`:`<p class="vac">${v.length?'Nada con este filtro.':'Sin actividad todavía. Cuando el empleado arranque, cada paso aparece acá.'}</p>`}`}
+  return`<div class="fil">${FIL.map(([k,i,l])=>`<button data-a="filtro" data-id="${k}" class="${filtro===k?'on':''}" title="${l}" aria-label="${l}">${i}</button>`).join('')}</div>${it.length>vis.length?`<button class="mas" data-a="mas">Mostrar ${Math.min(250,it.length-vis.length)} anteriores</button>`:''}${vis.length?`<ul class="tml">${vis.map(([e,i,k])=>ev(e,i,k,t)).join('')}</ul>`:`<p class="vac">${v.length?'Nada con este filtro.':'Sin actividad todavía. Cuando el empleado arranque, cada paso aparece acá.'}</p>`}`}
 function archivos(t){const m=new Map();for(const e of vivos.get(t.id)||[]){if(e.k!=='tool')continue;const c=cat(e.tool);const f=e.input?.file_path||e.input?.notebook_path;if(!f||(c!=='edit'&&c!=='read'))continue;const a=m.get(f)||{f,l:0,e:0,u:0};if(c==='edit')a.e++;else a.l++;a.u=e.t||a.u;m.set(f,a)}return[...m.values()].sort((a,b)=>b.e-a.e||b.l-a.l)}
 function tablaArch(t){const L=archivos(t);if(!L.length)return'<p class="vac">Todavía no leyó ni editó archivos.</p>';const mx=Math.max(1,...L.map(a=>a.e));
   return`<div class="ftab"><table><thead><tr><th>Archivo</th><th>Ediciones</th><th class="n">Lecturas</th><th class="n">Último</th><th></th></tr></thead><tbody>${L.map(a=>`<tr><td class="mono">${esc(relp(a.f,t))}</td><td><span class="bar"><i style="width:${Math.round(a.e/mx*90)}px"></i>${a.e}</span></td><td class="n">${a.l}</td><td class="n">${hora(a.u)}</td><td><button data-a="mostrar" data-id="${esc(a.f)}">Mostrar</button></td></tr>`).join('')}</tbody></table></div>`}
 function pasosEsc(x){const L=[`<li><b>Empleado</b><span>${x.tipo==='permiso'?'pidió permiso':'preguntó'} ${rel(x.creada)}</span></li>`];
-  (x.trail||[]).forEach(r=>L.push(`<li><b>${r.nivel==='lider'?'Líder':'PM'}</b><span>${r.decision==='responder'?'respondió: '+esc(r.respuesta):'escaló: '+esc(r.motivo||'no pudo decidir')}</span></li>`));
-  if(x.estado==='abierta')L.push(`<li><b>${x.nivel==='vos'?'Vos':x.nivel==='pm'?'PM':'Líder'}</b><span>${x.enRuta?'pensando…':x.nivel==='vos'?'falta tu respuesta, está en tu bandeja':'en espera'}</span></li>`);
+  (x.trail||[]).forEach(r=>L.push(`<li><b>${r.nivel==='jefe'?esc(r.quien||'Responsable'):r.nivel==='lider'?'Líder':'PM'}</b><span>${r.decision==='responder'?'respondió: '+esc(r.respuesta):'escaló: '+esc(r.motivo||'no pudo decidir')}</span></li>`));
+  if(x.estado==='abierta')L.push(`<li><b>${x.nivel==='vos'?'Vos':x.nivel==='chad'?'EL CHAD':x.nivel==='jefe'?esc(tarea(x.con)?.nombre||'Responsable'):x.nivel==='pm'?'PM':'Líder'}</b><span>${x.enRuta?'pensando…':x.nivel==='vos'?'falta tu respuesta (chat o 🔔)':'en espera'}</span></li>`);
   else if(!(x.trail||[]).some(r=>r.decision==='responder'))L.push(`<li><b>Vos</b><span>${x.tipo==='permiso'?(x.respuesta==='aprobado'?'aprobaste':'rechazaste'):'respondiste: '+esc(x.respuesta)} ${rel(x.cerrada)}</span></li>`);
   return L.join('')}
 function consultas(t){const xs=S.esc.filter(x=>x.tareaId===t.id).sort((a,b)=>b.creada-a.creada);
   if(!xs.length)return'<p class="vac">Sin consultas. Cuando el empleado escale algo o pida un permiso, queda acá con todo su recorrido.</p>';
-  return xs.map(x=>`<article class="pan"><div class="erow"><b>${x.tipo==='permiso'?'Permiso':'Consulta'}</b><span class="bd${x.estado==='abierta'?(x.nivel==='vos'?' al':' run'):''}">${x.estado==='abierta'?quienEsc(x):'Resuelta'}</span><time>${fecha(x.creada)}</time></div>${x.tipo==='permiso'?x.items.map(i=>`<code class="cmd">${esc(descItem(i))}</code>`).join(''):`<p class="eq">${esc(x.pregunta)}</p>${x.contexto?`<p class="ex">${esc(x.contexto)}</p>`:''}`}<ol class="qs">${pasosEsc(x)}</ol></article>`).join('')}
+  return xs.map(x=>`<article class="pan"><div class="erow"><b>${x.tipo==='permiso'?'Permiso':'Consulta'}</b><span class="bd${x.estado==='abierta'?(x.nivel==='vos'?' al':' run'):''}">${x.estado==='abierta'?quienEsc(x):'Resuelta'}</span><time>${fecha(x.creada)}</time></div>${x.tipo==='permiso'?x.items.map(i=>`<code class="cmd">${esc(descItem(i))}</code>`).join(''):`<div class="eq md">${md(x.pregunta)}</div>${x.contexto?`<div class="ex md">${md(x.contexto)}</div>`:''}`}<ol class="qs">${pasosEsc(x)}</ol></article>`).join('')}
+function decPanel(t){const p=proy(t.proyectoId),L=decis(t.proyectoId);return`<div class="pan"><h3>Decisiones de ${esc(p.nombre)}</h3>${L.length?`<ol class="dec">${L.map(d=>`<li>${esc(d.txt)} <span class="hint">${esc(rel(d.t))}</span></li>`).join('')}</ol>`:'<p class="hint">Todavía ninguna. Se guardan solas cuando respondés una consulta, o pedíselas a EL CHAD.</p>'}</div>`}
 function detalles(t){const p=proy(t.proyectoId);const m=t.met||{};const rd=roles.find(r=>r.n===t.rol)?.d;
-  return`<div class="vis"><div class="pan"><h3>Pedido</h3><p class="pre" style="margin:0">${esc(t.detalle||'(sin detalle)')}</p></div><div class="pan"><h3>Datos</h3><dl><dt>Proyecto</dt><dd>${esc(p.nombre)}</dd><dt>Rol</dt><dd>${esc(t.rol||'general')}${rd?`<br><span class="hint">${esc(rd)}</span>`:''}</dd><dt>Carpeta</dt><dd class="mono">${esc(t.worktree||p.path)}</dd>${t.rama?`<dt>Rama</dt><dd class="mono">${esc(t.rama)}</dd>`:''}<dt>Modelo</dt><dd>${esc(t.modelo||S.config.mEmp)}</dd><dt>Sesión</dt><dd class="mono">${esc(t.sesion||'todavía no arrancó')}</dd><dt>Creada</dt><dd>${fecha(t.creada)}</dd><dt>Última actividad</dt><dd>${fecha(t.act)}</dd><dt>Tiempo trabajando</dt><dd>${dur(m.durMs)}</dd><dt>Tokens generados</dt><dd>${num(m.tokOut)}</dd><dt>Tokens leídos</dt><dd>${num(m.tokIn)}</dd></dl><div class="bt"><button data-a="carpeta" data-id="${esc(t.id)}">Abrir carpeta</button>${t.sesion?`<button data-a="copiar" data-id="${esc(t.id)}">Copiar id de sesión</button>`:''}</div></div></div>`}
+  return`<div class="vis"><div class="pan"><h3>Pedido</h3><div class="md">${md(t.detalle||'(sin detalle)')}</div></div><div class="pan"><h3>Datos</h3><dl><dt>Proyecto</dt><dd>${esc(p.nombre)}</dd><dt>Agente</dt><dd>${esc(agente(t))}${rd?`<br><span class="hint">${esc(rd)}</span>`:''}</dd><dt>Carpeta</dt><dd class="mono">${esc(t.worktree||p.path)}</dd>${t.rama?`<dt>Rama</dt><dd class="mono">${esc(t.rama)}</dd>`:''}<dt>Modelo</dt><dd>${esc(t.modelo||S.config.mEmp)}</dd><dt>Sesión</dt><dd class="mono">${esc(t.sesion||'todavía no arrancó')}</dd><dt>Creada</dt><dd>${fecha(t.creada)}</dd><dt>Última actividad</dt><dd>${fecha(t.act)}</dd><dt>Tiempo trabajando</dt><dd>${dur(m.durMs)}</dd><dt>Tokens generados</dt><dd>${num(m.tokOut)}</dd><dt>Tokens leídos</dt><dd>${num(m.tokIn)}</dd></dl><div class="bt"><button class="ib" data-a="carpeta" data-id="${esc(t.id)}" title="Abrir carpeta" aria-label="Abrir carpeta">📂</button>${t.sesion?`<button class="ib" data-a="copiar" data-id="${esc(t.id)}" title="Copiar id de sesión" aria-label="Copiar id de sesión">📋</button>`:''}</div></div></div>`}
 
-let oqOpen=false,oqBusy=false,oqKey='',oqPend='',fase='navegador';
-function avisoFase(){if(!demo)return'';
-  if(fase==='acceso')return`<div class="om orq err"><b>Falta dar acceso</b><p>La app está instalada pero todavía no puede ejecutar claude ni guardar en tu equipo. Dale acceso y tu pedido sale solo.</p><div class="bt"><button class="pri" data-a="acceso">Dar acceso</button></div></div>`;
-  const ok=instState==='available'||(instState==='installed'&&D?.install?.open);
-  return`<div class="om orq err"><b>Esta ventana no puede ejecutar nada</b><p>Estás viendo Cuadrilla en el navegador o en el panel del chat. El orquestador y los empleados corren solo en la app instalada.${ok?'':' Instalala desde el menú del artifact en la app de escritorio de Claude y abrila desde tus aplicaciones.'}</p>${ok?`<div class="bt"><button class="pri" data-a="instalar">${instState==='installed'?'Abrir la app':'Instalar como app'}</button></div>`:''}</div>`}
+let notifOpen=false,chKey='',oqBusy=false;
 const buscarProy=v=>S.proyectos.find(p=>p.id===v)||S.proyectos.find(p=>p.nombre.toLowerCase()===String(v||'').toLowerCase());
-const sisOrq=()=>`Sos el orquestador de Cuadrilla, el tablero con el que la persona reparte tareas entre sesiones de Claude Code (empleados con un rol). La persona te habla en lenguaje natural y vos lo traducís a acciones sobre el tablero. Con cada mensaje recibís el estado actual en JSON. Podés leer los repos para entender un pedido; no editás nada.
+const sisOrq=()=>`Te llamás EL CHAD: sos el orquestador de GestOS, el tablero con el que la persona reparte tareas entre sesiones de Claude Code (empleados con un rol). La persona te habla en lenguaje natural y vos lo traducís a acciones sobre el tablero. Con cada mensaje recibís el estado actual en JSON.
+Sos admin de esta máquina: podés ejecutar comandos, leer y editar archivos y revisar repos directamente, sin pedir permiso. Tu trabajo es coordinar y contestar rápido: la persona espera tu respuesta en el chat. Usá herramientas solo para mirar algo puntual (como mucho 2 o 3 comandos o lecturas que tarden segundos). Todo lo que implique investigar, editar código, correr builds o tests, instalar, esperar un proceso o más de unos pasos va a una tarea para un agente: creala y respondé enseguida. No hagas sleep ni esperes procesos largos.
+Lo único que necesita el OK de la persona es lo que sale de esta máquina: git push, PRs, pipelines y deploys, comandos o llamadas a servidores y APIs externas (entornos de prueba o producción, nube, repos remotos, gestores de tickets), mensajes o tickets. Eso no lo ejecutes: pedilo con la acción pedir_ok y esperá; cuando la persona apruebe vas a recibir un mensaje que empieza con "OK de la persona".
 Acciones disponibles:
-- {"tipo": "crear_tarea", "proyecto": "<id>", "titulo": "...", "detalle": "pedido claro y completo para el empleado", "rol": "<rol de la lista o general>", "ticket": "<número o vacío>", "modelo": "<sonnet, opus, haiku, fable o vacío>", "worktree": true o false, "iniciar": true o false}
+- {"tipo": "crear_tarea", "proyecto": "<id>", "nombre": "<nombre de pila para el agente, opcional>", "titulo": "...", "detalle": "pedido claro y completo para el empleado", "rol": "<rol de la lista o general>", "ticket": "<número o vacío>", "modelo": "<sonnet, opus, haiku, fable o vacío>", "worktree": true o false, "iniciar": true o false, "prioridad": "alta, normal o baja"}
 - {"tipo": "iniciar", "tarea": "<id>"}
 - {"tipo": "detener", "tarea": "<id>"}
 - {"tipo": "mensaje", "tarea": "<id>", "texto": "..."}
 - {"tipo": "responder", "consulta": "<id>", "texto": "..."}
+- {"tipo": "permiso", "consulta": "<id>", "aprobar": true o false, "motivo": "si rechaza, por qué"}
+- {"tipo": "a_la_persona", "consulta": "<id>"}  (solo para consultas con esta_con "chad": se la mostrás a la persona; o {"tipo": "a_la_persona", "tarea": "<id>"} para dejarle a ella la revisión de una tarea)
 - {"tipo": "hecha", "tarea": "<id>"}
-Reglas: dividí los pedidos grandes en tareas chicas, cada una con el rol que mejor encaja; usá solo ids que estén en el estado; worktree solo si hay ticket; "iniciar" true solo si la persona pide arrancar. Respondé una consulta solo con lo que la persona dijo explícitamente. Nunca apruebes permisos: eso lo hace la persona en su bandeja. Si falta un dato clave (proyecto, alcance), preguntalo en la respuesta y no propongas acciones. Si te preguntan cómo va algo, respondé con el estado y sin acciones.
+- {"tipo": "prioridad", "tarea": "<id>", "nivel": "alta, normal o baja"}
+- {"tipo": "decision", "proyecto": "<id>", "texto": "criterio o regla que la persona fijó para ese proyecto"}
+- {"tipo": "olvidar_decision", "proyecto": "<id>", "n": <número de la lista>}
+- {"tipo": "abrir_login", "cuenta": "<usuario; la sesión queda guardada para todos los agentes>", "urls": ["https://..."], "perfil": "<solo si un agente usa su propio perfil, con propio: true>", "tareas": ["<id de las tareas que esperan ese login>"]}
+- {"tipo": "login_listo", "login": "<id>"}
+- {"tipo": "leer_artifact", "link": "<link o id de un artifact de claude.ai>", "tarea": "<id de la tarea que lo necesita, o vacío si es para vos>"}
+- {"tipo": "pedir_ok", "que": "qué querés hacer fuera de la máquina, en una línea", "como": "comando o pasos exactos"}
+- {"tipo": "agregar_proyecto", "carpeta": "<ruta absoluta del repo>", "nombre": "<nombre corto>"}
+- {"tipo": "quitar_proyecto", "proyecto": "<id>"}
+Cada tarea tiene su agente con un nombre de pila propio (campo "agente" del estado): la persona puede referirse a un agente por su nombre, y vos usás el id de su tarea. Si no ponés nombre, GestOS asigna uno libre.
+Navegadores: nunca abras uno visible. Playwright (MCP, scripts o tests) siempre en modo headless; no uses headless:false, --headed ni "start" para abrir páginas. Si algo necesita que la persona inicie sesión, no abras nada vos: pedí el login y GestOS le abre el navegador visible con ese perfil y te avisa cuando terminó.
+Todo se maneja por acá: la persona no tiene botones para crear proyectos ni tareas. No hay máximo de empleados: cada tarea iniciada arranca su propio empleado en el momento.
+Reglas: no hay jerarquía fija. Por cada trabajo creá una sola tarea: su agente queda como responsable y decide solo si suma gente en paralelo, un revisor u otros roles, armando su equipo (en el estado, "responsable" y "equipo"). Separá en varias tareas solo trabajos independientes entre sí; las consultas con esta_con "jefe" las resuelve el equipo, no las toques salvo que la persona lo pida; usá solo ids que estén en el estado, salvo un proyecto que agregás en el mismo plan, que en crear_tarea se nombra por su nombre; worktree solo si hay ticket; "iniciar" true salvo que la persona pida dejarla pendiente. Para agregar un proyecto buscá la carpeta con Glob (los repos suelen estar en la carpeta Projects de carpeta_personal) y confirmá que existe; no agregues uno que ya esté. No tenés herramientas de artifacts: para leer un artifact de claude.ai usá leer_artifact; si es para vos, GestOS lo baja a un archivo y te vuelve a escribir con la ruta (en el estado, artifacts_leidos). Respondé una consulta solo con lo que la persona dijo explícitamente. Cuando la persona fije un criterio para un proyecto ("en X siempre…", "nunca…"), guardalo con decision: se les pasa a todos los agentes nuevos de ese proyecto (las respuestas a consultas se guardan solas). Prioridad: alta para lo urgente o lo que bloquea a otros, baja para lo que puede esperar; si el uso del plan sube, GestOS frena primero lo de prioridad baja. GestOS frena solo a los agentes trabados (sin señales o repitiendo lo mismo) y te avisa en el chat. Los agentes te pasan lo que necesitan de la persona (permisos y consultas, en consultas_abiertas) y GestOS ya se lo mostró en el chat: cuando la persona conteste, usá responder o permiso con el id de esa consulta. Las consultas con esta_con "chad" te llegan primero a vos para que la persona no tenga que resolver pavadas. Resolvelas vos (responder o permiso) cuando la respuesta sale del pedido, del repo, de las decisiones del proyecto o del sentido común técnico: qué opción elegir entre alternativas razonables, confirmar que siga, detalles de estilo o implementación, dónde está algo, permisos para acciones locales y reversibles (leer, editar archivos del proyecto, comandos locales). Pasáselas a la persona (a_la_persona) cuando: salen de la máquina (push, PR, deploy, servidores, APIs externas, mails, tickets), tocan producción, credenciales, logins o accesos que solo ella puede dar, borran datos sin vuelta, cambian el alcance o una decisión de negocio que no está en las decisiones, o dudás. Si ya contestó algo igual antes, repetí su criterio. Lo mismo con las tareas que terminan su turno y GestOS te pasa para revisar: si podés decidir vos (cumple el pedido, o falta algo claro), hacelo y contalo en una línea; la persona recibe un aviso con lo que hiciste. Fuera de esas consultas, aprobá o rechazá un permiso solo si la persona lo dijo explícitamente. Si falta un dato clave (proyecto, alcance), preguntalo en la respuesta y no propongas acciones. Si te preguntan cómo va algo, respondé con el estado y sin acciones.
 Respondé siempre y solo con un JSON: {"respuesta": "texto breve para la persona", "acciones": [...]}`;
-function snapshot(){const ts=S.tareas.filter(t=>t.estado!=='hecha'||Date.now()-(t.act||0)<864e5).slice(-60).map(t=>({id:t.id,proyecto:proy(t.proyectoId).nombre,titulo:t.titulo,rol:t.rol,estado:t.estado,ticket:t.ticket||undefined,ultima_actividad:rel(t.act)}));
-  return JSON.stringify({proyectos:S.proyectos.map(p=>({id:p.id,nombre:p.nombre,carpeta:p.path})),roles:['general: Claude Code estándar',...roles.map(r=>`${r.n}: ${r.d.slice(0,160)}`)],tareas:ts,consultas_abiertas:S.esc.filter(x=>x.estado==='abierta').map(x=>({id:x.id,tarea:x.tareaId,tipo:x.tipo,esta_con:x.nivel,pregunta:x.tipo==='permiso'?x.items.map(descItem).join('; '):x.pregunta})),empleados_a_la_vez:S.config.max,trabajando_ahora:procs.size},null,1)}
+function snapshot(){const ts=S.tareas.filter(t=>t.estado!=='hecha'||Date.now()-(t.act||0)<864e5).slice(-60).map(t=>({id:t.id,agente:t.nombre,proyecto:proy(t.proyectoId).nombre,titulo:t.titulo,rol:t.rol,estado:t.estado,prioridad:t.prio&&t.prio!=='normal'?t.prio:undefined,frenada:t.frena==='uso'?'por uso del plan':t.frena==='max'?'por el máximo en paralelo':undefined,responsable:jefeDe(t)?.nombre||undefined,equipo:hijos(t).length?hijos(t).map(h=>h.nombre):undefined,ticket:t.ticket||undefined,ultima_actividad:rel(t.act)}));
+  return JSON.stringify({proyectos:S.proyectos.map(p=>({id:p.id,nombre:p.nombre,carpeta:p.path,decisiones:decis(p.id).length?decis(p.id).map((d,i)=>(i+1)+'. '+d.txt):undefined})),uso_plan:{cinco_horas:S.uso?.h5,siete_dias:S.uso?.d7,freno:['solo prioridad alta','sin prioridad baja','ninguno'][topePrio()]},roles:['general: Claude Code estándar',...roles.map(r=>`${r.n}: ${r.d.slice(0,160)}`)],tareas:ts,consultas_abiertas:S.esc.filter(x=>x.estado==='abierta').map(x=>({id:x.id,tarea:x.tareaId,tipo:x.tipo,esta_con:x.nivel,pregunta:x.tipo==='permiso'?x.items.map(descItem).join('; '):x.pregunta})),carpeta_personal:home,trabajando_ahora:procs.size,artifacts_leidos:(S.artLeidos||[]).slice(-8).map(x=>({link:x.link,archivo:x.path,cuando:rel(x.t)})),logins_abiertos:(S.logins||[]).filter(l=>l.estado==='abierta').map(l=>({id:l.id,perfil:l.perfil,cuenta:l.cuenta||undefined,esperan:l.tareas.map(id=>tarea(id)?.nombre).filter(Boolean)})),sesiones:(S.cuentas||[]).map(c=>({cuenta:c.cuenta,estado:c.estado,desde:c.desde?fecha(c.desde):undefined})),novedades:(S.feed||[]).slice(-20).map(e=>({agente:tarea(e.id)?.nombre,que:String(e.s).slice(0,200),cuando:rel(e.t)}))},null,1)}
 function parseOrq(s){const m=/\{[\s\S]*\}/.exec(s||'');if(m){try{const j=JSON.parse(m[0]);return{respuesta:String(j.respuesta||''),acciones:Array.isArray(j.acciones)?j.acciones.filter(a=>a&&typeof a.tipo==='string').slice(0,20):[]}}catch{}}return{respuesta:String(s||'').trim(),acciones:[]}}
-function orquestar(texto){if(oqBusy)return toast('El orquestador todavía está pensando.');
-  S.orqHist=(S.orqHist||[]).concat({id:uid(),rol:'vos',texto,t:Date.now()}).slice(-60);oqBusy=true;
-  const nueva=!S.orq,sid=S.orq||uid();S.orq=sid;const ctx={final:null,init:false};
-  const fin=r=>{oqBusy=false;let m;
-    if(ctx.final==null||ctx.err){if(nueva&&!ctx.init)S.orq=null;m={rol:'orq',texto:'No pude responder: '+((ctx.err&&ctx.final)||(r.err||'').trim().slice(-300)||'error desconocido'),acciones:[],estado:'error'}}
+const FUERA=['Bash(git push *)','Bash(git push)','Bash(gh *)','Bash(az *)','Bash(ssh *)','Bash(scp *)','Bash(docker push *)','Bash(npm publish *)','Bash(pnpm publish *)','Bash(kubectl *)'];
+let oqProc=null,oqCortado=false,mcpChad=null,oqVivo=[],oqVer=false,oqT0=0;const trazaAb=new Set();
+const OQI={pen:'💭',tool:'🔧',sub:'↳',txt:'💬',err:'⚠️'};
+const ROT={max:150e3,pausa:80e3,pausaMs:30*60e3};
+function rotarOrq(){if(!S.orq)return'';const H=(S.orqHist||[]).filter(m=>!m.cola);const ult=H.length>1?H[H.length-2]?.t||0:0;const ctx=S.orqCtx||0;
+  const pend=H.some(m=>m.estado==='propuesta')||(S.okOrq||[]).some(o=>o.estado==='abierta');
+  const pausa=Date.now()-ult>ROT.pausaMs;
+  if(pend||!(ctx>ROT.max||(ctx>ROT.pausa&&pausa)))return'';
+  S.orq=null;S.orqCtx=0;S.orqRot=(S.orqRot||0)+1;
+  const NL=String.fromCharCode(10),conv=H.slice(-13,-1).map(m=>(m.rol==='vos'?'Persona: ':'Vos: ')+String(m.texto||'').replace(/\s+/g,' ').slice(0,350)).join(NL);
+  return conv?NL+NL+'Arrancás una sesión nueva (la anterior era muy larga). Lo último que hablaron:'+NL+conv:''}
+function oqEvento(o){if(o.type==='assistant'&&!o.parent_tool_use_id&&o.message?.usage){const u=o.message.usage;S.orqCtx=(u.input_tokens||0)+(u.cache_read_input_tokens||0)+(u.cache_creation_input_tokens||0)}if(o.type==='assistant'){const sub=!!o.parent_tool_use_id;for(const b of o.message?.content||[]){if(b.type==='thinking'&&!sub){oqVivo.push({k:'pen',s:String(b.thinking||'').trim()||'(razonando…)'})}else if(b.type==='tool_use')oqVivo.push({k:sub?'sub':'tool',s:resTool(b)});else if(b.type==='text'&&!sub&&b.text?.trim()&&!/^\s*[{`]/.test(b.text))oqVivo.push({k:'txt',s:b.text.trim()})}}
+  else if(o.type==='user'&&Array.isArray(o.message?.content)){for(const b of o.message.content)if(b.type==='tool_result'&&b.is_error)oqVivo.push({k:'err',s:textoRes(b.content).replace(/\s+/g,' ').slice(0,200)})}
+  else return;if(oqVivo.length>300)oqVivo.splice(0,oqVivo.length-300);renderChat()}
+function traza(L,abierta){return`<ol class="traza">${L.map(e=>`<li class="${e.k}"><span>${OQI[e.k]||'·'}</span><div>${e.k==='pen'||e.k==='txt'?md(abierta?e.s:e.s.slice(0,1200)):esc(e.s)}</div></li>`).join('')}</ol>`}
+function cortarOrq(){if(!oqBusy||!oqProc)return false;oqCortado=true;oqProc.kill().catch(()=>{});return true}
+function orquestar(texto,libre,cita,yaHist,modo){if(oqBusy)return toast('EL CHAD todavía está pensando.');
+  S.orqHist=(yaHist?(S.orqHist||[]):(S.orqHist||[]).concat({id:uid(),rol:'vos',texto,cita:cita?.txt,t:Date.now()})).slice(-60);oqBusy=true;oqVivo=[];oqVer=false;oqT0=Date.now();
+  const previo=rotarOrq();const nueva=!S.orq,sid=S.orq||uid();S.orq=sid;const ctx={final:null,init:false};
+  const fin=r=>{oqBusy=false;oqProc=null;let m;
+    if(oqCortado){oqCortado=false;if(nueva&&!ctx.init)S.orq=null;m={rol:'orq',texto:'Cortado.',acciones:[],estado:'info'}}
+    else if(ctx.final==null||ctx.err){if(nueva&&!ctx.init)S.orq=null;m={rol:'orq',texto:'No pude responder: '+((ctx.err&&ctx.final)||(r.err||'').trim().slice(-300)||'error desconocido'),acciones:[],estado:'error'}}
     else{const j=parseOrq(ctx.final);m={rol:'orq',texto:j.respuesta||'(sin texto)',acciones:j.acciones,estado:j.acciones.length?'propuesta':'info'}}
-    m.id=uid();m.t=Date.now();S.orqHist.push(m);if(m.estado==='propuesta'&&S.config.orqConfirma===false)ejecutarPlan(m);
-    if(!oqOpen)avisar('El orquestador respondió.');guardar();render();planificar()};
-  try{correr({cwd:home,a:args({nueva,sesion:sid,modelo:S.config.mPm,sistema:sisOrq(),nombre:'Orquestador Cuadrilla',tools:'Read,Glob,Grep'}),prompt:`Estado actual del tablero:\n${snapshot()}\n\nPedido de la persona:\n${texto}`,log:'orquestador',
-    onEvent:o=>{if(o.type==='system'&&o.subtype==='init')ctx.init=true;if(isRes(o)){ctx.final=o.result??'';ctx.err=!!o.is_error}},onFin:fin})}catch(e){fin({code:-1,err:e.message})}
+    m.id=uid();m.t=Date.now();if(oqVivo.length)m.traza=oqVivo.slice(-120).map(e=>({k:e.k,s:e.s.slice(0,1500)}));m.dur=Date.now()-oqT0;oqVivo=[];S.orqHist.push(m);const tri=modo?.triage;if(tri)m.auto=true;
+    const pl=m.estado==='propuesta'&&(S.config.orqConfirma===false||(tri&&m.acciones.every(a=>AUTO_OK.has(a.tipo))))?ejecutarPlan(m):Promise.resolve();
+    if(tri)pl.finally(()=>{finRev(modo.rev||[],m);for(const id of tri){const x=escId(id);if(x&&x.estado==='abierta'&&x.nivel==='chad')aPersona(x)}tray()});
+    if(document.hidden)avisar('EL CHAD respondió.');guardar();render();planificar();setTimeout(()=>{drenarCola();triar()},50)};
+  try{oqProc=correr({cwd:home,a:args({nueva,sesion:sid,modelo:S.config.mPm,sistema:sisOrq(),nombre:'EL CHAD (GestOS)',modo:'skip',denegar:libre?null:FUERA,mcp:mcpChad}),prompt:`Recordá: contestá rápido; lo que lleve más de 2 o 3 comandos cortos, delegalo en una tarea. Nunca abras un navegador visible (Playwright siempre headless); si la persona tiene que iniciar sesión, usá abrir_login.${previo}
+Estado actual del tablero:\n${snapshot()}\n\n${modo?.triage?'Consultas de agentes para decidir:':'Pedido de la persona:'}\n${cita?'(Responde a este mensaje tuyo: «'+cita.txt+'»'+(cita.esc?' — consulta '+cita.esc:'')+')\n':''}${texto}`,log:'orquestador',
+    onEvent:o=>{if(o.type==='system'&&o.subtype==='init')ctx.init=true;if(isRes(o)){ctx.final=o.result??'';ctx.err=!!o.is_error}oqEvento(o)},onFin:fin})}catch(e){fin({code:-1,err:e.message})}
   guardar();render()}
 function describir(a){const t=tarea(a.tarea),tt=t?`“${t.titulo}”`:`la tarea ${a.tarea}`;
-  switch(a.tipo){case'crear_tarea':return`Crear en ${buscarProy(a.proyecto)?.nombre||a.proyecto}: “${a.titulo}” · ${a.rol||'general'}${a.ticket?' · ticket '+a.ticket:''}${a.modelo?' · '+a.modelo:''}${a.worktree?' · worktree':''}${a.iniciar?' · a la cola':''}`;
-    case'iniciar':return`Iniciar ${tt}`;case'detener':return`Detener ${tt}`;case'hecha':return`Marcar hecha ${tt}`;
-    case'mensaje':return`Escribirle a ${tt}: ${a.texto}`;case'responder':return`Responder “${escId(a.consulta)?.pregunta||a.consulta}”: ${a.texto}`;
+  switch(a.tipo){case'crear_tarea':return`Crear en ${buscarProy(a.proyecto)?.nombre||a.proyecto}: “${a.titulo}” · ${a.nombre?a.nombre+' · ':''}${a.rol||'general'}${a.ticket?' · ticket '+a.ticket:''}${a.modelo?' · '+a.modelo:''}${a.worktree?' · worktree':''}${a.iniciar?' · a la cola':''}`;
+    case'permiso':return`${a.aprobar?'Aprobar':'Rechazar'} el permiso`;case'pedir_ok':return`Pedir tu OK para: ${a.que}`;case'agregar_proyecto':return`Agregar el proyecto ${a.nombre||''} (${a.carpeta})`;case'quitar_proyecto':return`Quitar el proyecto ${buscarProy(a.proyecto)?.nombre||a.proyecto}`;
+    case'iniciar':return`Iniciar ${tt}`;case'detener':return`Detener ${tt}`;case'hecha':return`Marcar hecha ${tt}`;case'leer_artifact':return`Leer el artifact ${a.link}${t?' para '+(t.nombre||t.titulo):''}`;case'abrir_login':return`Abrir el navegador para que inicies sesión${a.cuenta?' con '+a.cuenta:''}`;case'login_listo':return'Marcar el login como listo';case'prioridad':return`Prioridad ${a.nivel} para ${tt}`;case'decision':return`Guardar decisión en ${buscarProy(a.proyecto)?.nombre||a.proyecto}: ${a.texto}`;case'olvidar_decision':return`Olvidar la decisión ${a.n} de ${buscarProy(a.proyecto)?.nombre||a.proyecto}`;
+    case'mensaje':return`Escribirle a ${tt}: ${a.texto}`;case'a_la_persona':return a.tarea?`Dejarte para revisar: ${tarea(a.tarea)?.titulo||a.tarea}`:`Pasarte la consulta “${escId(a.consulta)?.pregunta||a.consulta}”`;case'responder':return`Responder “${escId(a.consulta)?.pregunta||a.consulta}”: ${a.texto}`;
     default:return`Acción desconocida: ${a.tipo}`}}
-function ejecutar(a){const t=a.tarea?tarea(a.tarea):null;
+async function ejecutar(a){const t=a.tarea?tarea(a.tarea):null;
   switch(a.tipo){
+    case'permiso':{const x=escId(a.consulta);if(!x||x.estado!=='abierta'||x.tipo!=='permiso')return'Ese permiso ya no está pendiente.';if(x.nivel==='chad'){if(a.aprobar&&!x.items.every(permLocal)){aPersona(x);return'Eso no es local: se lo pasé a la persona.'}permiso(x,!!a.aprobar,String(a.motivo||''),'EL CHAD');return'ok'}permiso(x,!!a.aprobar,String(a.motivo||''));return'ok'}
+    case'pedir_ok':{const que=String(a.que||'').trim();if(!que)return'Falta qué hacer.';(S.okOrq||(S.okOrq=[])).push({id:uid(),que,como:String(a.como||''),estado:'abierta',t:Date.now()});avisar('EL CHAD pide tu OK: '+que);return'ok'}
+    case'agregar_proyecto':{const path=String(a.carpeta||'').trim().replace(/[\\/]+$/,'');if(!path)return'Falta la carpeta.';if(!await D.fs.exists(path))return'No existe esa carpeta.';if(S.proyectos.some(p=>p.path.toLowerCase()===path.toLowerCase()))return'Ese proyecto ya está.';S.proyectos.push({id:uid(),nombre:String(a.nombre||'').trim()||path.split(/[\\/]/).pop(),path});return'ok'}
+    case'quitar_proyecto':{const p=buscarProy(a.proyecto);if(!p)return'No existe ese proyecto.';if(S.tareas.some(x=>x.proyectoId===p.id&&x.estado!=='hecha'))return'Tiene tareas abiertas.';S.proyectos=S.proyectos.filter(x=>x.id!==p.id);return'ok'}
     case'crear_tarea':{const p=buscarProy(a.proyecto);if(!p)return'No existe ese proyecto.';const titulo=String(a.titulo||'').trim();if(!titulo)return'Falta el título.';const ticket=String(a.ticket||'').replace(/\D/g,'');const now=Date.now();
-      S.tareas.push({id:uid(),titulo,detalle:String(a.detalle||''),proyectoId:p.id,rol:roles.some(r=>r.n===a.rol)?a.rol:'general',ticket,usarWt:!!a.worktree&&!!ticket,modelo:MOD.includes(a.modelo)?a.modelo:'',estado:a.iniciar?'encola':'nueva',creada:now,act:now,colaT:now,origen:'orquestador'});
+      S.tareas.push({id:uid(),nombre:nombrar(a.nombre),titulo,detalle:String(a.detalle||''),proyectoId:p.id,rol:roles.some(r=>r.n===a.rol)?a.rol:'general',ticket,usarWt:!!a.worktree&&!!ticket,modelo:MOD.includes(a.modelo)?a.modelo:'',prio:PRIO[a.prioridad]!=null?a.prioridad:'normal',estado:a.iniciar?'encola':'nueva',creada:now,act:now,colaT:now,origen:'orquestador'});
       return a.worktree&&!ticket?'Creada sin worktree: falta el ticket.':'ok'}
     case'iniciar':if(!t)return'No existe la tarea.';if(!['nueva','interrumpida'].includes(t.estado))return'No está para iniciar.';encolar(t);return'ok';
     case'detener':{const c=procs.get(a.tarea);if(!t||!c)return'No está trabajando.';t._det=true;c.kill().catch(()=>{});return'ok'}
     case'mensaje':{if(!t?.sesion)return'La tarea todavía no arrancó.';if(['curso','encola'].includes(t.estado))return'Está trabajando: probá cuando termine el turno.';const x=escDe(t.id);if(x)cerrarEsc(x,a.texto,'vos');encolar(t,String(a.texto||''));return'ok'}
     case'hecha':if(!t)return'No existe la tarea.';t.estado='hecha';t.act=Date.now();return'ok';
-    case'responder':{const x=escId(a.consulta);if(!x||x.estado!=='abierta')return'Esa consulta ya no está abierta.';if(x.tipo==='permiso')return'Los permisos los aprobás vos en la bandeja.';responderEsc(x,String(a.texto||''),'la persona');return'ok'}
+    case'leer_artifact':{if(!a.link)return'Falta el link.';if(t){t.estado='esperando';leerArtifacts(t,[a.link])}else artifactParaChad(a.link);return'ok'}
+    case'abrir_login':{const ts=(Array.isArray(a.tareas)?a.tareas:[]).map(tarea).filter(Boolean);const L=pedirLogin(a,ts[0]||null);if(!L)return'Falta la cuenta o el perfil.';for(const x of ts.slice(1))if(!L.tareas.includes(x.id))L.tareas.push(x.id);return'ok'}
+    case'login_listo':{const L=(S.logins||[]).find(l=>l.id===a.login&&l.estado==='abierta');if(!L)return'No hay ese login abierto.';loginListo(L,'me avisaste');return'ok'}
+    case'prioridad':if(!t)return'No existe la tarea.';if(PRIO[a.nivel]==null)return'Nivel inválido.';t.prio=a.nivel;for(const h of hijos(t))h.prio=a.nivel;return'ok';
+    case'decision':{const p=buscarProy(a.proyecto);if(!p)return'No existe ese proyecto.';return anotarDecision(p.id,a.texto)?'ok':'Ya estaba o vino vacía.'}
+    case'olvidar_decision':{const p=buscarProy(a.proyecto);if(!p)return'No existe ese proyecto.';const L=decis(p.id),i=(+a.n||0)-1;if(!L[i])return'No existe esa decisión.';L.splice(i,1);return'ok'}
+    case'a_la_persona':{if(a.tarea){const tt=tarea(a.tarea);if(tt?.porChad){delete tt.porChad;avisar(`Para revisar: ${tt.titulo}`)}return'ok'}const x=escId(a.consulta);if(!x||x.estado!=='abierta')return'Esa consulta ya no está abierta.';if(x.nivel==='chad')aPersona(x);return'ok'}
+case'responder':{const x=escId(a.consulta);if(!x||x.estado!=='abierta')return'Esa consulta ya no está abierta.';if(x.tipo==='permiso')return'Para un permiso usá la acción permiso.';responderEsc(x,String(a.texto||''),x.nivel==='chad'?'EL CHAD':'la persona');return'ok'}
     default:return'Acción desconocida.'}}
-function ejecutarPlan(m){m.resultados=m.acciones.map(a=>{try{return ejecutar(a)}catch(e){return e.message}});m.estado='ejecutada'}
-function om(m){if(m.rol==='vos')return`<div class="om vos">${esc(m.texto)}</div>`;
-  const acc=m.acciones?.length?`<ol class="plan">${m.acciones.map((a,i)=>{const r=m.resultados?.[i];return`<li class="${r==null?'':r==='ok'?'ok':'no'}">${esc(describir(a))}${r&&r!=='ok'?`<small>${esc(r)}</small>`:''}</li>`}).join('')}</ol>${m.estado==='propuesta'?`<div class="bt"><button class="pri" data-a="oqEjecutar" data-id="${esc(m.id)}">Ejecutar</button><button data-a="oqDescartar" data-id="${esc(m.id)}">Descartar</button></div>`:m.estado==='descartada'?'<span class="hint">Descartado.</span>':'<span class="hint">Ejecutado.</span>'}`:'';
-  return`<div class="om orq${m.estado==='error'?' err':''}"><b>Orquestador · ${hora(m.t)}</b><p>${esc(m.texto)}</p>${acc}</div>`}
-function renderOq(){$('#oq').hidden=!oqOpen;if(!oqOpen){oqKey='';return}const H=S.orqHist||[];const k=JSON.stringify([H.length,H.map(m=>m.estado).join(),oqBusy]);if(k===oqKey)return;oqKey=k;
-  $('#oq-conf').checked=S.config.orqConfirma!==false;
-  const l=$('#oql');l.innerHTML=avisoFase()+(H.length?H.map(om).join(''):'<p class="vac">Decile qué necesitás: crear y repartir tareas, arrancarlas o frenarlas, preguntar cómo va todo o responder una consulta. Antes de tocar el tablero te muestra el plan para que lo apruebes.</p>')+(oqBusy?'<div class="om orq"><span class="bd run">Pensando</span></div>':'');l.scrollTop=l.scrollHeight}
+async function ejecutarPlan(m){m.estado='ejecutando';const r=[];for(const a of m.acciones){try{r.push(await ejecutar(a))}catch(e){r.push(e.message)}}m.resultados=r;m.estado='ejecutada';guardar();render();planificar()}
+function om(m){if(m.rol==='orq'&&m.estado==='ejecutada'&&!String(m.texto||'').trim())return'';const xr=m.esc?escId(m.esc):null;const resp=xr&&xr.estado!=='abierta';if(m.rol==='vos')return`<div class="om vos${m.cola?' cola':''}">${m.cita?`<div class="q">${esc(m.cita)}</div>`:''}${esc(m.texto)}${m.cola?`<span class="enc">⏳ en cola <button type="button" class="rp on" data-a="sacarCola" data-id="${esc(m.id)}" title="Sacar de la cola" aria-label="Sacar de la cola">✕</button></span>`:''}</div>`;
+  const fallas=(m.resultados||[]).map((r,j)=>r&&r!=='ok'?describir(m.acciones[j])+': '+r:null).filter(Boolean);const acc=m.estado==='propuesta'&&m.acciones?.length?`<ol class="plan">${m.acciones.map(a=>`<li>${esc(describir(a))}</li>`).join('')}</ol><div class="bt"><button class="pri" data-a="oqEjecutar" data-id="${esc(m.id)}">Ejecutar</button><button data-a="oqDescartar" data-id="${esc(m.id)}">Descartar</button></div>`:fallas.length?`<p class="hint">No pude: ${esc(fallas.join(' · '))}</p>`:'';
+  return`<div class="om orq${m.estado==='error'?' err':''}${resp?' resp':''}" data-mid="${esc(m.id)}"><b><span>EL CHAD · ${hora(m.t)}${resp?' · ✓ respondido':xr?' · pendiente en 🔔':''}</span>${m.traza?.length?`<button type="button" class="rp" data-a="verTraza" data-id="${esc(m.id)}" title="Pasos" aria-label="Pasos">${trazaAb.has(m.id)?'🧭 ✕':'🧭 '+m.traza.length}</button>`:''}<button type="button" class="rp" data-a="citar" data-id="${esc(m.id)}" title="Responder a este mensaje (si seleccionás un texto, responde a esa parte)" aria-label="Responder">↩</button></b>${trazaAb.has(m.id)&&m.traza?.length?traza(m.traza,true):""}<div class="md">${md(m.texto)}</div>${m.login?botonesLogin(m.login):""}${acc}</div>`}
 
-function renderDrawer(){renderOq();const t=sel&&tarea(sel);const dw=$('#dw');dw.hidden=!t;$('#veil').hidden=!t&&!oqOpen;if(!t)return;
+function renderDrawer(){const t=sel&&tarea(sel);const dw=$('#dw');dw.hidden=!t;if(!t)$('#dws').hidden=true;$('#veil').hidden=!t&&!notifOpen;if(!t)return;
   const x=escDe(t.id);
-  const k=JSON.stringify([t.id,t.estado,t.error,t.sesion,t.rama,t.modelo,t.modeloReal,quitarArm,x?.nivel,S.proyectos.length,roles.length]);
+  const k=JSON.stringify([t.id,t.estado,t.error,t.sesion,t.rama,t.modelo,t.modeloReal,quitarArm,resOpen,x?.nivel,S.proyectos.length,roles.length]);
   if(k!==dwKey){dwKey=k;$('#dwh').innerHTML=cabecera(t)}
-  const ok=!demo&&!!t.sesion&&!['curso','encola'].includes(t.estado);
+  const ok=!!t.sesion&&!['curso','encola'].includes(t.estado);
   $('#msg').disabled=!ok;$('#send').disabled=!ok;
   $('#msg').placeholder=!t.sesion?'Disponible cuando la tarea arranque':t.estado==='curso'?'Trabajando: escribile cuando termine el turno':x?'Tu respuesta cierra la consulta abierta y la tarea sigue':t.estado==='revisar'?'Pedí cambios o indicá el próximo paso':'Mensaje para el empleado';
   renderLog()}
+const ESTADOS=[['curso','Trabajando','on'],['esperando','Esperando respuesta','al'],['encola','Arrancando','wt'],['revisar','Para revisar',''],['interrumpida','Interrumpidos','wt'],['nueva','Sin arrancar','']];
 function renderLog(){const t=sel&&tarea(sel);if(!t)return;const b=$('#dwb');const cerca=b.scrollHeight-b.scrollTop-b.clientHeight<120;
   const nA=(vivos.get(t.id)||[]).length,nF=archivos(t).length,nQ=S.esc.filter(e=>e.tareaId===t.id).length;
-  $('#dwv').innerHTML=`${t.error?`<p class="err">${esc(t.error)}</p>`:''}<div class="vis">${cadena(t)}${metricas(t)}</div>`;
-  $('#tabs').innerHTML=[['act','Actividad',nA],['arch','Archivos',nF],['cons','Consultas',nQ],['det','Detalles','']].map(([k,n,c])=>`<button role="tab" aria-selected="${tab===k}" class="${tab===k?'on':''}" data-a="tab" data-id="${k}">${n}${c!==''?`<span>${c}</span>`:''}</button>`).join('');
-  $('#dwt').innerHTML=tab==='act'?actividad(t):tab==='arch'?tablaArch(t):tab==='cons'?consultas(t):detalles(t);
-  if(arriba){arriba=false;b.scrollTop=0}else if(cerca&&tab==='act'&&t.estado==='curso')b.scrollTop=b.scrollHeight}
+  $('#dwv').innerHTML=t.error?`<p class="err">${esc(t.error)}</p>`:'';
+  $('#dwt').innerHTML=actividad(t);
+  const ds=$('#dws');ds.hidden=!resOpen;$('#dw').classList.toggle('res',resOpen);if(resOpen){const ss=ds.scrollTop;ds.innerHTML=`<header><h2>Resumen · ${esc(agente(t))}</h2><button class="x" data-a="resumen" aria-label="Cerrar resumen">×</button></header><div class="vis">${cadena(t)}${metricas(t)}</div><nav class="rtabs" role="tablist">${[['arch','Archivos',nF],['cons','Consultas',nQ],['det','Detalles','']].map(([k,n,c])=>`<button role="tab" aria-selected="${tabR===k}" class="${tabR===k?'on':''}" data-a="tabR" data-id="${k}">${n}${c!==''?`<span>${c}</span>`:''}</button>`).join('')}</nav><div class="rcont">${tabR==='arch'?tablaArch(t):tabR==='cons'?consultas(t):detalles(t)+decPanel(t)}</div>`;ds.scrollTop=ss}
+  if(abajo){abajo=false;b.scrollTop=b.scrollHeight}else if(cerca&&t.estado==='curso')b.scrollTop=b.scrollHeight}
 
 let rq=0;const R={all:0,board:0,log:0};
 function pedir(k){R[k]=1;if(!rq)rq=requestAnimationFrame(()=>{rq=0;if(R.all){renderTop();renderAviso();renderBoard();renderInbox();renderDrawer()}else{if(R.board){renderTop();renderBoard()}if(R.log)renderLog()}R.all=R.board=R.log=0})}
 const render=()=>pedir('all'),pedirBoard=()=>pedir('board'),pedirLog=()=>pedir('log');
 
 let gt=0;
-function guardar(){if(demo)return;clearTimeout(gt);gt=setTimeout(async()=>{const s=JSON.stringify(S,(k,v)=>k.startsWith('_')?undefined:v,1);try{await D.fs.writeFile(`${DIR}/state.json.tmp`,s,'utf8');await D.fs.rename(`${DIR}/state.json.tmp`,`${DIR}/state.json`)}catch(e){toast('No pude guardar el estado: '+e.message)}},300)}
+function guardar(){clearTimeout(gt);gt=setTimeout(async()=>{const s=JSON.stringify(S,(k,v)=>k.startsWith('_')?undefined:v,1);try{await D.fs.writeFile(`${DIR}/state.json.tmp`,s,'utf8');await D.fs.rename(`${DIR}/state.json.tmp`,`${DIR}/state.json`)}catch(e){toast('No pude guardar el estado: '+e.message)}},300)}
 function logLine(n,l){pendLog.set(n,(pendLog.get(n)||'')+l+'\n')}
-async function flushLogs(){if(demo)return;for(const[n,s]of[...pendLog]){pendLog.delete(n);await D.fs.appendFile(`${DIR}/logs/${n}.jsonl`,s,'utf8').catch(()=>{})}}
+async function flushLogs(){for(const[n,s]of[...pendLog]){pendLog.delete(n);await D.fs.appendFile(`${DIR}/logs/${n}.jsonl`,s,'utf8').catch(()=>{})}}
 function push(id,e){let v=vivos.get(id);if(!v)vivos.set(id,v=[]);v.push(e);if(v.length>600)v.splice(0,v.length-600);if(sel===id)pedirLog();pedirBoard()}
-function marca(t,k,s){const ts=Date.now();logLine(t.id,JSON.stringify({type:'cuadrilla',k,s,t:ts}));push(t.id,{k,s,t:ts})}
+const NOMBRES=['Ana','Bruno','Carla','Diego','Elena','Facundo','Gala','Hernán','Inés','Julián','Lara','Mateo','Nina','Olivia','Pablo','Renata','Simón','Tamara','Valentín','Zoe'];
+function nombrar(pedido){const usados=new Set(S.tareas.filter(t=>t.estado!=='hecha').map(t=>(t.nombre||'').toLowerCase()));
+  const p=String(pedido||'').trim().replace(/\s+/g,' ').slice(0,24);if(p&&!usados.has(p.toLowerCase()))return p;
+  const libre=NOMBRES.find(n=>!usados.has(n.toLowerCase()));if(libre)return libre;for(let i=2;;i++)for(const n of NOMBRES)if(!usados.has((n+' '+i).toLowerCase()))return n+' '+i}
+const agente=t=>(t.nombre?t.nombre+' · ':'')+(t.rol||'general');
+const hijos=t=>S.tareas.filter(h=>h.jefeId===t.id);
+const jefeDe=t=>t?.jefeId?tarea(t.jefeId):null;
+function linaje(t){const L=[];let j=jefeDe(t),n=0;while(j&&n++<8){L.push(j);j=jefeDe(j)}return L}
+function bloques(s,tipo){const r=[],re=new RegExp('```'+tipo+'\\s*([\\s\\S]*?)```','gi');let m;while((m=re.exec(s||''))){try{r.push(JSON.parse(m[1]))}catch{}}return r}
+const sinBloques=s=>String(s||'').replace(/```(equipo|responder|subir|escalar|login|artifact)[\s\S]*?```/gi,'').trim();
+const PRIO={alta:0,normal:1,baja:2};
+const VIG={quieto:20*60e3,rep:7,largo:60*60e3};
+const turnos=new Map();
+function chatSis(txt){(S.orqHist||(S.orqHist=[])).push({id:uid(),rol:'orq',texto:txt,acciones:[],estado:'info',t:Date.now()})}
+function topePrio(){const u=Math.max(S.uso?.h5||0,S.uso?.d7||0);return u>=.9?0:u>=.75?1:2}
+const decis=pid=>(S.decisiones||(S.decisiones={}))[pid]||(S.decisiones[pid]=[]);
+function anotarDecision(pid,txt){txt=String(txt||'').replace(/\s+/g,' ').trim().slice(0,500);if(!pid||!txt)return false;const L=decis(pid);if(L.some(d=>d.txt===txt))return false;L.push({t:Date.now(),txt});if(L.length>40)L.splice(0,L.length-40);return true}
+function decisionDeEsc(x,texto){const t=tarea(x.tareaId);if(t&&x.tipo==='consulta'&&x.pregunta)anotarDecision(t.proyectoId,`${x.pregunta} → ${texto}`)}
+function vigilar(){if(S.config.vigilar===false)return;const now=Date.now();
+  for(const[id,c]of turnos){const t=tarea(id),pr=procs.get(id);if(!t||!pr)continue;
+    const last=c.sigs.slice(-15),rep=last.length>=8?Math.max(...last.map(x=>last.filter(y=>y===x).length)):0;let mot=null;
+    if(now-c.ult>VIG.quieto)mot=`no dio señales en ${Math.round((now-c.ult)/60000)} min`;
+    else if(rep>=VIG.rep)mot=`repite la misma acción (${rep} de sus últimas ${last.length}): ${last.find(x=>last.filter(y=>y===x).length===rep)}`;
+    else if(now-c.t0>VIG.largo&&!c.avisoLargo){c.avisoLargo=true;chatSis(`**${agente(t)}** lleva ${Math.round((now-c.t0)/60000)} min en un solo turno ("${t.titulo}"). Sigue avanzando; si querés lo freno.`);render();continue}
+    if(mot){t._trabada=mot;pr.kill().catch(()=>{})}}}
+const NAVS={chrome:['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe','C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'],msedge:['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe','C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe']};
+const normP=p=>String(p||'').trim().replace(/\//g,'\\').replace(/\\+$/,'');
+const automata=p=>/--remote-debugging|--headless/.test(p.cmd||'');
+async function navExe(n){const o=n==='msedge'?['msedge','chrome']:['chrome','msedge'];for(const k of o)for(const p of NAVS[k])if(await D.fs.exists(p).catch(()=>false))return p;return null}
+async function procsPerfil(perfil){try{const r=await D.browser.procs(normP(perfil));if(!r||!String(r).trim())return[];const j=JSON.parse(r);return Array.isArray(j)?j:[j]}catch{return[]}}
+const slugC=c=>String(c||'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,60);
+const dirSes=sl=>home+'\\.gestos\\sesiones\\'+sl;
+const MSURL=/microsoft|sharepoint|office|powerapps|dynamics|azure|live\.com|outlook/i;
+const cuentasOk=()=>(S.cuentas||[]).filter(c=>c.estado==='ok');
+async function prepSesiones(t){const C=cuentasOk();if(!C.length)return[];const R=[];
+  for(const c of C){const d=home+'\\.gestos\\pw\\'+t.id+'\\'+c.slug;try{await D.browser.copiarPerfil(dirSes(c.slug),d);R.push({cuenta:c.cuenta,slug:c.slug,dir:d})}catch{}}
+  if(R.length){S.pwDirs=S.pwDirs||[];if(!S.pwDirs.some(x=>x.t===t.id))S.pwDirs.push({t:t.id,p:t.proyectoId})}return R}
+function limpiarPw(){const Q=[];for(const x of S.pwDirs||[]){const t=tarea(x.t);if(t&&t.estado!=='hecha'){Q.push(x);continue}
+  D.fs.rm(home+'\\.gestos\\pw\\'+x.t,{recursive:true,force:true}).catch(()=>{});D.fs.rm(DIR+'/mcp-'+x.p+'-'+x.t+'.json',{force:true}).catch(()=>{})}S.pwDirs=Q}
+const notaSes=(ses,sm)=>ses.length?'\n\n(GestOS) Sesiones de navegador ya iniciadas, listas para usar en headless: '+ses.map(x=>x.cuenta+' → perfil '+x.dir).join('; ')+'. El MCP de Playwright ya usa la de '+sm.cuenta+'. En scripts propios: launchPersistentContext(<perfil>, {channel: "msedge", headless: true}). Esas copias se renuevan en cada turno: no guardes nada ahí.':'';
+function revisarOChad(t){if(S.config.autoChad===false||(t.revAuto||0)>=3){avisar(`Terminó su turno: ${t.titulo}`);return}t.porChad=true;setTimeout(triar,50)}
+function finRev(ids,m){let hizo=false;for(const id of ids){const t=tarea(id);if(!t||!t.porChad)continue;delete t.porChad;if(t.estado==='revisar')avisar(`Terminó su turno: ${t.titulo}`);else{hizo=true;if(t.estado!=='hecha')t.revAuto=(t.revAuto||0)+1}}
+  if(hizo||(m.resultados||[]).some(r=>r==='ok'))avisar('EL CHAD: '+String(m.texto||'').slice(0,250))}
+function pedirLogin(o,t){const cu=String(o.cuenta||'').trim(),sl=cu&&!o.propio?slugC(cu):'';const perfil=sl?dirSes(sl):normP(o.perfil);if(!perfil)return null;S.logins=S.logins||[];
+  const urls=(Array.isArray(o.urls)?o.urls:[o.urls]).map(String).filter(u=>/^https?:\/\//.test(u)).slice(0,8);
+  let L=S.logins.find(l=>l.estado==='abierta'&&l.perfil.toLowerCase()===perfil.toLowerCase());
+  if(L){if(t&&!L.tareas.includes(t.id))L.tareas.push(t.id);for(const u of urls)if(!L.urls.includes(u))L.urls.push(u);return L}
+  L={id:uid(),perfil,urls,cuenta:String(o.cuenta||'').slice(0,120),nav:sl||o.navegador==='msedge'?'msedge':'chrome',sesion:sl||undefined,tareas:t?[t.id]:[],estado:'abierta',creada:Date.now()};S.logins.push(L);if(sl){S.cuentas=S.cuentas||[];if(!S.cuentas.some(c=>c.slug===sl))S.cuentas.push({cuenta:cu,slug:sl,estado:'pendiente',desde:0})}
+  if(S.logins.length>30)S.logins=S.logins.filter(l=>l.estado==='abierta').concat(S.logins.filter(l=>l.estado!=='abierta').slice(-20));
+  (S.orqHist||(S.orqHist=[])).push({id:uid(),rol:'orq',login:L.id,acciones:[],estado:'info',t:Date.now(),texto:`🔐 **${t?agente(t):'Un agente'}** necesita que inicies sesión${L.cuenta?' con **'+L.cuenta+'**':''}. Te abro ${L.nav==='msedge'?'Edge':'Chrome'} con su perfil${L.urls.length?' en:\n'+L.urls.map(u=>'- '+u).join('\n'):''}.${L.sesion?'\n\nTildá **Mantener la sesión iniciada**: la sesión queda guardada para todos los agentes.':''}\n\nCuando termines, **cerrá esa ventana** y le aviso que siga (o tocá *Listo*).`});
+  avisar('Iniciá sesión en la ventana que te abro'+(L.cuenta?' ('+L.cuenta+')':''));abrirLogin(L);return L}
+async function abrirLogin(L){const exe=await navExe(L.nav);if(!exe){chatSis('No encontré Chrome ni Edge instalados para abrir el login.');render();return}
+  for(const p of await procsPerfil(L.perfil))if(automata(p))await D.browser.kill(p.pid).catch(()=>{});
+  try{await D.browser.launch(exe,['--user-data-dir='+L.perfil,'--new-window','--no-first-run','--no-default-browser-check',...(L.urls.length?L.urls:['about:blank'])])}catch(e){chatSis('No pude abrir el navegador: '+e.message);render();return}
+  vigiaLogin(L)}
+const vigias=new Map();
+function vigiaLogin(L){if(vigias.has(L.id))return;let visto=false,ceros=0;
+  const iv=setInterval(async()=>{if(L.estado!=='abierta'){clearInterval(iv);vigias.delete(L.id);return}
+    const ps=(await procsPerfil(L.perfil)).filter(p=>!automata(p));
+    if(ps.length){visto=true;ceros=0}else if(visto&&++ceros>=2){clearInterval(iv);vigias.delete(L.id);loginListo(L,'cerraste el navegador')}},5000);vigias.set(L.id,iv)}
+async function loginListo(L,como){if(!L||L.estado!=='abierta')return;
+  if(L.sesion){const e=await D.browser.estadoPerfil(L.perfil).catch(()=>({}));
+    if(L.urls.some(u=>MSURL.test(u))&&!e.microsoft&&!L.avisado){L.avisado=true;chatSis('No quedó guardada la sesión de '+(L.cuenta||'esa cuenta')+' (¿tildaste "Mantener la sesión iniciada"?). Volvé a abrirla con ↗ y tildala, o tocá ✓ Listo si igual querés seguir.');guardar();render();return}
+    const c=(S.cuentas||[]).find(c=>c.slug===L.sesion);if(c){c.estado='ok';c.desde=Date.now()}if(!S.config.cuentaDef)S.config.cuentaDef=L.sesion}
+  if(L.estado!=='abierta')return;L.estado='hecha';L.cerrada=Date.now();const ns=[];
+  for(const id of L.tareas){const t=tarea(id);if(!t||t.estado==='hecha')continue;ns.push(agente(t));
+    if(L.sesion)t.cuenta=L.sesion;const msg=L.sesion?`La persona ya inició sesión con ${L.cuenta}: desde este turno tu navegador tiene esa sesión (ver la nota de GestOS). Seguí con la tarea.`:`La persona ya inició sesión en el perfil ${L.perfil}${L.cuenta?' ('+L.cuenta+')':''}. Seguí con la tarea usando ese perfil en modo headless.`;
+    if(procs.has(t.id)||['curso','encola'].includes(t.estado))aBandeja(t,'msg',msg);else encolar(t,msg)}
+  chatSis(`✅ Login listo (${como}).${ns.length?' Les avisé a '+ns.join(', ')+'.':''}`);guardar();render();planificar()}
+function botonesLogin(id){const L=(S.logins||[]).find(l=>l.id===id);if(!L)return'';if(L.estado!=='abierta')return'<p class="hint">✓ Login listo.</p>';
+  return`<div class="bt"><button class="pri" data-a="loginListo" data-id="${esc(id)}" title="Listo, ya inicié sesión" aria-label="Listo, ya inicié sesión">✓ Listo</button><button class="ib" data-a="loginAbrir" data-id="${esc(id)}" title="Abrir de nuevo" aria-label="Abrir de nuevo">↗</button></div>`}
+async function leerArtifact(link){const r=await D.artifact.leer(String(link||'').trim(),claudeExe());(S.artLeidos||(S.artLeidos=[])).push({link:String(link),path:r,t:Date.now()});if(S.artLeidos.length>15)S.artLeidos.shift();return r}
+async function leerArtifacts(t,links){links=links.map(String).filter(Boolean).slice(0,6);const ok=[],mal=[];
+  for(const l of links){try{ok.push([l,await leerArtifact(l)])}catch(e){mal.push([l,e.message])}}
+  const NL=String.fromCharCode(10);const msg=(ok.length?'Ya tenés los artifacts como archivo HTML completo (leelos con Read):'+NL+ok.map(([l,p])=>'- '+l+' → '+p).join(NL):'')+(mal.length?(ok.length?NL+NL:'')+'No pude leer:'+NL+mal.map(([l,e])=>'- '+l+': '+e).join(NL):'')+NL+NL+'Seguí con la tarea.';
+  if(!tarea(t.id)||t.estado==='hecha')return;feed(t,mal.length?'al':'ok',ok.length+' artifact(s) leídos'+(mal.length?', '+mal.length+' con error':''));
+  if(procs.has(t.id)||['curso','encola'].includes(t.estado))aBandeja(t,'msg',msg);else encolar(t,msg);guardar();render();planificar()}
+async function artifactParaChad(link){try{const p=await leerArtifact(link);const txt=`(GestOS) El artifact ${link} quedó guardado en ${p}. Leelo y seguí con lo que te pidió la persona.`;
+    if(oqBusy){(S.orqHist||(S.orqHist=[])).push({id:uid(),rol:'vos',texto:txt,cola:true,t:Date.now()});render()}else orquestar(txt,false,null,true)}
+  catch(e){chatSis('No pude leer el artifact '+link+': '+e.message);render()}}
+function aBandeja(j,k,s){(j.bandeja||(j.bandeja=[])).push({k,s,t:Date.now()})}
+function crearHijo(j,h){if(!h||hijos(j).length>=12)return null;const now=Date.now();
+  const t={id:uid(),nombre:nombrar(h.nombre),titulo:String(h.titulo||'Ayuda').trim().slice(0,140)||'Ayuda',detalle:String(h.detalle||''),proyectoId:j.proyectoId,rol:String(h.rol||'general').trim().slice(0,40)||'general',ticket:j.ticket||'',usarWt:false,worktree:j.worktree||null,rama:j.rama||null,modelo:MOD.includes(h.modelo)?h.modelo:'',prio:j.prio||'normal',estado:'encola',creada:now,act:now,colaT:now,origen:'equipo',jefeId:j.id};
+  S.tareas.push(t);feed(j,'on','Sumó a '+agente(t)+': '+t.titulo);return t}
+const porNombre=(L,n)=>L.find(h=>(h.nombre||'').toLowerCase()===String(n||'').trim().toLowerCase());
+function escDeJefe(t,id){id=String(id||'').trim();if(id.length<6)return null;return S.esc.find(x=>x.estado==='abierta'&&x.nivel==='jefe'&&x.con===t.id&&x.id.startsWith(id))}
+function pasarAJefe(x){const t=tarea(x.tareaId),j=tarea(x.con);if(!t)return;
+  if(!j||['hecha','interrumpida'].includes(j.estado)){x.nivel='vos';x.con=null;chatEsc(x);avisar('Consulta para vos: '+x.pregunta);feed(t,'al','Necesita tu respuesta: '+x.pregunta);return}
+  aBandeja(j,'consulta',`Consulta ${x.id.slice(0,8)} de ${agente(t)} ("${t.titulo}"):\nPregunta: ${x.pregunta}\nContexto: ${x.contexto||'-'}${x.opciones?.length?'\nOpciones: '+x.opciones.join(' | '):''}`);
+  feed(t,'wt','Consulta a '+agente(j)+': '+x.pregunta)}
+function subirEsc(x,t){x.trail.push({nivel:'jefe',quien:t.nombre,decision:'escalar',motivo:'subió la consulta'});const j=jefeDe(t);x.con=j?.id||null;if(j)pasarAJefe(x);else aPersonaOChad(x)}
+function feed(t,k,s){(S.feed||(S.feed=[])).push({t:Date.now(),id:t.id,k,s:String(s||'').slice(0,600)});if(S.feed.length>400)S.feed.splice(0,S.feed.length-400)}
+function marca(t,k,s){const ts=Date.now();logLine(t.id,JSON.stringify({type:'gestos',k,s,t:ts}));push(t.id,{k,s,t:ts})}
 function setUsage(i){const w=i?.unifiedWindows;if(!w)return;S.uso={h5:w.five_hour?.utilization,d7:w.seven_day?.utilization,t:Date.now()};pedirBoard()}
 
 function resTool(b){const i=b.input||{};const v=i.command||i.file_path||i.pattern||i.description||i.url||i.query||'';return(b.name||'?')+(v?': '+String(v).replace(/\s+/g,' ').slice(0,220):'')}
 function recortar(i){if(!i||typeof i!=='object')return i;if(Array.isArray(i))return i.slice(0,20).map(recortar);const o={};for(const[k,v]of Object.entries(i))o[k]=typeof v==='string'&&v.length>6000?v.slice(0,6000)+'\n…':recortar(v);return o}
 const textoRes=c=>typeof c==='string'?c:Array.isArray(c)?c.map(b=>b.type==='text'?b.text:b.type==='image'?'[imagen]':'').join('\n'):'';
 function entradas(o,cx){const r=[],t=o._t||o.t||null;
-  if(o.type==='cuadrilla')r.push({k:o.k,s:o.s,t});
+  if(o.type==='gestos')r.push({k:o.k,s:o.s,t});
   else if(o.type==='assistant')for(const b of o.message?.content||[]){if(b.type==='tool_use')cx.tools[b.id]=b;if(o.parent_tool_use_id)continue;if(b.type==='text'&&b.text?.trim())r.push({k:'txt',s:b.text.trim(),t});else if(b.type==='tool_use'){const e={k:'tool',id:b.id,tool:b.name,input:recortar(b.input),s:resTool(b),t};cx.by[b.id]=e;r.push(e)}}
   else if(o.type==='user'&&Array.isArray(o.message?.content)){for(const b of o.message.content)if(b.type==='tool_result'){const e=cx.by[b.tool_use_id];if(e){e.out=textoRes(b.content).slice(0,4000);e.err=!!b.is_error}}}
   else if(o.type==='system'&&o.subtype==='permission_denied')r.push({k:'den',s:resTool(cx.tools[o.tool_use_id]||{name:o.tool_name}),t});
   else if(isRes(o))r.push({k:'fin',s:`Fin del turno${o.is_error?' con error':''}${o.num_turns?`, ${o.num_turns} pasos`:''}${o.duration_ms?`, ${dur(o.duration_ms)}`:''}`,t});
   return r}
-async function cargarLog(t){if(demo||cargados.has(t.id))return;cargados.add(t.id);await flushLogs();try{const s=await D.fs.readFile(`${DIR}/logs/${t.id}.jsonl`,'utf8');const cx={tools:{},by:{}},v=[];for(const l of s.split('\n')){if(!l.trim())continue;try{v.push(...entradas(JSON.parse(l),cx))}catch{}}vivos.set(t.id,v.slice(-600))}catch{}pedirLog();pedirBoard()}
+async function cargarLog(t){if(cargados.has(t.id))return;cargados.add(t.id);await flushLogs();try{const s=await D.fs.readFile(`${DIR}/logs/${t.id}.jsonl`,'utf8');const cx={tools:{},by:{}},v=[];for(const l of s.split('\n')){if(!l.trim())continue;try{v.push(...entradas(JSON.parse(l),cx))}catch{}}vivos.set(t.id,v.slice(-600))}catch{}if(sel===t.id)abajo=true;pedirLog();pedirBoard()}
 
+async function mcpEmp(p,t,sm){let srv={};
+  try{srv={...(JSON.parse(await D.fs.readFile('~/.claude.json','utf8')).mcpServers||{})}}catch{}
+  try{srv={...srv,...(JSON.parse(await D.fs.readFile(p.path+'/.mcp.json','utf8')).mcpServers||{})}}catch{}
+  for(const v of Object.values(srv)){const a=Array.isArray(v?.args)?v.args:null;if(a&&a.some(x=>String(x).includes('@playwright/mcp'))){if(!a.includes('--headless'))a.push('--headless');if(sm){while(a.includes('--isolated'))a.splice(a.indexOf('--isolated'),1);const u=a.indexOf('--user-data-dir');if(u>=0)a.splice(u,2);if(!a.includes('--browser'))a.push('--browser','msedge');a.push('--user-data-dir',sm.dir)}else if(!a.includes('--isolated'))a.push('--isolated')}}
+  const nm='mcp-'+p.id+(sm?'-'+t.id:'')+'.json',ruta=DIR+'/'+nm;await D.fs.writeFile(ruta,JSON.stringify({mcpServers:srv},null,1),'utf8');return home+'\\.gestos\\'+nm}
 function args(o){const a=['-p','--output-format','stream-json','--verbose','--permission-prompts','none'];a.push(...(o.nueva?['--session-id',o.sesion]:['--resume',o.sesion]));
-  if(o.modelo)a.push('--model',o.modelo);if(o.agente)a.push('--agent',o.agente);if(o.nueva&&o.sistema)a.push('--append-system-prompt',o.sistema);if(o.nueva&&o.nombre)a.push('-n',o.nombre);if(o.modo)a.push('--permission-mode',o.modo);if(o.tools)a.push('--tools',o.tools);if(o.permisos?.length)a.push('--allowedTools',...o.permisos);return a}
+  if(o.modelo)a.push('--model',o.modelo);if(o.agente)a.push('--agent',o.agente);if(o.nueva&&o.sistema)a.push('--append-system-prompt',o.sistema);if(o.nueva&&o.nombre)a.push('-n',o.nombre);if(o.modo==='skip')a.push('--dangerously-skip-permissions');else if(o.modo)a.push('--permission-mode',o.modo);if(o.tools)a.push('--tools',o.tools);if(o.permisos?.length)a.push('--allowedTools',...o.permisos);if(o.denegar?.length)a.push('--disallowedTools',...o.denegar);if(o.mcp)a.push('--strict-mcp-config','--mcp-config',o.mcp);return a}
 function correr({cwd,a,prompt,log,onEvent,onFin}){
   const c=D.childProcess.spawn(claudeExe(),a,{cwd});let buf='',err='',fin=false;
   const linea=l=>{let o;try{o=JSON.parse(l)}catch{if(log)logLine(log,l);return}o._t=Date.now();if(log)logLine(log,JSON.stringify(o));if(o.type==='rate_limit_event')setUsage(o.rate_limit_info);onEvent(o)};
@@ -530,28 +783,37 @@ function correr({cwd,a,prompt,log,onEvent,onFin}){
   c.stdin.write(prompt).then(()=>c.stdin.end()).catch(()=>{});
   return c}
 
-function sisEmp(t){return`Trabajás como empleado de Cuadrilla, el tablero con el que la persona reparte tareas entre sesiones de Claude Code. Tu tarea: "${t.titulo}"${tk(t)}. Corrés sin nadie mirando la terminal: no hagas preguntas interactivas.
+function sisEmp(t){const j=jefeDe(t),prof=linaje(t).length;
+  return`${t.nombre?`Te llamás ${t.nombre}. `:''}Trabajás en GestOS, el tablero con el que la persona reparte trabajo entre sesiones de Claude Code. ${j?`Sos parte del equipo de ${agente(j)}, responsable de "${j.titulo}". Tu rol: ${t.rol||'general'}. Tu parte: "${t.titulo}"`:`Sos responsable de este trabajo: "${t.titulo}"`}${tk(t)}. Corrés sin nadie mirando la terminal: no hagas preguntas interactivas. Navegadores: nunca abras uno visible. Playwright (MCP, scripts o tests) siempre en modo headless; no uses headless:false, --headed ni "start" para abrir páginas. Si algo necesita que la persona inicie sesión, no abras nada vos: pedí el login y GestOS le abre el navegador visible con ese perfil y te avisa cuando terminó.
 - Si necesitás una decisión, un dato o un criterio que no podés resolver solo, terminá el turno con este bloque y nada después:
 \`\`\`escalar
 {"pregunta": "...", "contexto": "...", "opciones": ["...", "..."]}
 \`\`\`
-La consulta sube al líder del proyecto, después al PM y, si hace falta, a la persona. La respuesta te llega como próximo mensaje.
-- Las acciones que piden aprobación se bloquean y suben solas a la persona. No las reintentes ni busques otro camino para hacerlas: seguí con el resto y nombrá en el cierre lo que quedó bloqueado.
+La consulta le llega a ${j?(j.nombre||'tu responsable')+', tu responsable':'la persona'}; la respuesta te llega como próximo mensaje.
+- No tenés herramientas para leer artifacts de claude.ai (links claude.ai/.../artifact/...). Si necesitás uno, terminá el turno con este bloque y nada después:
+\`\`\`artifact
+{"links": ["link o id del artifact"]}
+\`\`\`
+GestOS lo baja como archivo HTML y te pasa la ruta en el próximo mensaje.
+- Sesiones de navegador: GestOS guarda una sesión por cuenta y te la da ya iniciada (el MCP de Playwright ya la usa; para scripts propios te pasa en el mensaje la ruta de una copia del perfil). Usala antes de pedir login. Si no hay sesión para la cuenta que necesitás o venció, terminá el turno con este bloque y nada después:
+\`\`\`login
+{"cuenta": "usuario con el que hay que entrar", "urls": ["https://..."]}
+\`\`\`
+GestOS le abre a la persona una ventana para iniciar sesión con esa cuenta, la guarda para todos los agentes y te avisa cuando está lista. Nunca pidas, escribas ni guardes contraseñas. Solo si de verdad necesitás un perfil propio, agregá "perfil" (ruta del user-data-dir), "propio": true y "navegador" ("chrome" o "msedge").
+- Para APIs de Microsoft (Graph, Azure DevOps, SharePoint) preferí un token antes que el navegador: \`~/.gestos/bin/gx-token <recurso>\` devuelve un token de la sesión de la persona para https://graph.microsoft.com, 499b84ac-1321-427f-aa17-267ca6975798 (Azure DevOps) o https://<tenant>.sharepoint.com. Usalo en línea, sin mostrarlo ni guardarlo: curl -H "Authorization: Bearer $(~/.gestos/bin/gx-token https://graph.microsoft.com)" ... Si falla, pedí login.
+${prof<2?`- Equipo: no hay jerarquía fija. Si tu trabajo se puede repartir en partes que avanzan en paralelo, o conviene sumar a alguien con otro rol (revisor, tester, documentador o el que haga falta), armá tu equipo terminando el turno con:
+\`\`\`equipo
+{"sumar": [{"nombre": "opcional", "rol": "rol libre, ej. revisor", "titulo": "su parte", "detalle": "instrucciones completas: qué hacer, qué archivos tocar y cuáles no", "modelo": "opcional: sonnet, opus o haiku"}], "mensajes": [{"a": "nombre", "texto": "..."}], "cerrar": ["nombre"]}
+\`\`\`
+Si el rol coincide con un agente instalado se usa ese agente: ${roles.map(r=>r.n).join(', ')||'ninguno'}. Todos comparten tu carpeta de trabajo: repartí por archivos o módulos para que no se pisen. Sumá gente solo si ahorra tiempo de verdad; lo chico hacelo vos. Cuando alguien de tu equipo termina o pregunta, te llega como mensaje. Cada consulta trae un id: respondela con
+\`\`\`responder
+{"consulta": "<id>", "respuesta": "..."}
+\`\`\`
+o, si no podés decidirla, subila con \`\`\`subir {"consulta": "<id>"} \`\`\`. Vos integrás y revisás el resultado; cerrá con tu resumen cuando todo esté listo.
+`:''}- Las acciones que piden aprobación se bloquean y suben solas a la persona. No las reintentes ni busques otro camino para hacerlas: seguí con el resto y nombrá en el cierre lo que quedó bloqueado.
 - Al terminar, cerrá con un resumen corto: qué hiciste, qué archivos tocaste y qué queda pendiente.`}
-const FORMATO='Respondé siempre y solo con un JSON: {"decision": "responder" o "escalar", "respuesta": "lo que le decís al empleado", "motivo": "por qué, en una línea"}';
-const sisLider=p=>`Sos el líder técnico del proyecto ${p.nombre} (${p.path}) en Cuadrilla. Los empleados del proyecto te escalan consultas. Podés leer el repositorio para decidir; no editás nada.
-Respondé lo técnico que se puede decidir con el código, las convenciones y la memoria del proyecto. Escalá al PM lo que sea alcance, prioridad, negocio, algo que cruza proyectos o algo que no sabés con seguridad. Nunca apruebes commits, push, PRs, despliegues, tests ni cambios en bases o servidores: eso lo decide la persona, así que escalalo.
-${FORMATO}`;
-const sisPm=()=>`Sos el PM de Cuadrilla: coordinás los proyectos de la persona. Te llegan consultas que el líder de un proyecto no pudo resolver. Respondé lo que se puede decidir con criterio general, con las reglas y memorias de la persona y con lo que sabés de los otros proyectos. Escalá a la persona lo que sea de negocio, prioridad, alcance o riesgo, y cualquier aprobación de commits, push, PRs, despliegues, tests o cambios en bases o servidores. Ante la duda, escalá.
-${FORMATO}`;
-const promptTarea=(t,p)=>`Tarea: ${t.titulo}${tk(t)}\nProyecto: ${p.nombre}\n${t.worktree?`Trabajás en el worktree ${t.worktree}, rama ${t.rama}.\n`:''}\n${t.detalle||'(sin más detalle)'}`;
-function promptEsc(t,p,x,lid){const prev=(x.trail||[]).map(r=>`- ${r.nivel==='lider'?'Líder':'PM'} escaló: ${r.motivo}`).join('\n');
-  return`${lid?'':`Proyectos de la persona: ${S.proyectos.map(q=>q.nombre).join(', ')||'ninguno cargado'}.\n`}Consulta del empleado ${t.rol||'general'} en la tarea "${t.titulo}"${tk(t)}, proyecto ${p.nombre}:
-Pregunta: ${x.pregunta}
-Contexto: ${x.contexto||'(sin contexto)'}
-${x.opciones?.length?`Opciones que propone: ${x.opciones.join(' | ')}\n`:''}${prev?`Ya pasó por:\n${prev}\n`:''}Respondé solo con el JSON.`}
+const promptTarea=(t,p)=>`Tarea: ${t.titulo}${tk(t)}\nProyecto: ${p.nombre}\n${jefeDe(t)?`Responsable: ${agente(jefeDe(t))}. Equipo: ${hijos(jefeDe(t)).filter(h=>h.id!==t.id).map(agente).join(', ')||'solo vos por ahora'}.\n`:''}${t.worktree?`Trabajás en el worktree ${t.worktree}, rama ${t.rama}.\n`:''}\n${t.detalle||'(sin más detalle)'}${decis(p.id).length?`\n\nDecisiones que la persona ya tomó en este proyecto (respetalas y no las vuelvas a preguntar):\n${decis(p.id).slice(-15).map(d=>'- '+d.txt).join('\n')}`:''}`;
 function sacarEsc(s){const m=/```escalar\s*([\s\S]*?)```/i.exec(s||'');if(!m)return null;try{const j=JSON.parse(m[1]);return{pregunta:String(j.pregunta||'').trim()||m[1].trim(),contexto:String(j.contexto||''),opciones:Array.isArray(j.opciones)?j.opciones.map(String).slice(0,6):[]}}catch{return{pregunta:m[1].trim(),contexto:'',opciones:[]}}}
-function decision(s){const m=/\{[\s\S]*\}/.exec(s||'');if(m){try{const j=JSON.parse(m[0]);return{decision:j.decision==='responder'?'responder':'escalar',respuesta:String(j.respuesta||''),motivo:String(j.motivo||'')}}catch{}}return{decision:'escalar',respuesta:'',motivo:'Respuesta sin el formato esperado: '+String(s||'').slice(0,200)}}
 
 async function crearWt(t,p){const n=String(t.ticket||'').replace(/\D/g,'');if(!n)throw new Error('falta el número de ticket');
   const slug=t.titulo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
@@ -561,108 +823,124 @@ async function crearWt(t,p){const n=String(t.ticket||'').replace(/\D/g,'');if(!n
 
 async function iniciar(t){procs.set(t.id,null);const p=proy(t.proyectoId);const nueva=!t.sesion;
   try{if(nueva&&t.usarWt&&!t.worktree)await crearWt(t,p)}catch(e){procs.delete(t.id);t.estado='interrumpida';t.error='No pude crear el worktree: '+e.message;guardar();render();return}
-  if(nueva)t.sesion=uid();
-  const prompt=nueva?promptTarea(t,p):(t.mensaje||'Seguí con la tarea donde quedaste.');
-  marca(t,'yo',prompt);
+  if(nueva)t.sesion=uid();limpiarPw();const ses=await prepSesiones(t).catch(()=>[]);const sm=ses.find(x=>x.slug===t.cuenta)||ses.find(x=>x.slug===S.config.cuentaDef)||ses[0];const mcp=await mcpEmp(p,t,sm).catch(()=>null);
+  const prompt=(nueva?promptTarea(t,p):(t.mensaje||'Seguí con la tarea donde quedaste.'))+notaSes(ses,sm);
+  marca(t,'yo',prompt);feed(t,'on',nueva?'Empezó a trabajar.':t.mensaje?'Retomó con tu mensaje.':'Retomó la tarea.');
   const permisos=[...permBase(),...(t.permisosTurno||[])];
   t.mensaje=null;t.estado='curso';t.error=null;t.act=Date.now();
-  const ctx={tools:{},by:{},den:[],final:null,init:false,nueva};
-  try{procs.set(t.id,correr({cwd:t.worktree||p.path,a:args({nueva,sesion:t.sesion,modelo:t.modelo||S.config.mEmp,agente:t.rol&&t.rol!=='general'?t.rol:null,sistema:sisEmp(t),nombre:`${t.ticket?'#'+t.ticket+' ':''}${t.titulo}`.slice(0,60),modo:S.config.modo,permisos}),prompt,log:t.id,onEvent:o=>evEmp(t,o,ctx),onFin:r=>finEmp(t,ctx,r)}))}
+  const ctx={tools:{},by:{},den:[],final:null,init:false,nueva,t0:Date.now(),ult:Date.now(),sigs:[]};turnos.set(t.id,ctx);
+  try{procs.set(t.id,correr({cwd:t.worktree||p.path,a:args({nueva,sesion:t.sesion,modelo:t.modelo||S.config.mEmp,agente:roles.some(r=>r.n===t.rol)?t.rol:null,sistema:sisEmp(t),nombre:`${t.nombre?t.nombre+': ':''}${t.ticket?'#'+t.ticket+' ':''}${t.titulo}`.slice(0,60),modo:S.config.modo,permisos,mcp}),prompt,log:t.id,onEvent:o=>evEmp(t,o,ctx),onFin:r=>finEmp(t,ctx,r)}))}
   catch(e){finEmp(t,ctx,{code:-1,err:e.message})}
   guardar();render()}
-function evEmp(t,o,ctx){if(o.type==='system'&&o.subtype==='init'){ctx.init=true;if(o.model)t.modeloReal=o.model}
+function evEmp(t,o,ctx){ctx.ult=Date.now();if(o.type==='assistant')for(const b of o.message?.content||[])if(b.type==='tool_use'){ctx.sigs.push(resTool(b));if(ctx.sigs.length>30)ctx.sigs.shift()}if(o.type==='system'&&o.subtype==='init'){ctx.init=true;if(o.model)t.modeloReal=o.model}
   if(o.type==='assistant'&&!o.parent_tool_use_id&&o.message?.model&&o.message.model!==t.modeloReal){t.modeloReal=o.message.model;if(sel===t.id)render()}for(const e of entradas(o,ctx))push(t.id,e);if(o.type==='user'&&sel===t.id)pedirLog();
   if(isRes(o)){const m=t.met||(t.met={});const u=o.usage||{};m.turnos=(m.turnos||0)+1;m.durMs=(m.durMs||0)+(o.duration_ms||0);m.tokOut=(m.tokOut||0)+(u.output_tokens||0);m.tokIn=(m.tokIn||0)+(u.input_tokens||0)+(u.cache_creation_input_tokens||0)+(u.cache_read_input_tokens||0)}
   if(o.type==='system'&&o.subtype==='permission_denied'){const b=ctx.tools[o.tool_use_id];const it={tool:o.tool_name,input:b?.input||{}};if(!ctx.den.some(d=>descItem(d)===descItem(it)))ctx.den.push(it)}
   if(isRes(o)){ctx.final=o.result??'';ctx.err=!!o.is_error}t.act=Date.now()}
-function finEmp(t,ctx,r){procs.delete(t.id);if(!S.tareas.includes(t)){planificar();return}
+function finEmp(t,ctx,r){procs.delete(t.id);turnos.delete(t.id);if(!S.tareas.includes(t)){planificar();return}
   t.permisosTurno=[];t.act=Date.now();t.turnos=(t.turnos||0)+1;
-  if(t._det){delete t._det;t.estado='interrumpida';marca(t,'sis','Detenida por vos.')}
-  else if(ctx.den.length){t.estado='esperando';nuevaEsc(t,{tipo:'permiso',nivel:'vos',items:ctx.den,texto:ctx.final||''})}
-  else if(ctx.final==null||ctx.err){t.estado='interrumpida';t.error=(ctx.err&&ctx.final)||(r.err||'').trim().slice(-400)||`El proceso terminó con código ${r.code}.`;if(ctx.nueva&&!ctx.init)t.sesion=null}
-  else{const e=sacarEsc(ctx.final);if(e){t.estado='esperando';nuevaEsc(t,{tipo:'consulta',nivel:'lider',...e})}else{t.estado='revisar';avisar(`Terminó su turno: ${t.titulo}`)}}
+  if(t._trabada){const m=t._trabada;delete t._trabada;delete t._det;t.estado='interrumpida';t.error='GestOS la frenó: '+m;marca(t,'sis',t.error);feed(t,'al',t.error);avisar('Frené a '+(t.nombre||t.titulo)+': '+m);
+    chatSis(`Frené a **${agente(t)}** ("${t.titulo}"): ${m}. Decime si la retomo (con alguna indicación) o la cierro.`);const j=jefeDe(t);if(j)aBandeja(j,'fin',`${agente(t)} quedó frenada por GestOS: ${m}`)}
+  else if(t._det){delete t._det;t.estado='interrumpida';marca(t,'sis','Detenida por vos.');feed(t,'wt','Detenida por vos.')}
+  else if(ctx.den.length){t.estado='esperando';nuevaEsc(t,{tipo:'permiso',nivel:'vos',items:ctx.den,texto:ctx.final||''});feed(t,'al','Pide permiso para: '+ctx.den.map(descItem).join('; '))}
+  else if(ctx.final==null||ctx.err){t.estado='interrumpida';t.error=(ctx.err&&ctx.final)||(r.err||'').trim().slice(-400)||`El proceso terminó con código ${r.code}.`;if(ctx.nueva&&!ctx.init)t.sesion=null;feed(t,'al','Se cortó: '+t.error);const j=jefeDe(t);if(j)aBandeja(j,'fin',`${agente(t)} se cortó ("${t.titulo}"): ${t.error}`)}
+  else{const fin=ctx.final,j=jefeDe(t);
+    for(const b of bloques(fin,'responder')){const x=escDeJefe(t,b.consulta);if(x&&b.respuesta)responderEsc(x,String(b.respuesta),t.nombre||'tu responsable')}
+    for(const b of bloques(fin,'subir')){const x=escDeJefe(t,b.consulta);if(x)subirEsc(x,t)}
+    let nuevos=0;for(const b of bloques(fin,'equipo')){
+      if(linaje(t).length<2)for(const h of(Array.isArray(b.sumar)?b.sumar:[]).slice(0,8))if(crearHijo(t,h))nuevos++;
+      for(const mm of Array.isArray(b.mensajes)?b.mensajes:[]){const h=porNombre(hijos(t),mm.a);if(!h||!mm.texto||h.estado==='hecha')continue;const tx='Mensaje de '+(t.nombre||'tu responsable')+':\n'+mm.texto;if(['curso','encola'].includes(h.estado)||procs.has(h.id))aBandeja(h,'msg',tx);else encolar(h,tx)}
+      for(const n of Array.isArray(b.cerrar)?b.cerrar:[]){const h=porNombre(hijos(t),n);if(h&&!procs.has(h.id)&&h.estado!=='encola'){h.estado='hecha';h.act=Date.now();feed(h,'ok','Cerrada por '+(t.nombre||'su responsable')+'.')}}}
+    const e=sacarEsc(fin),activos=hijos(t).some(h=>['curso','encola','esperando'].includes(h.estado));
+    const lg=bloques(fin,'login')[0],af=bloques(fin,'artifact')[0];
+    if(af&&(af.links||af.link)){t.estado='esperando';leerArtifacts(t,[].concat(af.links||af.link));feed(t,'wt','Espera artifacts de claude.ai.')}
+    else if(lg&&(lg.perfil||lg.cuenta)){t.estado='esperando';pedirLogin(lg,t);feed(t,'wt','Espera que inicies sesión.')}
+    else if(e){t.estado='esperando';const vivo=j&&!['hecha','interrumpida'].includes(j.estado);nuevaEsc(t,{tipo:'consulta',nivel:vivo?'jefe':'vos',con:vivo?j.id:null,...e});if(!vivo)feed(t,'al','Consulta: '+e.pregunta)}
+    else if(activos){t.estado='esperando';feed(t,'wt',nuevos?`Armó su equipo (${nuevos} más); espera resultados.`:'Espera a su equipo.')}
+    else{t.estado='revisar';if(!j){t.final=sinBloques(fin).slice(0,3000);revisarOChad(t)}feed(t,'ok',sinBloques(fin)||'Terminó su turno.');if(j)aBandeja(j,'fin',`${agente(t)} terminó su turno ("${t.titulo}"):\n${sinBloques(fin).slice(0,3000)}`)}}
   guardar();render();planificar()}
 
-function nuevaEsc(t,o){const x={id:uid(),tareaId:t.id,estado:'abierta',trail:[],opciones:[],creada:Date.now(),...o};S.esc.push(x);if(x.nivel==='vos')avisar(x.tipo==='permiso'?`Pide permiso: ${t.titulo}`:`Consulta para vos: ${x.pregunta}`);return x}
+function chatEsc(x){const t=tarea(x.tareaId);if(!t)return;const p=proy(t.proyectoId);
+  const txt=x.tipo==='permiso'?'**'+agente(t)+'** necesita tu OK ('+p.nombre+' · '+t.titulo+') para:\n'+x.items.map(i=>'- '+descItem(i)).join('\n')+'\n\n¿Lo apruebo?'
+    :'**'+agente(t)+'** pregunta ('+p.nombre+' · '+t.titulo+'):\n'+x.pregunta+(x.opciones?.length?'\n\n'+x.opciones.map(o=>'- '+o).join('\n'):'')+'\n\nRespondeme acá y se lo paso.';
+  (S.orqHist||(S.orqHist=[])).push({id:uid(),rol:'orq',texto:txt,acciones:[],estado:'info',esc:x.id,t:Date.now()})}
+function nuevaEsc(t,o){const x={id:uid(),tareaId:t.id,estado:'abierta',trail:[],opciones:[],creada:Date.now(),...o};S.esc.push(x);if(x.nivel==='jefe')pasarAJefe(x);if(x.nivel==='vos')aPersonaOChad(x);return x}
+const AUTO_OK=new Set(['responder','permiso','a_la_persona','mensaje','decision','hecha']);
+const RE_FUERA=/\b(git\s+push|gh|az|ssh|scp|sftp|rsync|docker\s+(push|login)|npm\s+publish|pnpm\s+publish|kubectl|curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|sqlcmd|mysql|psql|mongosh)\b/i;
+const permLocal=i=>['Read','Edit','Write','MultiEdit','Glob','Grep','NotebookEdit','TodoWrite'].includes(i.tool)||((i.tool==='Bash'||i.tool==='PowerShell')&&!RE_FUERA.test(i.input?.command||''));
+function aPersona(x){const t=tarea(x.tareaId);x.nivel='vos';chatEsc(x);avisar(x.tipo==='permiso'?`Pide permiso: ${t?.titulo||''}`:`Consulta para vos: ${x.pregunta}`);guardar();render()}
+function aPersonaOChad(x){if(S.config.autoChad===false)return aPersona(x);x.nivel='chad';guardar();setTimeout(triar,50)}
+function triar(){if(oqBusy)return;const X=S.esc.filter(x=>x.estado==='abierta'&&x.nivel==='chad'),R=S.tareas.filter(t=>t.porChad&&t.estado==='revisar');if(!X.length&&!R.length)return;
+  const NL=String.fromCharCode(10);
+  const txt='(Mensaje automático de GestOS, no de la persona.) Antes de molestar a la persona, decidí estas consultas de los agentes:'+NL+X.map(x=>{const t=tarea(x.tareaId);return'- id '+x.id+' · '+(t?agente(t):'?')+' ('+(proy(t?.proyectoId)?.nombre||'')+' · '+(t?.titulo||'')+') · '+x.tipo+': '+(x.tipo==='permiso'?x.items.map(descItem).join('; '):x.pregunta)+(x.contexto?NL+'  Contexto: '+String(x.contexto).slice(0,800):'')+(x.opciones?.length?NL+'  Opciones: '+x.opciones.join(' | '):'')}).join(NL)+NL+NL+'Para cada una usá responder, permiso o a_la_persona. Tu "respuesta" acá es una línea corta por consulta diciendo qué hiciste.';
+  const tr=R.length?NL+NL+'Tareas que terminaron su turno y esperan revisión:'+NL+R.map(t=>'- tarea '+t.id+' · '+agente(t)+' ('+(proy(t.proyectoId)?.nombre||'')+' · '+t.titulo+')'+NL+'  Pedido: '+String(t.detalle||'').replace(/\s+/g,' ').slice(0,700)+NL+'  Lo que informó: '+String(t.final||'').slice(0,2500)).join(NL)+NL+NL+'Para cada tarea: hecha si cumple el pedido y no queda nada que la persona tenga que validar; mensaje si falta algo claro (decí qué); a_la_persona con "tarea" si hay que validar un resultado de negocio, aprobar algo que sale de la máquina, o no estás seguro. Una línea por tarea diciendo qué hiciste.':'';
+  orquestar((X.length?txt:'(Mensaje automático de GestOS, no de la persona.)')+tr,false,null,true,{triage:X.map(x=>x.id),rev:R.map(t=>t.id)})}
 function encolar(t,msg){if(!t)return;if(msg)t.mensaje=msg;t.estado='encola';t.colaT=Date.now();t.error=null;t.act=Date.now()}
 function cerrarEsc(x,texto,por){x.estado='resuelta';x.respuesta=texto;x.por=por;x.cerrada=Date.now()}
-function responderEsc(x,texto,quien){cerrarEsc(x,texto,quien);encolar(tarea(x.tareaId),`Respuesta de ${quien} a tu consulta "${x.pregunta}":\n${texto}\n\nSeguí con la tarea.`)}
-function permiso(x,ok){if(!x)return;const t=tarea(x.tareaId);const mot=document.getElementById('m-'+x.id)?.value.trim();cerrarEsc(x,ok?'aprobado':'rechazado','vos');if(!t)return;const lista=x.items.map(descItem).join('\n');
-  if(ok){t.permisosTurno=x.items.map(regla);encolar(t,`La persona aprobó estas acciones para este turno:\n${lista}\nEjecutalas ahora y seguí con la tarea.`)}
-  else encolar(t,`La persona rechazó:\n${lista}${mot?`\nMotivo: ${mot}`:''}\nNo las ejecutes. Seguí con lo que se pueda o cerrá el turno explicando qué falta.`)}
+function responderEsc(x,texto,quien){cerrarEsc(x,texto,quien);if(quien==='la persona')decisionDeEsc(x,texto);{const tt=tarea(x.tareaId);if(tt)feed(tt,'ok',`Respondió ${quien}: ${texto}`)}encolar(tarea(x.tareaId),`Respuesta de ${quien} a tu consulta "${x.pregunta}":\n${texto}\n\nSeguí con la tarea.`)}
+function permiso(x,ok,motivo,quien='vos'){if(!x)return;const t=tarea(x.tareaId);const mot=motivo??document.getElementById('m-'+x.id)?.value.trim();cerrarEsc(x,ok?'aprobado':'rechazado',quien);if(!t)return;const yo=quien==='vos';feed(t,ok?'ok':'wt',(ok?(yo?'Aprobaste':'EL CHAD aprobó'):(yo?'Rechazaste':'EL CHAD rechazó'))+' el permiso'+(!ok&&mot?': '+mot:'.'));const lista=x.items.map(descItem).join('\n');
+  if(ok){t.permisosTurno=x.items.map(regla);encolar(t,`${yo?'La persona':'EL CHAD'} aprobó estas acciones para este turno:\n${lista}\nEjecutalas ahora y seguí con la tarea.`)}
+  else encolar(t,`${yo?'La persona':'EL CHAD'} rechazó:\n${lista}${mot?`\nMotivo: ${mot}`:''}\nNo las ejecutes. Seguí con lo que se pueda o cerrá el turno explicando qué falta.`)}
 
-function rutear(x){const t=tarea(x.tareaId);if(!t){x.estado='resuelta';return}
-  const p=proy(t.proyectoId);if(x.nivel==='lider'&&!p.id)x.nivel='pm';const lid=x.nivel==='lider';
-  const key=lid?'L:'+p.id:'PM';if(ocupadas.has(key))return;ocupadas.add(key);x.enRuta=true;
-  const ses=lid?S.lideres[p.id]:S.pm;const nueva=!ses;const sid=ses||uid();if(lid)S.lideres[p.id]=sid;else S.pm=sid;
-  const ctx={final:null,init:false};
-  const fin=r=>{ocupadas.delete(key);x.enRuta=false;
-    if(x.estado!=='abierta'){guardar();render();planificar();return}
-    if(ctx.final==null||ctx.err){if(nueva&&!ctx.init){if(lid)delete S.lideres[p.id];else S.pm=null}x.trail.push({nivel:x.nivel,decision:'escalar',motivo:`No pudo responder (${(r.err||'error').trim().slice(-160)}).`})}
-    else{const d=decision(ctx.final);x.trail.push({nivel:x.nivel,...d});if(d.decision==='responder'&&d.respuesta){responderEsc(x,d.respuesta,lid?'el líder del proyecto':'el PM');guardar();render();planificar();return}}
-    x.nivel=lid?'pm':'vos';if(x.nivel==='vos')avisar(`Consulta para vos: ${x.pregunta}`);guardar();render();planificar()};
-  try{correr({cwd:lid?p.path:home,a:args({nueva,sesion:sid,modelo:lid?S.config.mLid:S.config.mPm,sistema:lid?sisLider(p):sisPm(),nombre:lid?`Líder ${p.nombre}`:'PM Cuadrilla',tools:'Read,Glob,Grep'}),prompt:promptEsc(t,p,x,lid),log:'esc-'+x.id,
-    onEvent:o=>{if(o.type==='system'&&o.subtype==='init')ctx.init=true;if(isRes(o)){ctx.final=o.result??'';ctx.err=!!o.is_error}},onFin:fin})}catch(e){fin({code:-1,err:e.message})}
-  render()}
 
-function planificar(){if(demo)return;const libres=S.config.max-procs.size;
-  if(libres>0)S.tareas.filter(t=>t.estado==='encola'&&!procs.has(t.id)).sort((a,b)=>(a.colaT||0)-(b.colaT||0)).slice(0,libres).forEach(iniciar);
-  for(const x of S.esc)if(x.estado==='abierta'&&x.nivel!=='vos'&&!x.enRuta)rutear(x);
+function planificar(){
+  for(const j of S.tareas){if(!j.bandeja?.length||procs.has(j.id)||['curso','encola','hecha','interrumpida','nueva'].includes(j.estado))continue;
+    if(hijos(j).some(h=>['curso','encola'].includes(h.estado))&&!j.bandeja.some(b=>b.k!=='fin'))continue;
+    const B=j.bandeja;j.bandeja=[];encolar(j,'Novedades:\n\n'+B.map(b=>b.s).join('\n\n---\n\n')+(hijos(j).length?'\n\nSeguí: respondé las consultas, integrá lo que terminó y sumá o cerrá gente si hace falta.':'\n\nSeguí con tu parte.'))}
+  {const tope=topePrio(),max=+S.config.maxPar||0;let libres=max?max-procs.size:Infinity;
+   for(const t of S.tareas.filter(t=>t.estado==='encola'&&!procs.has(t.id)).sort((a,b)=>(PRIO[a.prio]??1)-(PRIO[b.prio]??1)||(a.colaT||0)-(b.colaT||0))){
+     const pr=PRIO[t.prio]??1;if(pr>tope){t.frena='uso';continue}if(libres<=0){t.frena='max';continue}delete t.frena;libres--;iniciar(t)}}
   tray()}
 let trayKey='';
-async function tray(){if(demo||perm['menu-bar']!=='granted')return;const n=S.esc.filter(x=>x.estado==='abierta'&&x.nivel==='vos').length;const k=n+'|'+procs.size;if(k===trayKey)return;trayKey=k;
-  try{await D.tray.set({icon:icono(32,n>0),iconIsTemplate:false,toolTip:`${n} para vos, ${procs.size} trabajando`,menu:[{label:n?`${n} esperan tu respuesta`:'Nada para vos',enabled:false},{label:'Mostrar Cuadrilla',click:()=>D.window.show()}]})}catch{}}
-async function terminal(t){if(!t?.sesion)return;try{await D.childProcess.exec(`start "Cuadrilla" /D "${t.worktree||proy(t.proyectoId).path}" "${claudeExe()}" --resume ${t.sesion}`,{timeout:10000})}catch(e){toast('No pude abrir la terminal: '+e.message)}}
+async function tray(){const n=S.esc.filter(x=>x.estado==='abierta'&&x.nivel==='vos').length;const k=n+'|'+procs.size;if(k===trayKey)return;trayKey=k;
+  try{await D.tray.set({icon:icono(32,n>0),iconIsTemplate:false,toolTip:`${n} para vos, ${procs.size} trabajando`,menu:[{label:n?`${n} esperan tu respuesta`:'Nada para vos',enabled:false},{label:'Mostrar GestOS',click:()=>D.window.show()}]})}catch{}}
+async function terminal(t){if(!t?.sesion)return;try{await D.childProcess.exec(`start "GestOS" /D "${t.worktree||proy(t.proyectoId).path}" "${claudeExe()}" --resume ${t.sesion}`,{timeout:10000})}catch(e){toast('No pude abrir la terminal: '+e.message)}}
 
 async function cargarRoles(){roles=[];try{for(const e of await D.fs.readdir('~/.claude/agents'))if(e.isFile&&e.name.endsWith('.md')){const s=await D.fs.readFile(`~/.claude/agents/${e.name}`,'utf8').catch(()=>'');roles.push({n:/^name:\s*(.+)$/m.exec(s)?.[1]?.trim()||e.name.slice(0,-3),d:/^description:\s*(.+)$/m.exec(s)?.[1]?.trim()||''})}}catch{}}
-async function buscarRepos(){const b=`${home}\\Projects`,out=[];const repo=async d=>D.fs.exists(d+'\\.git');
-  try{for(const e of await D.fs.readdir(b)){if(!e.isDirectory||e.name.endsWith('.wt'))continue;const d=`${b}\\${e.name}`;if(await repo(d)){out.push({nombre:e.name,path:d});continue}for(const f of await D.fs.readdir(d).catch(()=>[]))if(f.isDirectory&&!f.name.endsWith('.wt')&&await repo(`${d}\\${f.name}`))out.push({nombre:`${e.name} ${f.name}`,path:`${d}\\${f.name}`})}}catch(e){toast('No pude leer Projects: '+e.message)}
-  return out.filter(o=>!S.proyectos.some(p=>p.path.toLowerCase()===o.path.toLowerCase()))}
 
 function abrirDlg(k,h){$('#dlg').dataset.k=k;$('#dlgf').innerHTML=h;if(!$('#dlg').open)$('#dlg').showModal()}
 const cerrarDlg=()=>$('#dlg').close();
 const selMod=(id,n,v)=>`<label>${n}<select id="${id}">${MOD.map(m=>`<option${m===v?' selected':''}>${m}</option>`).join('')}</select></label>`;
-function modalTarea(){if(!S.proyectos.length){toast('Primero agregá un proyecto.');return modalProy()}
-  abrirDlg('tarea',`<h2>Nueva tarea</h2><label>Título<input id="f-titulo" required maxlength="140"></label><label>Pedido<textarea id="f-detalle" rows="5" placeholder="Qué tiene que hacer, criterios de aceptación, archivos o pantallas"></textarea></label>
-  <div class="two"><label>Proyecto<select id="f-proy">${S.proyectos.map(p=>`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('')}</select></label><label>Rol<select id="f-rol"><option value="general">general</option>${roles.map(r=>`<option value="${esc(r.n)}">${esc(r.n)}</option>`).join('')}</select></label></div>
-  <p id="f-rold" class="hint">Sesión de Claude Code sin agente especial.</p>
-  <div class="two"><label>Ticket<input id="f-ticket" inputmode="numeric" placeholder="Número de ticket, opcional"></label><label>Modelo<select id="f-modelo"><option value="">Por defecto (${esc(S.config.mEmp)})</option>${MOD.map(m=>`<option>${m}</option>`).join('')}</select></label></div>
-  <label class="ck"><input type="checkbox" id="f-wt"> Worktree propio, rama feature/ticket-título</label><label class="ck"><input type="checkbox" id="f-ya" checked> Ponerla en cola ahora</label>
-  <div class="bt end"><button type="button" data-a="cerrarDlg">Cancelar</button><button class="pri">Crear tarea</button></div>`);$('#f-titulo').focus()}
-function modalProy(){abrirDlg('proy',`<h2>Proyectos</h2>${S.proyectos.length?`<ul class="pl">${S.proyectos.map(p=>`<li><b>${esc(p.nombre)}</b><code>${esc(p.path)}</code><button type="button" data-a="quitarProy" data-id="${esc(p.id)}">Quitar</button></li>`).join('')}</ul>`:'<p class="hint">Todavía no hay proyectos. Cada proyecto es una carpeta de repo donde trabajan sus empleados y su líder.</p>'}
-  <h3>Agregar</h3><div class="two"><label>Nombre<input id="p-nombre"></label><label>Carpeta<input id="p-path" placeholder="${esc(home||'C:\\Users\\...')}\\Projects\\repo"></label></div>
-  <div class="bt"><button class="pri">Agregar</button><button type="button" data-a="buscar">Buscar repos en Projects</button></div>
-  ${cands?cands.length?`<h3>Encontrados</h3><div class="cands">${cands.map((c,i)=>`<label class="ck"><input type="checkbox" data-c="${i}" checked> ${esc(c.nombre)} <code>${esc(c.path)}</code></label>`).join('')}</div><div class="bt"><button type="button" class="pri" data-a="agregarCands">Agregar seleccionados</button></div>`:'<p class="hint">No encontré repos nuevos.</p>':''}
-  <div class="bt end"><button type="button" data-a="cerrarDlg">Listo</button></div>`)}
 function modalAjustes(){abrirDlg('ajustes',`<h2>Ajustes</h2><label>Programa claude<input id="a-claude" value="${esc(S.config.claude)}" placeholder="${esc(claudeExe())}"></label>
-  <div class="two"><label>Empleados a la vez<input id="a-max" type="number" min="1" max="8" value="${S.config.max}"></label><label>Modo de permisos<select id="a-modo">${['default','acceptEdits','auto','plan'].map(m=>`<option${m===S.config.modo?' selected':''}>${m}</option>`).join('')}</select></label></div>
-  <div class="three">${selMod('a-memp','Empleados',S.config.mEmp)}${selMod('a-mlid','Líderes',S.config.mLid)}${selMod('a-mpm','PM',S.config.mPm)}</div>
+  <div class="two"><label>Modo de permisos<select id="a-modo">${[['default','default'],['acceptEdits','acceptEdits'],['auto','auto'],['plan','plan'],['skip','Sin preguntar nada (--dangerously-skip-permissions)']].map(([m,n])=>`<option value="${m}"${m===S.config.modo?' selected':''}>${n}</option>`).join('')}</select></label></div>
+  <label class="chk"><input type="checkbox" id="a-conf"${S.config.orqConfirma!==false?' checked':''}> Confirmar los planes de EL CHAD antes de ejecutarlos</label>
+  <label class="chk"><input type="checkbox" id="a-vig"${S.config.vigilar!==false?' checked':''}> Frenar agentes trabados (20 min sin señales o repitiendo la misma acción)</label>${(S.cuentas||[]).length?`<p class="hint">Sesiones guardadas (la marcada la usa el navegador de los agentes por defecto):</p>${S.cuentas.map(c=>`<div class="erow"><label class="chk"><input type="radio" name="a-cdef" value="${esc(c.slug)}"${S.config.cuentaDef===c.slug?' checked':''}> ${esc(c.cuenta)}</label><span class="hint">${c.estado==='ok'?'desde '+fecha(c.desde):'sin iniciar'}</span><button class="ib" data-a="olvidarCuenta" data-id="${esc(c.slug)}" title="Olvidar sesión" aria-label="Olvidar sesión">🗑</button></div>`).join('')}`:''}<label class="chk"><input type="checkbox" id="a-auto"${S.config.autoChad!==false?' checked':''}> EL CHAD resuelve las consultas simples de los agentes y solo te pasa las importantes</label>
+  <label>Máximo de agentes en paralelo<input id="a-max" inputmode="numeric" value="${+S.config.maxPar||''}" placeholder="Sin límite"></label>
+  <p class="hint">Con el plan al 75% o más se frena lo de prioridad baja; al 90%, todo menos lo de prioridad alta.</p>
+  <p class="hint">"Sin preguntar nada" deja a cada empleado ejecutar cualquier comando y editar cualquier archivo de su carpeta sin pedirte OK, incluidos borrados, commits y push.</p>
+  <div class="two">${selMod('a-memp','Empleados',S.config.mEmp)}${selMod('a-mpm','EL CHAD',S.config.mPm)}</div>
   <label>Permitido sin preguntar, una regla por línea<textarea id="a-perm" rows="5" class="mono">${esc(S.config.permisos)}</textarea></label>
-  <p class="hint">Lo demás que pida aprobación se bloquea y sube a tu bandeja; al aprobar, vale solo para el turno siguiente. Líderes y PM solo leen.</p>
+  <p class="hint">Lo demás que pida aprobación se bloquea y te llega en el chat y en 🔔; al aprobar, vale solo para el turno siguiente.</p>
   <div class="bt end"><button type="button" data-a="cerrarDlg">Cancelar</button><button class="pri">Guardar</button></div>`)}
 
 async function submitDlg(){const k=$('#dlg').dataset.k;const v=id=>$('#'+id).value.trim();
-  if(k==='tarea'){const titulo=v('f-titulo');if(!titulo)return;const ticket=v('f-ticket').replace(/\D/g,'');const wt=$('#f-wt').checked;if(wt&&!ticket)return toast('El worktree necesita el número de ticket para nombrar la rama.');
-    const now=Date.now();const t={id:uid(),titulo,detalle:v('f-detalle'),proyectoId:v('f-proy'),rol:v('f-rol'),ticket,usarWt:wt,modelo:v('f-modelo'),estado:$('#f-ya').checked?'encola':'nueva',creada:now,act:now,colaT:now};
-    S.tareas.push(t);cerrarDlg();sel=t.id;cargados.add(t.id)}
-  else if(k==='proy'){const path=v('p-path').replace(/[\\/]+$/,'');if(!path)return;if(!await D.fs.exists(path))return toast('No existe esa carpeta.');if(S.proyectos.some(p=>p.path.toLowerCase()===path.toLowerCase()))return toast('Ese proyecto ya está.');S.proyectos.push({id:uid(),nombre:v('p-nombre')||path.split(/[\\/]/).pop(),path});modalProy()}
-  else if(k==='ajustes'){Object.assign(S.config,{claude:v('a-claude'),max:Math.min(8,Math.max(1,+v('a-max')||3)),modo:v('a-modo'),mEmp:v('a-memp'),mLid:v('a-mlid'),mPm:v('a-mpm'),permisos:$('#a-perm').value});cerrarDlg()}
+  if(k==='ajustes'){Object.assign(S.config,{claude:v('a-claude'),modo:v('a-modo'),orqConfirma:$('#a-conf').checked,vigilar:$('#a-vig').checked,autoChad:$('#a-auto').checked,cuentaDef:document.querySelector('input[name=a-cdef]:checked')?.value||S.config.cuentaDef,maxPar:Math.max(0,parseInt(v('a-max'))||0),mEmp:v('a-memp'),mPm:v('a-mpm'),permisos:$('#a-perm').value});cerrarDlg()}
   guardar();render();planificar()}
 
 const A={
-  abrir:id=>{if(sel!==id){tab='act';filtro='todo';limite=250;arriba=true}sel=id;oqOpen=false;quitarArm=null;dwKey='';const t=tarea(id);if(t)cargarLog(t)},
-  cerrar:()=>{sel=null;oqOpen=false},
-  abrirOq:()=>{sel=null;oqOpen=true;setTimeout(()=>$('#oqm').focus(),50)},
-  oqEjecutar:id=>{const m=(S.orqHist||[]).find(x=>x.id===id);if(m?.estado==='propuesta')ejecutarPlan(m)},
+  okSi:id=>{const o=(S.okOrq||[]).find(x=>x.id===id);if(!o||o.estado!=='abierta')return;if(oqBusy)return toast('EL CHAD está pensando: aprobalo cuando termine.');o.estado='aprobada';orquestar('OK de la persona para: '+o.que+(o.como?'\n'+o.como:'')+'\nEjecutalo ahora.',true)},
+  okNo:id=>{const o=(S.okOrq||[]).find(x=>x.id===id);if(!o||o.estado!=='abierta')return;o.estado='rechazada';S.orqHist.push({id:uid(),rol:'vos',texto:'Rechacé: '+o.que,t:Date.now()})},
+  citar:id=>{const m=(S.orqHist||[]).find(x=>x.id===id);if(!m)return;const sel=ultSel&&ultSel.id===id?ultSel.txt:'';cita={id,txt:(sel||String(m.texto||'')).replace(/\s+/g,' ').trim().slice(0,600),esc:m.esc||null};ultSel=null;pintarCita();setTimeout(()=>$('#chm').focus(),0)},
+  sinCita:()=>{cita=null;pintarCita()},
+  sacarCola:id=>{S.orqHist=(S.orqHist||[]).filter(m=>!(m.id===id&&m.cola))},
+  oqVer:()=>{oqVer=!oqVer},
+  verTraza:id=>{trazaAb.has(id)?trazaAb.delete(id):trazaAb.add(id)},
+  loginListo:id=>loginListo((S.logins||[]).find(l=>l.id===id),'me avisaste'),
+  loginAbrir:id=>{const L=(S.logins||[]).find(l=>l.id===id);if(L&&L.estado==='abierta')abrirLogin(L)},
+  resumen:()=>{resOpen=!resOpen;dwKey=''},
+  tabR:id=>{tabR=id},
+  notif:()=>{notifOpen=!notifOpen;sel=null;inKey=''},
+  abrir:id=>{if(sel!==id){filtro='todo';limite=250;abajo=true;tabR='arch'}sel=id;notifOpen=false;quitarArm=null;dwKey='';const t=tarea(id);if(t)cargarLog(t)},
+  cerrar:()=>{resOpen=false;sel=null;notifOpen=false;inKey=''},
+  oqEjecutar:async id=>{const m=(S.orqHist||[]).find(x=>x.id===id);if(m?.estado==='propuesta')await ejecutarPlan(m)},
   oqDescartar:id=>{const m=(S.orqHist||[]).find(x=>x.id===id);if(m?.estado==='propuesta')m.estado='descartada'},
-  tab:id=>{tab=id;arriba=true},
   fp:id=>{fp=id||null},
   filtro:id=>{filtro=id;limite=250},
   mas:()=>{limite+=250},
   copiar:id=>navigator.clipboard.writeText(tarea(id)?.sesion||'').then(()=>toast('Id de sesión copiado.'),()=>toast('No pude copiar.')),
   carpeta:id=>{const t=tarea(id);D.shell.openPath(t.worktree||proy(t.proyectoId).path).catch(e=>toast(e.message))},
   mostrar:f=>D.shell.showItemInFolder(f).catch(e=>toast(e.message)),
-  nueva:modalTarea,proyectos:()=>{cands=null;modalProy()},ajustes:modalAjustes,cerrarDlg,
+  ajustes:modalAjustes,cerrarDlg,
   opcion:(id,b)=>{const x=escId(id);const el=document.getElementById('r-'+id);if(x&&el)el.value=x.opciones[+b.dataset.i]||''},
   iniciar:id=>encolar(tarea(id)),
   sacar:id=>{const t=tarea(id);t.estado=t.sesion?'interrumpida':'nueva'},
@@ -670,71 +948,66 @@ const A={
   reanudar:id=>encolar(tarea(id)),
   reanudarTodas:()=>S.tareas.filter(t=>t.estado==='interrumpida').forEach(t=>encolar(t)),
   hecha:id=>{const t=tarea(id);t.estado='hecha';t.act=Date.now()},
-  reabrir:id=>{tarea(id).estado='revisar'},
+  reabrir:id=>{tarea(id).estado='revisar'},olvidarCuenta:id=>{S.cuentas=(S.cuentas||[]).filter(c=>c.slug!==id);D.fs.rm(dirSes(id),{recursive:true,force:true}).catch(()=>{});if(S.config.cuentaDef===id)S.config.cuentaDef=cuentasOk()[0]?.slug;toast('Sesión olvidada.');cerrarDlg()},
   terminal:id=>terminal(tarea(id)),
   quitar:id=>{if(quitarArm!==id){quitarArm=id;return}procs.get(id)?.kill().catch(()=>{});S.tareas=S.tareas.filter(t=>t.id!==id);S.esc=S.esc.filter(x=>x.tareaId!==id);sel=null;quitarArm=null},
   aprobar:id=>permiso(escId(id),true),rechazar:id=>permiso(escId(id),false),
   responder:id=>{const x=escId(id);const s=document.getElementById('r-'+id)?.value.trim();if(!s)return toast('Escribí la respuesta.');responderEsc(x,s,'la persona')},
-  quitarProy:id=>{if(S.tareas.some(t=>t.proyectoId===id&&t.estado!=='hecha'))return toast('Tiene tareas abiertas: cerralas o quitalas antes.');S.proyectos=S.proyectos.filter(p=>p.id!==id);modalProy()},
-  buscar:async()=>{cands=await buscarRepos();modalProy()},
-  agregarCands:()=>{document.querySelectorAll('[data-c]').forEach(c=>{if(c.checked){const o=cands[+c.dataset.c];S.proyectos.push({id:uid(),nombre:o.nombre,path:o.path})}});cands=null;modalProy()},
   reintentar:()=>location.reload(),
-  acceso:async()=>{try{const r=await D.permissions.request(['full-access','notifications','menu-bar']);diag.pedido=JSON.stringify(r);if(r['full-access']==='granted')arrancar(r);else gate(r['full-access'])}catch(e){diag.error=e.message;toast(e.message);gate(diag.acceso)}},
-  permisosApp:()=>D.permissions.manage().catch(e=>toast(e.message)),
-  instalar:()=>(instState==='installed'?D.install.open():D.install.request()).then(r=>{if(r==='failed'||r==='unavailable')toast('No se pudo desde acá: instalala desde el menú del artifact en la app de escritorio de Claude.')},e=>toast(e.message))
 };
-const LIBRES=new Set(['abrir','cerrar','nueva','proyectos','ajustes','cerrarDlg','opcion','instalar','acceso','permisosApp','tab','filtro','mas','copiar','fp','abrirOq']);
-function pedirOq(s){s=s.trim();sel=null;oqOpen=true;oqKey='';if(!s){render();setTimeout(()=>$('#oqm').focus(),50);return}if(demo){oqPend=s;render();$('#oqm').value=s;return}orquestar(s)}
-$('#cmdf').addEventListener('submit',e=>{e.preventDefault();const s=$('#cmd').value;$('#cmd').value='';pedirOq(s)});
-$('#oqf').addEventListener('submit',e=>{e.preventDefault();const s=$('#oqm').value;if(!s.trim())return;$('#oqm').value='';pedirOq(s)});
-$('#oqm').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#oqf').requestSubmit()}});
-$('#oq-conf').addEventListener('change',e=>{if(demo)return;S.config.orqConfirma=e.target.checked;guardar()});
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#cmd').focus()}});
+const LIBRES=new Set(['abrir','cerrar','ajustes','cerrarDlg','opcion','filtro','mas','copiar','fp','notif','citar','sinCita','sacarCola','resumen','tabR','oqVer','verTraza']);
+let cita=null,ultSel=null;
+document.addEventListener('selectionchange',()=>{const sl=getSelection();const t=sl?.toString().trim();if(!t){return}const n=sl.anchorNode&&(sl.anchorNode.nodeType===1?sl.anchorNode:sl.anchorNode.parentElement)?.closest('.om.orq');ultSel=n?{id:n.dataset.mid,txt:t}:null});
+function pintarCita(){const q=$('#chq');q.hidden=!cita;q.innerHTML=cita?`<span>↩ <b>EL CHAD</b>: «${esc(cita.txt.length>160?cita.txt.slice(0,160)+'…':cita.txt)}»</span><button type="button" data-a="sinCita" aria-label="Quitar cita">×</button>`:''}
+function pedirOq(s){s=s.trim();if(!s){$('#chm').focus();return}const c=cita;cita=null;pintarCita();
+  if(oqBusy){(S.orqHist||(S.orqHist=[])).push({id:uid(),rol:'vos',texto:s,cita:c?.txt,citaEsc:c?.esc||null,cola:true,t:Date.now()});guardar();render();return}
+  orquestar(s,false,c)}
+function drenarCola(){if(oqBusy)return;const Q=(S.orqHist||[]).filter(m=>m.cola);if(!Q.length)return;Q.forEach(m=>{delete m.cola});
+  const c=Q.find(m=>m.cita);const texto=Q.length===1?Q[0].texto:'Te mandé varios mensajes seguidos mientras pensabas; tomalos juntos, en orden:\n'+Q.map((m,i)=>(i+1)+'. '+(m.cita?'(sobre «'+m.cita+'») ':'')+m.texto).join('\n');
+  orquestar(texto,false,Q.length===1&&c?{txt:c.cita,esc:c.citaEsc}:null,true)}
+$('#chf').addEventListener('submit',e=>{e.preventDefault();const s=$('#chm').value;if(!s.trim())return;$('#chm').value='';pedirOq(s)});
+$('#chm').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chf').requestSubmit()}});
+{const sp=$('#split');sp.addEventListener('pointerdown',e=>{e.preventDefault();sp.setPointerCapture(e.pointerId);sp.classList.add('drag');const r=$('main').getBoundingClientRect();
+  const mv=ev=>{const fr=Math.min(.85,Math.max(.12,(r.bottom-ev.clientY)/r.height));document.documentElement.style.setProperty('--ch',(fr*100).toFixed(1)+'%');S.config.chatFr=fr};
+  const up=()=>{sp.classList.remove('drag');sp.removeEventListener('pointermove',mv);sp.removeEventListener('pointerup',up);guardar()};
+  sp.addEventListener('pointermove',mv);sp.addEventListener('pointerup',up)});
+ sp.addEventListener('dblclick',()=>{delete S.config.chatFr;document.documentElement.style.removeProperty('--ch');guardar()})}
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#chm').focus()}});
 document.addEventListener('toggle',e=>{const k=e.target?.dataset?.k;if(k){if(e.target.open)abiertos.add(k);else abiertos.delete(k)}},true);
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
-  if(demo&&!LIBRES.has(a))return toast(DEMO);
   if(a!=='quitar')quitarArm=null;
   await A[a]?.(id,b);
   if(!LIBRES.has(a)){guardar();planificar()}render()});
-document.addEventListener('change',e=>{if(e.target.id==='f-rol')$('#f-rold').textContent=roles.find(r=>r.n===e.target.value)?.d||'Sesión de Claude Code sin agente especial.'});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#dlg').open&&(sel||oqOpen)){sel=null;oqOpen=false;render()}});
-$('#dlgf').addEventListener('submit',e=>{e.preventDefault();if(demo)return toast(DEMO);submitDlg().catch(er=>toast(er.message))});
-$('#dwf').addEventListener('submit',e=>{e.preventDefault();const t=tarea(sel);const s=$('#msg').value.trim();if(!t||!s||demo)return;const x=escDe(t.id);if(x)cerrarEsc(x,s,'vos');encolar(t,s);$('#msg').value='';guardar();render();planificar()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#dlg').open&&resOpen&&sel){e.preventDefault();resOpen=false;dwKey='';render();return}if(e.key==='Escape'&&!$('#dlg').open&&oqBusy&&!sel&&!notifOpen){e.preventDefault();cortarOrq();return}if(e.key==='Escape'&&!$('#dlg').open&&(sel||notifOpen)){sel=null;notifOpen=false;render()}});
+$('#dlgf').addEventListener('submit',e=>{e.preventDefault();submitDlg().catch(er=>toast(er.message))});
+$('#dwf').addEventListener('submit',e=>{e.preventDefault();const t=tarea(sel);const s=$('#msg').value.trim();if(!t||!s)return;const x=escDe(t.id);if(x){cerrarEsc(x,s,'vos');decisionDeEsc(x,s)}encolar(t,s);$('#msg').value='';guardar();render();planificar()});
 $('#msg').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))$('#dwf').requestSubmit()});
 
-const diag={};function diagTxt(){return'<p class="diag">Diagnóstico: '+Object.entries(diag).map(([k,v])=>k+'='+esc(String(v))).join(' · ')+'</p>'}
-function gate(st){const g=$('#gate');g.hidden=false;diag.acceso=st;
-  g.innerHTML=(st==='denied'?'<p><b>Sin acceso.</b> Cuadrilla necesita ejecutar claude y guardar su estado en tu equipo.</p><button class="pri" data-a="permisosApp">Abrir permisos</button>'
-  :st==='unavailable'?'<p><b>Todavía no se puede dar acceso en esta ventana.</b> Pasa mientras la app de escritorio de Claude inicia sesión, o si arriba tiene elegida otra organización. Reintento solo; si no se destraba, revisá la organización y tocá Reintentar.</p><button class="pri" data-a="reintentar">Reintentar</button> <button data-a="acceso">Pedir acceso igual</button>'
-  :'<p><b>Falta un paso.</b> Cuadrilla necesita acceso completo para ejecutar claude y guardar su estado en ~/.cuadrilla, más avisos y el ícono de la bandeja del sistema.</p><button class="pri" data-a="acceso">Dar acceso</button>')+diagTxt()}
-
-async function arrancar(st){try{await arrancar0(st)}catch(e){diag.error=e.message;const g=$('#gate');g.hidden=false;g.innerHTML='<p><b>No pude arrancar.</b> '+esc(e.message)+'</p><button class="pri" data-a="reintentar">Reintentar</button>'+diagTxt()}}
-async function arrancar0(st){perm=st||{};$('#gate').hidden=true;demo=false;vivos.clear();
+function fatal(m){const g=$('#gate');g.hidden=false;g.innerHTML='<p><b>No pude arrancar.</b> '+esc(m)+'</p><button class="pri" data-a="reintentar">Reintentar</button>'}
+async function arrancar(){try{await arrancar0()}catch(e){fatal(e.message)}}
+async function arrancar0(){$('#gate').hidden=true;vivos.clear();
   home=await D.os.homedir();await D.fs.mkdir(`${DIR}/logs`,{recursive:true}).catch(()=>{});
   S=base();try{const j=JSON.parse(await D.fs.readFile(`${DIR}/state.json`,'utf8'));S={...base(),...j,config:{...base().config,...j.config}}}
-  catch(e){if(!String(e.message).startsWith('ENOENT')){await D.fs.copyFile(`${DIR}/state.json`,`${DIR}/state.json.bak-${Date.now()}`).catch(()=>{});toast('El estado guardado no se pudo leer; quedó una copia .bak en ~/.cuadrilla.')}}
+  catch(e){if(!String(e.message).startsWith('ENOENT')){await D.fs.copyFile(`${DIR}/state.json`,`${DIR}/state.json.bak-${Date.now()}`).catch(()=>{});toast('El estado guardado no se pudo leer; quedó una copia .bak en ~/.gestos.')}}
   for(const t of S.tareas)if(t.estado==='curso')t.estado='interrumpida';
-  for(const x of S.esc)x.enRuta=false;
-  await cargarRoles();setInterval(flushLogs,800);setInterval(pedirBoard,30000);
-  inKey='';dwKey='';oqKey='';sel=null;fase='lista';guardar();render();planificar();
-  if(oqPend){const s=oqPend;oqPend='';$('#oqm').value='';oqOpen=true;orquestar(s)}}
+  for(const t of S.tareas)if(!t.nombre&&t.estado!=='hecha')t.nombre=nombrar();
+  if(!S.config.orqAdmin){S.config.orqAdmin=true;S.config.orqConfirma=false;S.orq=null}
+  if(S.config.chatFr)document.documentElement.style.setProperty('--ch',(S.config.chatFr*100).toFixed(1)+'%');
+  for(const L of S.logins||[])if(L.estado==='abierta')vigiaLogin(L);setTimeout(()=>{drenarCola();triar()},1500);
+  for(const x of S.esc){x.enRuta=false;if(x.estado==='abierta'&&(x.nivel==='lider'||x.nivel==='pm')){x.nivel='vos';chatEsc(x)}}
+  delete S.lideres;delete S.pm;delete S.config.mLid;delete S.config.max;
+  await cargarRoles();mcpChad=await mcpEmp({id:'chad',path:home}).catch(()=>null);setInterval(flushLogs,800);setInterval(pedirBoard,30000);setInterval(vigilar,30000);setInterval(planificar,60000);
+  inKey='';dwKey='';sel=null;guardar();render();planificar();
+}
 
 
-async function ofrecer(){instState=await D?.install?.state?.().catch(()=>'unavailable')||'unavailable';const g=$('#gate');g.hidden=false;
-  const txt='<p><b>Cuadrilla corre como app de escritorio.</b> Instalada, lanza sesiones reales de Claude Code en tu equipo; desde el navegador solo se ve vacía.</p>';diag.instalacion=instState;
-  g.innerHTML=(instState==='available'||(instState==='installed'&&D.install.open))?`${txt}<button class="pri" data-a="instalar">${instState==='installed'?'Abrir la app':'Instalar como app'}</button>`:`${txt}<p>Instalala desde el menú del artifact en la app de escritorio de Claude y abrila desde tus aplicaciones.</p>`;g.innerHTML+=diagTxt();oqKey='';render()}
 
 const esperar=ms=>new Promise(r=>setTimeout(r,ms));
 async function boot(){$('#logo').src=icono(64);render();
   for(let i=0;i<75&&!window.claude?.use;i++)await esperar(200);
-  diag.claude=window.claude?.use?'sí':'no';
-  D=window.claude?.use?await window.claude.use('desktop').catch(e=>{diag.error=e.message;return null}):null;
-  diag.desktop=D?'sí':'no';diag.fs=D?.fs?'sí':'no';
-  if(!D?.fs){ofrecer();return}
-  S=base();vivos.clear();roles=[];sel=null;oqOpen=false;inKey='';dwKey='';render();
-  D.app.dock.setIcon(icono(256)).catch(()=>{});
-  let st={};for(let i=0;i<20;i++){st=await D.permissions.state().catch(e=>{diag.error=e.message;return{}});if(st['full-access']&&st['full-access']!=='unavailable')break;fase='acceso';gate(st['full-access']||'unavailable');await esperar(3000)}
-  if(st['full-access']==='granted')arrancar(st);else{fase='acceso';gate(st['full-access']||'unavailable')}}
+  D=window.claude?.use?await window.claude.use('desktop').catch(()=>null):null;
+  if(!D?.fs)return fatal('No encontré el puente con Windows.');
+  D.app.dock.setIcon(icono(256)).catch(()=>{});arrancar()}
 boot();
 }
 </script>
