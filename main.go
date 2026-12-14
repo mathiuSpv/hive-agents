@@ -67,6 +67,7 @@ func main() {
 	a := &app{w: w, home: home, data: data, procs: map[string]*proc{}, icoPath: filepath.Join(data, "gestos.ico")}
 	a.hwnd = uintptr(w.Window())
 	a.engancharVentana()
+	a.engancharDrop()
 
 	w.Init(shim)
 	if err := w.Bind("gx_call", a.call); err != nil {

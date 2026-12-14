@@ -118,6 +118,7 @@ code,.mono{font:13px/1.45 ui-monospace,Consolas,monospace}
 #notb.al{background:var(--red);border-color:var(--red);color:#fff}
 #chl{overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px 2px 8px}
 #chf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;border-top:1px solid var(--line);padding-top:10px}
+.adjdrop{outline:2px dashed var(--run)!important;outline-offset:-2px}
 #chf textarea{resize:none;font-size:12.5px;line-height:1.4;padding:6px 9px}#chf button{font-size:12.5px;padding:5px 14px;align-self:stretch}
 .fe{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 8px;text-align:left;width:100%;padding:7px 9px;border:0;border-left:3px solid var(--pc,var(--line));background:transparent;font:inherit;color:inherit;cursor:pointer;border-radius:0 6px 6px 0}
 .fe:hover{background:rgb(0 0 0/.04)}
@@ -346,7 +347,7 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 </header>
 <div id="gate" class="strip" hidden></div>
 <div id="aviso" class="strip" hidden></div>
-<main><div id="izq"><nav id="pf" aria-label="Filtrar por proyecto"></nav><div id="board"></div></div><div id="split" title="Arrastrá para ajustar el alto del chat (doble clic: volver al tamaño inicial)"></div><aside id="inbox"><h2 id="cht">Chat<span id="chs"></span><button type="button" id="chpop" data-a="chatAparte" title="Abrir el chat en otra ventana" aria-label="Abrir el chat en otra ventana">⧉</button></h2><div id="chl"></div><form id="chf"><div id="chq" hidden></div><textarea id="chm" rows="2" placeholder="Pedí lo que necesites: proyectos, tareas, empleados (Ctrl+K)"></textarea><button class="pri ib" title="Enviar" aria-label="Enviar">➤</button></form></aside></main>
+<main><div id="izq"><nav id="pf" aria-label="Filtrar por proyecto"></nav><div id="board"></div></div><div id="split" title="Arrastrá para ajustar el alto del chat (doble clic: volver al tamaño inicial)"></div><aside id="inbox"><h2 id="cht">Chat<span id="chs"></span><button type="button" id="chpop" data-a="chatAparte" title="Abrir el chat en otra ventana" aria-label="Abrir el chat en otra ventana">⧉</button></h2><div id="chl"></div><form id="chf"><div id="chq" hidden></div><textarea id="chm" rows="2" placeholder="Pedí lo que necesites: proyectos, tareas, empleados (Ctrl+K · soltá archivos para adjuntar su ruta)"></textarea><button class="pri ib" title="Enviar" aria-label="Enviar">➤</button></form></aside></main>
 <div id="veil" data-a="cerrar" hidden></div>
 <section id="dws" hidden></section>
 <aside id="dw" hidden><div id="dwh"></div><div id="dwb"><div id="dwv"></div><div id="dwt"></div></div><form id="dwf"><textarea id="msg" rows="2"></textarea><button id="send" class="pri ib" title="Enviar" aria-label="Enviar">➤</button></form></aside>
@@ -357,7 +358,7 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 {
 let chatWin=null;const DOC_EVS=[];
 const $=s=>document.querySelector(s)||(chatWin&&!chatWin.closed?chatWin.document.querySelector(s):null);
-function onDoc(t,f,c){DOC_EVS.push([t,f,c]);onDoc(t,f,c)}
+function onDoc(t,f,c){DOC_EVS.push([t,f,c]);document.addEventListener(t,f,c)}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=crypto.getRandomValues(new Uint8Array(1))[0]&15;return(c==='x'?r:(r&3)|8).toString(16)});
 const DIR='~/.gestos';
@@ -376,7 +377,8 @@ const escId=id=>S.esc.find(x=>x.id===id);
 const escDe=id=>S.esc.find(x=>x.tareaId===id&&x.estado==='abierta');
 const proy=id=>S.proyectos.find(p=>p.id===id)||{id:'',nombre:'(sin proyecto)',path:home};
 const tk=t=>t.ticket?` (ticket ${t.ticket})`:'';
-const quienEsc=x=>x.nivel==='vos'?'Espera tu respuesta':x.nivel==='chad'?'Con EL CHAD':x.nivel==='panel'?'Con el panel':x.nivel==='jefe'?'Con '+(tarea(x.con)?.nombre||'su responsable'):x.nivel==='pm'?'Con el PM':'Con el líder';
+const NIVEL={vos:'Vos',chad:'EL CHAD',panel:'Panel',gestos:'GestOS'},nomNivel=(n,quien)=>n==='jefe'?(quien||'Responsable'):NIVEL[n]||n;
+const quienEsc=x=>x.nivel==='vos'?'Espera tu respuesta':x.nivel==='chad'?'Con EL CHAD':x.nivel==='panel'?'Con el panel':'Con '+(tarea(x.con)?.nombre||'su responsable');
 const isRes=o=>o.type==='result'||('total_cost_usd' in o&&'duration_api_ms' in o);
 const descItem=i=>`${i.tool}: ${i.input?.command||i.input?.file_path||i.input?.url||JSON.stringify(i.input||{}).slice(0,200)}`;
 const regla=i=>(i.tool==='Bash'||i.tool==='PowerShell')&&i.input?.command?`${i.tool}(${i.input.command})`:i.tool;
@@ -449,7 +451,7 @@ function renderNotif(){
 function escCard(x){const t=tarea(x.tareaId)||{};const p=proy(t.proyectoId);const id=esc(x.id);
   const head=`<button class="eh" data-a="abrir" data-id="${esc(x.tareaId)}">${esc(agente(t))} · ${esc(p.nombre)} · ${esc(t.titulo)}</button>`;
   if(x.tipo==='permiso')return`<article class="ec">${head}<p class="eq">Pide permiso para:</p>${x.items.map(i=>`<code class="cmd">${esc(descItem(i))}</code>`).join('')}${x.texto?`<details><summary>Lo que dijo el empleado</summary><div class="md">${md(x.texto)}</div></details>`:''}<input id="m-${id}" placeholder="Motivo, si rechazás"><div class="bt"><button class="pri ib" data-a="aprobar" data-id="${id}" title="Aprobar y seguir" aria-label="Aprobar y seguir">✓</button><button class="ib" data-a="rechazar" data-id="${id}" title="Rechazar" aria-label="Rechazar">✕</button></div></article>`;
-  return`<article class="ec">${head}<div class="eq md">${md(x.pregunta)}</div>${x.contexto?`<div class="ex md">${md(x.contexto)}</div>`:''}${(x.trail||[]).map(r=>`<p class="tr"><b>${r.nivel==='jefe'?esc(r.quien||'Responsable'):r.nivel==='lider'?'Líder':'PM'}:</b> ${esc(r.motivo||'no pudo decidir')}</p>`).join('')}${x.opciones?.length?`<div class="op">${x.opciones.map((o,i)=>`<button data-a="opcion" data-id="${id}" data-i="${i}">${esc(o)}</button>`).join('')}</div>`:''}<textarea id="r-${id}" rows="3" placeholder="Tu respuesta"></textarea><div class="bt"><button class="pri ib" data-a="responder" data-id="${id}" title="Responder" aria-label="Responder">➤</button></div></article>`}
+  return`<article class="ec">${head}<div class="eq md">${md(x.pregunta)}</div>${x.contexto?`<div class="ex md">${md(x.contexto)}</div>`:''}${(x.trail||[]).map(r=>`<p class="tr"><b>${esc(nomNivel(r.nivel,r.quien))}:</b> ${esc(r.motivo||'no pudo decidir')}</p>`).join('')}${x.opciones?.length?`<div class="op">${x.opciones.map((o,i)=>`<button data-a="opcion" data-id="${id}" data-i="${i}">${esc(o)}</button>`).join('')}</div>`:''}<textarea id="r-${id}" rows="3" placeholder="Tu respuesta"></textarea><div class="bt"><button class="pri ib" data-a="responder" data-id="${id}" title="Responder" aria-label="Responder">➤</button></div></article>`}
 
 function acciones(t){const b=[];const s=t.estado;
   if(s==='nueva')b.push('<button class="pri ib" data-a="iniciar" title="Iniciar" aria-label="Iniciar">▶</button>');
@@ -539,8 +541,8 @@ function archivos(t){const m=new Map();for(const e of vivos.get(t.id)||[]){if(e.
 function tablaArch(t){const L=archivos(t);if(!L.length)return'<p class="vac">Todavía no leyó ni editó archivos.</p>';const mx=Math.max(1,...L.map(a=>a.e));
   return`<div class="ftab"><table><thead><tr><th>Archivo</th><th>Ediciones</th><th class="n">Lecturas</th><th class="n">Último</th><th></th></tr></thead><tbody>${L.map(a=>`<tr><td class="mono">${esc(relp(a.f,t))}</td><td><span class="bar"><i style="width:${Math.round(a.e/mx*90)}px"></i>${a.e}</span></td><td class="n">${a.l}</td><td class="n">${hora(a.u)}</td><td><button data-a="mostrar" data-id="${esc(a.f)}">Mostrar</button></td></tr>`).join('')}</tbody></table></div>`}
 function pasosEsc(x){const L=[`<li><b>Empleado</b><span>${x.tipo==='permiso'?'pidió permiso':'preguntó'} ${rel(x.creada)}</span></li>`];
-  (x.trail||[]).forEach(r=>L.push(`<li><b>${r.nivel==='jefe'?esc(r.quien||'Responsable'):r.nivel==='panel'?'Panel':r.nivel==='gestos'?'GestOS':r.nivel==='lider'?'Líder':'PM'}</b><span>${r.decision==='responder'?'respondió: '+esc(r.respuesta):'escaló: '+esc(r.motivo||'no pudo decidir')}</span></li>`));
-  if(x.estado==='abierta')L.push(`<li><b>${x.nivel==='vos'?'Vos':x.nivel==='chad'?'EL CHAD':x.nivel==='panel'?'Panel':x.nivel==='jefe'?esc(tarea(x.con)?.nombre||'Responsable'):x.nivel==='pm'?'PM':'Líder'}</b><span>${x.enRuta?'pensando…':x.nivel==='vos'?'falta tu respuesta (chat o 🔔)':'en espera'}</span></li>`);
+  (x.trail||[]).forEach(r=>L.push(`<li><b>${esc(nomNivel(r.nivel,r.quien))}</b><span>${r.decision==='responder'?'respondió: '+esc(r.respuesta):'escaló: '+esc(r.motivo||'no pudo decidir')}</span></li>`));
+  if(x.estado==='abierta')L.push(`<li><b>${esc(nomNivel(x.nivel,tarea(x.con)?.nombre))}</b><span>${x.enRuta?'pensando…':x.nivel==='vos'?'falta tu respuesta (chat o 🔔)':'en espera'}</span></li>`);
   else if(!(x.trail||[]).some(r=>r.decision==='responder'))L.push(`<li><b>Vos</b><span>${x.tipo==='permiso'?(x.respuesta==='aprobado'?'aprobaste':'rechazaste'):'respondiste: '+esc(x.respuesta)} ${rel(x.cerrada)}</span></li>`);
   return L.join('')}
 function consultas(t){const xs=S.esc.filter(x=>x.tareaId===t.id).sort((a,b)=>b.creada-a.creada);
@@ -660,7 +662,7 @@ function renderDrawer(){const t=sel&&tarea(sel);const dw=$('#dw');dw.hidden=!t;i
   renderLog()}
 const ESTADOS=[['curso','Trabajando','on'],['esperando','Esperando respuesta','al'],['encola','Arrancando','wt'],['revisar','Para revisar',''],['interrumpida','Interrumpidos','wt'],['nueva','Sin arrancar','']];
 function renderLog(){const t=sel&&tarea(sel);if(!t)return;const b=$('#dwb');const cerca=b.scrollHeight-b.scrollTop-b.clientHeight<120;
-  const nA=(vivos.get(t.id)||[]).length,nF=archivos(t).length,nQ=S.esc.filter(e=>e.tareaId===t.id).length;
+  const nF=archivos(t).length,nQ=S.esc.filter(e=>e.tareaId===t.id).length;
   $('#dwv').innerHTML=t.error?`<p class="err">${esc(t.error)}</p>`:'';
   $('#dwt').innerHTML=actividad(t);
   const ds=$('#dws');ds.hidden=!resOpen;$('#dw').classList.toggle('res',resOpen);if(resOpen){const ss=ds.scrollTop;ds.innerHTML=`<header><h2>Resumen · ${esc(agente(t))}</h2><button class="x" data-a="resumen" aria-label="Cerrar resumen">×</button></header><div class="vis">${cadena(t)}${metricas(t)}</div><nav class="rtabs" role="tablist">${[['arch','Archivos',nF],['cons','Consultas',nQ],['det','Detalles','']].map(([k,n,c])=>`<button role="tab" aria-selected="${tabR===k}" class="${tabR===k?'on':''}" data-a="tabR" data-id="${k}">${n}${c!==''?`<span>${c}</span>`:''}</button>`).join('')}</nav><div class="rcont">${tabR==='arch'?tablaArch(t):tabR==='cons'?consultas(t):detalles(t)+decPanel(t)}</div>`;ds.scrollTop=ss}
@@ -690,7 +692,7 @@ async function abrirArchivos(R,t){const ok=[],mal=[];
   for(const r0 of R.slice(0,6)){const r=String(r0||'').trim();if(!/^[a-zA-Z]:[\\/]/.test(r)||/["%^&|<>\r\n]/.test(r)){mal.push(r+' (ruta no válida)');continue}
     let st=null;try{st=await D.fs.stat(r)}catch{}if(!st){mal.push(r+' (no existe)');continue}if(!st.isDirectory&&!EXT_VER.test(r)){mal.push(r+' (ese tipo de archivo no se abre)');continue}
     try{await D.shell.openPath(r);ok.push(r)}catch(e){mal.push(r+' ('+e.message+')')}}
-  if(ok.length){(S.orqHist||(S.orqHist=[])).push({id:uid(),rol:'orq',texto:`${t?'**'+agente(t)+'** ('+t.titulo+')':'EL CHAD'} te abrió ${ok.length===1?'este archivo':'estos archivos'}. Si no lo ves, usá el botón.`,acciones:[],estado:'info',archivos:ok,t:Date.now()});if(t)feed(t,'ok','Te abrió: '+ok.join(', '))}
+  if(ok.length){chatSis(`${t?'**'+agente(t)+'** ('+t.titulo+')':'EL CHAD'} te abrió ${ok.length===1?'este archivo':'estos archivos'}. Si no lo ves, usá el botón.`,{archivos:ok});if(t)feed(t,'ok','Te abrió: '+ok.join(', '))}
   if(mal.length){chatSis('No pude abrir'+(t?' lo que mandó '+agente(t):'')+': '+mal.join('; '));if(t)feed(t,'al','No pude abrir: '+mal.join('; '))}
   guardar();render();return mal.length?'No pude abrir: '+mal.join('; '):'ok'}
 const botonesArch=L=>`<div class="bt">${L.map(r=>`<button data-a="abrirArch" data-id="${esc(r)}" title="${esc(r)}">📄 ${esc(String(r).split(/[\\/]/).pop()||r)}</button>`).join('')}</div>`;
@@ -705,7 +707,7 @@ function legible(s){const L=v=>[].concat(v||[]).map(String);return String(s||'')
 const PRIO={alta:0,normal:1,baja:2};
 const VIG={quieto:20*60e3,rep:7,largo:60*60e3};
 const turnos=new Map();
-function chatSis(txt){(S.orqHist||(S.orqHist=[])).push({id:uid(),rol:'orq',texto:txt,acciones:[],estado:'info',t:Date.now()})}
+function chatSis(txt,extra){(S.orqHist||(S.orqHist=[])).push({id:uid(),rol:'orq',texto:txt,acciones:[],estado:'info',t:Date.now(),...extra})}
 function topePrio(){const u=Math.max(S.uso?.h5||0,S.uso?.d7||0);return u>=.9?0:u>=.75?1:2}
 const decis=pid=>(S.decisiones||(S.decisiones={}))[pid]||(S.decisiones[pid]=[]);
 function anotarDecision(pid,txt){txt=String(txt||'').replace(/\s+/g,' ').trim().slice(0,500);if(!pid||!txt)return false;const L=decis(pid);if(L.some(d=>d.txt===txt))return false;L.push({t:Date.now(),txt});if(L.length>40)L.splice(0,L.length-40);return true}
@@ -741,7 +743,7 @@ function pedirLogin(o,t){const cu=String(o.cuenta||'').trim(),sl=cu&&!o.propio?s
   if(L){if(t&&!L.tareas.includes(t.id))L.tareas.push(t.id);for(const u of urls)if(!L.urls.includes(u))L.urls.push(u);return L}
   L={id:uid(),perfil,urls,cuenta:String(o.cuenta||'').slice(0,120),nav:sl||o.navegador==='msedge'?'msedge':'chrome',sesion:sl||undefined,tareas:t?[t.id]:[],estado:'abierta',creada:Date.now()};S.logins.push(L);if(sl){S.cuentas=S.cuentas||[];if(!S.cuentas.some(c=>c.slug===sl))S.cuentas.push({cuenta:cu,slug:sl,estado:'pendiente',desde:0})}
   if(S.logins.length>30)S.logins=S.logins.filter(l=>l.estado==='abierta').concat(S.logins.filter(l=>l.estado!=='abierta').slice(-20));
-  (S.orqHist||(S.orqHist=[])).push({id:uid(),rol:'orq',login:L.id,acciones:[],estado:'info',t:Date.now(),texto:`🔐 **${t?agente(t):'Un agente'}** necesita que inicies sesión${L.cuenta?' con **'+L.cuenta+'**':''}. Te abro ${L.nav==='msedge'?'Edge':'Chrome'} con su perfil${L.urls.length?' en:\n'+L.urls.map(u=>'- '+u).join('\n'):''}.${L.sesion?'\n\nTildá **Mantener la sesión iniciada**: la sesión queda guardada para todos los agentes.':''}\n\nCuando termines, **cerrá esa ventana** y le aviso que siga (o tocá *Listo*).`});
+  chatSis(`🔐 **${t?agente(t):'Un agente'}** necesita que inicies sesión${L.cuenta?' con **'+L.cuenta+'**':''}. Te abro ${L.nav==='msedge'?'Edge':'Chrome'} con su perfil${L.urls.length?' en:\n'+L.urls.map(u=>'- '+u).join('\n'):''}.${L.sesion?'\n\nTildá **Mantener la sesión iniciada**: la sesión queda guardada para todos los agentes.':''}\n\nCuando termines, **cerrá esa ventana** y le aviso que siga (o tocá *Listo*).`,{login:L.id});
   avisar('Iniciá sesión en la ventana que te abro'+(L.cuenta?' ('+L.cuenta+')':''));abrirLogin(L);return L}
 async function abrirLogin(L){const exe=await navExe(L.nav);if(!exe){chatSis('No encontré Chrome ni Edge instalados para abrir el login.');render();return}
   for(const p of await procsPerfil(L.perfil))if(automata(p))await D.browser.kill(p.pid).catch(()=>{});
@@ -805,7 +807,7 @@ async function mcpEmp(p,t,sm){let srv={};
   for(const v of Object.values(srv)){const a=Array.isArray(v?.args)?v.args:null;if(a&&a.some(x=>String(x).includes('@playwright/mcp'))){if(!a.includes('--headless'))a.push('--headless');if(sm){while(a.includes('--isolated'))a.splice(a.indexOf('--isolated'),1);const u=a.indexOf('--user-data-dir');if(u>=0)a.splice(u,2);if(!a.includes('--browser'))a.push('--browser','msedge');a.push('--user-data-dir',sm.dir)}else if(!a.includes('--isolated'))a.push('--isolated')}}
   const nm='mcp-'+p.id+(sm?'-'+t.id:'')+'.json',ruta=DIR+'/'+nm;await D.fs.writeFile(ruta,JSON.stringify({mcpServers:srv},null,1),'utf8');return home+'\\.gestos\\'+nm}
 function args(o){const a=['-p','--output-format','stream-json','--verbose','--permission-prompts','none'];a.push(...(o.nueva?['--session-id',o.sesion]:['--resume',o.sesion]));
-  if(o.modelo)a.push('--model',o.modelo);if(o.agente)a.push('--agent',o.agente);if(o.nueva&&o.sistema)a.push('--append-system-prompt',o.sistema);if(o.nueva&&o.nombre)a.push('-n',o.nombre);if(o.modo==='skip')a.push('--dangerously-skip-permissions');else if(o.modo)a.push('--permission-mode',o.modo);if(o.tools)a.push('--tools',o.tools);if(o.permisos?.length)a.push('--allowedTools',...o.permisos);if(o.denegar?.length)a.push('--disallowedTools',...o.denegar);if(o.mcp)a.push('--strict-mcp-config','--mcp-config',o.mcp);return a}
+  if(o.modelo)a.push('--model',o.modelo);if(o.agente)a.push('--agent',o.agente);if(o.nueva&&o.sistema)a.push('--append-system-prompt',o.sistema);if(o.nueva&&o.nombre)a.push('-n',o.nombre);if(o.modo==='skip')a.push('--dangerously-skip-permissions');else if(o.modo)a.push('--permission-mode',o.modo);if(o.tools)a.push('--tools',o.tools);if(o.permisos?.length)a.push('--allowedTools',...o.permisos);if(o.denegar?.length)a.push('--disallowedTools',...o.denegar);if(o.mcp)a.push('--strict-mcp-config','--mcp-config',o.mcp);if(o.dirs?.length)a.push('--add-dir',...o.dirs);return a}
 function correr({cwd,a,prompt,log,onEvent,onFin}){
   const c=D.childProcess.spawn(claudeExe(),a,{cwd});let buf='',err='',fin=false;
   const linea=l=>{let o;try{o=JSON.parse(l)}catch{if(log)logLine(log,l);return}o._t=Date.now();if(log)logLine(log,JSON.stringify(o));if(o.type==='rate_limit_event')setUsage(o.rate_limit_info);onEvent(o)};
@@ -860,9 +862,10 @@ async function iniciar(t){procs.set(t.id,null);const p=proy(t.proyectoId);const 
   const prompt=(nueva?promptTarea(t,p):(t.mensaje||'Seguí con la tarea donde quedaste.'))+notaSes(ses,sm);
   marca(t,'yo',prompt);feed(t,'on',nueva?'Empezó a trabajar.':t.mensaje?'Retomó con tu mensaje.':'Retomó la tarea.');
   const permisos=[...permBase(),...(t.permisosTurno||[])];
+  const dirs=await dirsAdjuntos(prompt,t.worktree||p.path);
   t.mensaje=null;t.estado='curso';t.error=null;t.act=Date.now();
   const ctx={tools:{},by:{},den:[],final:null,init:false,nueva,t0:Date.now(),ult:Date.now(),sigs:[]};turnos.set(t.id,ctx);
-  try{procs.set(t.id,correr({cwd:t.worktree||p.path,a:args({nueva,sesion:t.sesion,modelo:t.modelo||S.config.mEmp,agente:roles.some(r=>r.n===t.rol)?t.rol:null,sistema:sisEmp(t),nombre:`${t.nombre?t.nombre+': ':''}${t.ticket?'#'+t.ticket+' ':''}${t.titulo}`.slice(0,60),modo:S.config.modo,permisos,mcp}),prompt,log:t.id,onEvent:o=>evEmp(t,o,ctx),onFin:r=>finEmp(t,ctx,r)}))}
+  try{procs.set(t.id,correr({cwd:t.worktree||p.path,a:args({nueva,sesion:t.sesion,modelo:t.modelo||S.config.mEmp,agente:roles.some(r=>r.n===t.rol)?t.rol:null,sistema:sisEmp(t),nombre:`${t.nombre?t.nombre+': ':''}${t.ticket?'#'+t.ticket+' ':''}${t.titulo}`.slice(0,60),modo:S.config.modo,permisos,mcp,dirs}),prompt,log:t.id,onEvent:o=>evEmp(t,o,ctx),onFin:r=>finEmp(t,ctx,r)}))}
   catch(e){finEmp(t,ctx,{code:-1,err:e.message})}
   guardar();render()}
 function evEmp(t,o,ctx){ctx.ult=Date.now();if(o.type==='assistant')for(const b of o.message?.content||[])if(b.type==='tool_use'){ctx.sigs.push(resTool(b));if(ctx.sigs.length>30)ctx.sigs.shift()}if(o.type==='system'&&o.subtype==='init'){ctx.init=true;if(o.model)t.modeloReal=o.model}
@@ -897,7 +900,7 @@ function finEmp(t,ctx,r){procs.delete(t.id);turnos.delete(t.id);if(!S.tareas.inc
 function chatEsc(x){const t=tarea(x.tareaId);if(!t)return;const p=proy(t.proyectoId);
   const txt=x.tipo==='permiso'?'**'+agente(t)+'** necesita tu OK ('+p.nombre+' · '+t.titulo+') para:\n'+x.items.map(i=>'- '+descItem(i)).join('\n')+'\n\n¿Lo apruebo?'
     :(x.critica?'⚠️ **Crítica** ('+x.critica+') · ':'')+'**'+agente(t)+'** pregunta ('+p.nombre+' · '+t.titulo+'):\n'+x.pregunta+(x.opciones?.length?'\n\n'+x.opciones.map(o=>'- '+o).join('\n'):'')+(x.votos?.length?'\n\n'+txtVotos(x):'')+'\n\nRespondeme acá y se lo paso.';
-  (S.orqHist||(S.orqHist=[])).push({id:uid(),rol:'orq',texto:txt,acciones:[],estado:'info',esc:x.id,t:Date.now()})}
+  chatSis(txt,{esc:x.id})}
 function nuevaEsc(t,o){const x={id:uid(),tareaId:t.id,estado:'abierta',trail:[],opciones:[],creada:Date.now(),...o};S.esc.push(x);if(x.nivel==='jefe')pasarAJefe(x);if(x.nivel==='vos')aPersonaOChad(x);return x}
 const AUTO_OK=new Set(['responder','permiso','a_la_persona','mensaje','decision','hecha']);
 const RE_FUERA=/\b(git\s+push|gh|az|ssh|scp|sftp|rsync|docker\s+(push|login)|npm\s+publish|pnpm\s+publish|kubectl|curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|sqlcmd|mysql|psql|mongosh)\b/i;
@@ -1083,6 +1086,31 @@ $('#msg').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isC
  onDoc('mouseover',sobre);onDoc('focusin',e=>{if(e.target.matches?.(':focus-visible'))sobre(e)});
  onDoc('mouseout',e=>{if(tEl&&!tEl.contains(e.relatedTarget))quitar()});
  for(const ev of['focusout','pointerdown','keydown','wheel'])onDoc(ev,quitar,true);addEventListener('blur',quitar);addEventListener('resize',quitar)}
+const CAMPO_TXT='textarea,input:not([type]),input[type=text],input[type=search]';
+const dropEsp=new Map();let dropN=0,campoDrop=null;
+window.gx_drop=(id,R)=>dropEsp.get(id)?.(R);
+function rutasReales(F){return new Promise(res=>{const id='d'+(++dropN);let ok=false;const fin=R=>{if(ok)return;ok=true;dropEsp.delete(id);res(Array.isArray(R)?R:[])};dropEsp.set(id,fin);
+  try{window.chrome.webview.postMessageWithAdditionalObjects('gx_drop:'+id,F)}catch{fin([])}setTimeout(()=>fin([]),2000)})}
+async function copiaAdjunto(f){if(f.size>50e6)throw new Error('pesa más de 50 MB');const b=new Uint8Array(await f.arrayBuffer());let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));
+  const n=`${Date.now()}-${(f.name||'pegado.'+((f.type.split('/')[1]||'bin').replace(/\W/g,'')||'bin')).replace(/[\\/:*?"<>|\s]+/g,'_')}`;
+  await D.fs.mkdir(`${DIR}/adjuntos`,{recursive:true}).catch(()=>{});await D.fs.writeFile(`${DIR}/adjuntos/${n}`,btoa(s),'base64');return`${home}\\.gestos\\adjuntos\\${n}`}
+function insertarRutas(el,R){const v=el.value,a=el.selectionStart??v.length,b=el.selectionEnd??a;
+  const t=(a&&!/\s$/.test(v.slice(0,a))?' ':'')+R.map(r=>/\s/.test(r)?`"${r}"`:r).join(' ')+' ';
+  el.focus();el.setRangeText(t,a,b,'end');el.dispatchEvent(new Event('input',{bubbles:true}))}
+async function adjuntar(el,F){F=[...F];if(!F.length)return;const R=await rutasReales(F),out=[];
+  for(let i=0;i<F.length;i++){let r=R[i];if(!r)try{r=await copiaAdjunto(F[i])}catch(e){toast(`No pude adjuntar ${F[i].name||'el archivo'}: ${e.message}`);continue}out.push(r)}
+  if(out.length)insertarRutas(el,out)}
+const campoAdj=e=>{const c=e.target?.closest?.(CAMPO_TXT);return c&&!c.disabled&&!c.readOnly?c:null};
+function marcaDrop(c){if(campoDrop===c)return;campoDrop?.classList.remove('adjdrop');campoDrop=c;c?.classList.add('adjdrop')}
+const conArchivos=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+onDoc('dragover',e=>{if(!conArchivos(e))return;e.preventDefault();const c=campoAdj(e);e.dataTransfer.dropEffect=c?'copy':'none';marcaDrop(c)});
+onDoc('dragleave',e=>{if(!e.relatedTarget)marcaDrop(null)});
+onDoc('drop',e=>{if(!conArchivos(e))return;e.preventDefault();marcaDrop(null);const c=campoAdj(e);if(c)adjuntar(c,e.dataTransfer.files)});
+onDoc('paste',e=>{const c=campoAdj(e),cd=e.clipboardData;if(!c||!cd?.files?.length||cd.getData('text/plain'))return;e.preventDefault();adjuntar(c,cd.files)});
+async function dirsAdjuntos(s,base){const R=new Set(),b=String(base||'').replace(/\//g,'\\').replace(/\\?$/,'\\').toLowerCase();
+  for(const m of String(s||'').matchAll(/"([A-Za-z]:\\[^"\r\n]+)"|(?:^|[\s(])([A-Za-z]:\\[^\s"'()<>|]+)/g)){if(R.size>=8)break;const r=(m[1]||m[2]).replace(/[.,;:]+$/,'');
+    let st=null;try{st=await D.fs.stat(r)}catch{}if(!st)continue;const d=st.isDirectory?r:r.replace(/\\[^\\]+$/,'');if(!(d+'\\').toLowerCase().startsWith(b))R.add(d)}
+  return[...R]}
 function fatal(m){const g=$('#gate');g.hidden=false;g.innerHTML='<p><b>No pude arrancar.</b> '+esc(m)+'</p><button class="pri" data-a="reintentar">Reintentar</button>'}
 async function arrancar(){try{await arrancar0()}catch(e){fatal(e.message)}}
 async function arrancar0(){$('#gate').hidden=true;vivos.clear();
@@ -1091,11 +1119,9 @@ async function arrancar0(){$('#gate').hidden=true;vivos.clear();
   catch(e){if(!String(e.message).startsWith('ENOENT')){await D.fs.copyFile(`${DIR}/state.json`,`${DIR}/state.json.bak-${Date.now()}`).catch(()=>{});toast('El estado guardado no se pudo leer; quedó una copia .bak en ~/.gestos.')}}
   for(const t of S.tareas)if(t.estado==='curso')t.estado='interrumpida';
   for(const t of S.tareas)if(!t.nombre&&t.estado!=='hecha')t.nombre=nombrar();
-  if(!S.config.orqAdmin){S.config.orqAdmin=true;S.config.orqConfirma=false;S.orq=null}
   if(S.config.chatFr)document.documentElement.style.setProperty('--ch',(S.config.chatFr*100).toFixed(1)+'%');
   for(const L of S.logins||[])if(L.estado==='abierta')vigiaLogin(L);setTimeout(()=>{drenarCola();triar()},1500);
-  for(const x of S.esc){x.enRuta=false;if(x.estado==='abierta'&&(x.nivel==='lider'||x.nivel==='pm')){x.nivel='vos';chatEsc(x)}if(x.estado==='abierta'&&x.nivel==='panel')setTimeout(()=>panel(x),2500)}
-  delete S.lideres;delete S.pm;delete S.config.mLid;delete S.config.max;
+  for(const x of S.esc){x.enRuta=false;if(x.estado==='abierta'&&x.nivel==='panel')setTimeout(()=>panel(x),2500)}
   await cargarRoles();mcpChad=await mcpEmp({id:'chad',path:home}).catch(()=>null);setInterval(flushLogs,800);setInterval(pedirBoard,30000);setInterval(vigilar,30000);vencerOks();if(S.config.chatAparte)setTimeout(()=>chatAparte(true),800);setInterval(vencerOks,10*60e3);setInterval(planificar,60000);
   inKey='';dwKey='';sel=null;guardar();render();planificar();
 }
