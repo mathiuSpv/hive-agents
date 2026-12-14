@@ -220,6 +220,9 @@ details summary{cursor:pointer;font-size:13.5px;color:var(--mute)}
 #dwh button:hover{border-color:#fff}
 #dwh button.pri{background:var(--red);border-color:var(--red)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.eqp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--mute)}
+.eqm{font:inherit;font-size:12.5px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer}
+.eqm.yo{border-color:var(--run);font-weight:600}
 .pn{color:color-mix(in srgb,var(--pc) 55%,#fff)}
 .crew{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .cw{display:flex;gap:10px;align-items:flex-start;background:#161b20;border:1px solid #2c3339;border-radius:8px;padding:8px 10px}
@@ -499,7 +502,7 @@ function relp(f,t){const c=(t.worktree||proy(t.proyectoId).path||'').toLowerCase
 function cabecera(t){const p=proy(t.proyectoId);const c=col(t),i=PASOS.findIndex(q=>q[0]===c);const al=t.estado==='interrumpida'||(c==='esperando'&&escDe(t.id)?.nivel==='vos');
   const dedicado=t.rol&&t.rol!=='general';const ag=dedicado?roles.find(r=>r.n===t.rol):null;const mod=t.modelo||S.config.mEmp;
   return`<div class="dt"><h2><span class="pn" style="--pc:${pcol(t.proyectoId)}">${esc(p.nombre)}</span> - ${esc(t.titulo)}</h2><button class="x" data-a="cerrar" aria-label="Cerrar">×</button></div>${t.ticket||t.rama?`<div class="chips">${t.ticket?`<span class="chip">Ticket ${esc(t.ticket)}</span>`:''}${t.rama?`<span class="chip">${esc(t.rama)}</span>`:''}</div>`:''}
-  <div class="crew"><div class="cw"><i>${ICO.cpu}</i><div><span>Modelo desplegado</span><b>${esc(mod[0].toUpperCase()+mod.slice(1))}</b><small>${esc(t.modeloReal||(t.modelo?'Elegido para esta tarea':'Por defecto de Ajustes'))}</small></div></div><div class="cw"><i>${ICO.emp}</i><div><span>Agente</span><b>${esc(agente(t))}</b><small>${esc(dedicado?(ag?.d||'Agente de ~/.claude/agents'):'Claude Code estándar, sin agente especial')}</small></div></div></div><div class="bt">${acciones(t)}</div>
+  <div class="crew"><div class="cw"><i>${ICO.cpu}</i><div><span>Modelo desplegado</span><b>${esc(mod[0].toUpperCase()+mod.slice(1))}</b><small>${esc(t.modeloReal||(t.modelo?'Elegido para esta tarea':'Por defecto de Ajustes'))}</small></div></div><div class="cw"><i>${ICO.emp}</i><div><span>Agente</span><b>${esc(agente(t))}</b><small>${esc(dedicado?(ag?.d||'Agente de ~/.claude/agents'):'Claude Code estándar, sin agente especial')}</small></div></div></div>${equipoHtml(t)}<div class="bt">${acciones(t)}</div>
   <div class="steps">${PASOS.map(([k,n],j)=>`<div class="st${j<i?' ok':''}${j===i?' now'+(al?' al':''):''}">${j===i&&t.estado==='interrumpida'?'Interrumpida':j===i&&t.estado==='encola'?'En cola':n}</div>`).join('')}</div>`}
 
 function cadena(t){const x=escDe(t.id);const L=[t,...linaje(t)];const N=[...L.map((u,i)=>[u.nombre||'Empleado',i===0?(u.rol||'general'):i===1?'responsable':'coordina','emp']),['Vos','decisión final','vos']];const V=N.length-1;
@@ -654,7 +657,7 @@ function om(m){if(m.rol==='orq'&&m.estado==='ejecutada'&&!String(m.texto||'').tr
 
 function renderDrawer(){const t=sel&&tarea(sel);const dw=$('#dw');dw.hidden=!t;if(!t)$('#dws').hidden=true;$('#veil').hidden=!t&&!notifOpen;if(!t)return;
   const x=escDe(t.id);
-  const k=JSON.stringify([t.id,t.estado,t.error,t.sesion,t.rama,t.modelo,t.modeloReal,quitarArm,resOpen,x?.nivel,S.proyectos.length,roles.length]);
+  const k=JSON.stringify([t.id,t.estado,t.error,t.sesion,t.rama,t.modelo,t.modeloReal,quitarArm,resOpen,x?.nivel,S.proyectos.length,roles.length,equipoDe(t).map(u=>u.id+u.estado+u.nombre)]);
   if(k!==dwKey){dwKey=k;$('#dwh').innerHTML=cabecera(t)}
   const ok=!!t.sesion&&!['curso','encola'].includes(t.estado);
   $('#msg').disabled=!ok;$('#send').disabled=!ok;
@@ -685,6 +688,12 @@ const agente=t=>(t.nombre?t.nombre+' · ':'')+(t.rol||'general');
 const hijos=t=>S.tareas.filter(h=>h.jefeId===t.id);
 const jefeDe=t=>t?.jefeId?tarea(t.jefeId):null;
 function linaje(t){const L=[];let j=jefeDe(t),n=0;while(j&&n++<8){L.push(j);j=jefeDe(j)}return L}
+const estadoTxt=t=>t.estado==='interrumpida'?'Interrumpida':t.estado==='encola'?'En cola':(PASOS.find(q=>q[0]===col(t))||[,''])[1];
+function equipoDe(t){const j=jefeDe(t),lid=j||(hijos(t).length?t:null);return lid?[lid,...hijos(lid)]:[]}
+function notaEquipo(t){const M=equipoDe(t);if(!M.length)return'';const lid=M[0];
+  return`\n\n(Equipo de ${lid.nombre||'tu responsable'}, según GestOS ahora: ${M.slice(0,12).map(u=>`${u.id===t.id?'vos, ':''}${agente(u)}${u===lid?' (responsable)':''}: "${String(u.titulo).slice(0,90)}" [${estadoTxt(u).toLowerCase()}]`).join('; ')}. Si algo de lo que queda le toca a otro integrante, nombralo en vez de ofrecerte o de pedírselo a la persona.)`}
+function equipoHtml(t){const M=equipoDe(t);if(!M.length)return'';const lid=M[0];
+  return`<div class="eqp"><span>Equipo de ${esc(lid.nombre||'su responsable')}:</span>${M.map(u=>`<button type="button" class="eqm${u.id===t.id?' yo':''}" data-a="abrir" data-id="${esc(u.id)}" title="${esc((u.rol||'general')+': '+u.titulo)}">${esc(u.nombre||'Empleado')}${u===lid?' (responsable)':''} · ${esc(estadoTxt(u))}</button>`).join('')}</div>`}
 function bloques(s,tipo){const r=[],re=new RegExp('```'+tipo+'\\s*([\\s\\S]*?)```','gi');let m;while((m=re.exec(s||''))){try{r.push(JSON.parse(m[1]))}catch{}}return r}
 const sinBloques=s=>String(s||'').replace(/```(equipo|responder|subir|escalar|login|artifact|abrir)[\s\S]*?```/gi,'').trim();
 const EXT_VER=/\.(html?|pdf|md|txt|png|jpe?g|gif|svg|webp|docx?|xlsx?|pptx?|csv|json|log|drawio)$/i;
@@ -776,9 +785,10 @@ async function artifactParaChad(link){try{const p=await leerArtifact(link);const
   catch(e){chatSis('No pude leer el artifact '+link+': '+e.message);render()}}
 function aBandeja(j,k,s){(j.bandeja||(j.bandeja=[])).push({k,s,t:Date.now()})}
 function crearHijo(j,h){if(!h||hijos(j).length>=12)return null;const now=Date.now();
-  const t={id:uid(),nombre:nombrar(h.nombre),titulo:String(h.titulo||'Ayuda').trim().slice(0,140)||'Ayuda',detalle:String(h.detalle||''),proyectoId:j.proyectoId,rol:String(h.rol||'general').trim().slice(0,40)||'general',ticket:j.ticket||'',usarWt:false,worktree:j.worktree||null,rama:j.rama||null,modelo:MOD.includes(h.modelo)?h.modelo:'',prio:j.prio||'normal',estado:'encola',creada:now,act:now,colaT:now,origen:'equipo',jefeId:j.id};
+  const pide=String(h.nombre||'').trim(),persona=/^[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+( [A-ZÁÉÍÓÚÑ][a-záéíóúñü]+)?$/.test(pide);
+  const t={id:uid(),nombre:nombrar(persona?pide:''),...(pide&&!persona?{alias:pide.slice(0,40)}:{}),titulo:String(h.titulo||'Ayuda').trim().slice(0,140)||'Ayuda',detalle:String(h.detalle||''),proyectoId:j.proyectoId,rol:String(h.rol||'general').trim().slice(0,40)||'general',ticket:j.ticket||'',usarWt:false,worktree:j.worktree||null,rama:j.rama||null,modelo:MOD.includes(h.modelo)?h.modelo:'',prio:j.prio||'normal',estado:'encola',creada:now,act:now,colaT:now,origen:'equipo',jefeId:j.id};
   S.tareas.push(t);feed(j,'on','Sumó a '+agente(t)+': '+t.titulo);return t}
-const porNombre=(L,n)=>L.find(h=>(h.nombre||'').toLowerCase()===String(n||'').trim().toLowerCase());
+const porNombre=(L,n)=>{const q=String(n||'').trim().toLowerCase();return L.find(h=>(h.nombre||'').toLowerCase()===q)||L.find(h=>(h.alias||'').toLowerCase()===q)};
 function escDeJefe(t,id){id=String(id||'').trim();if(id.length<6)return null;return S.esc.find(x=>x.estado==='abierta'&&x.nivel==='jefe'&&x.con===t.id&&x.id.startsWith(id))}
 function pasarAJefe(x){const t=tarea(x.tareaId),j=tarea(x.con);if(!t)return;
   if(!j||['hecha','interrumpida'].includes(j.estado)){x.nivel='vos';x.con=null;chatEsc(x);avisar('Consulta para vos: '+x.pregunta);feed(t,'al','Necesita tu respuesta: '+x.pregunta);return}
@@ -838,7 +848,7 @@ GestOS le abre a la persona una ventana para iniciar sesión con esa cuenta, la 
 - Para APIs de Microsoft (Graph, Azure DevOps, SharePoint) preferí un token antes que el navegador: \`~/.gestos/bin/gx-token <recurso>\` devuelve un token de la sesión de la persona para https://graph.microsoft.com, 499b84ac-1321-427f-aa17-267ca6975798 (Azure DevOps) o https://<tenant>.sharepoint.com. Usalo en línea, sin mostrarlo ni guardarlo: curl -H "Authorization: Bearer $(~/.gestos/bin/gx-token https://graph.microsoft.com)" ... Si falla, pedí login.
 ${prof<2?`- Equipo: no hay jerarquía fija. Si tu trabajo se puede repartir en partes que avanzan en paralelo, o conviene sumar a alguien con otro rol (revisor, tester, documentador o el que haga falta), armá tu equipo terminando el turno con:
 \`\`\`equipo
-{"sumar": [{"nombre": "opcional", "rol": "rol libre, ej. revisor", "titulo": "su parte", "detalle": "instrucciones completas: qué hacer, qué archivos tocar y cuáles no", "modelo": "opcional: sonnet, opus o haiku"}], "mensajes": [{"a": "nombre", "texto": "..."}], "cerrar": ["nombre"]}
+{"sumar": [{"nombre": "opcional: nombre de persona, ej. Lara (si no, GestOS le pone uno)", "rol": "rol libre, ej. revisor", "titulo": "su parte", "detalle": "instrucciones completas: qué hacer, qué archivos tocar y cuáles no", "modelo": "opcional: sonnet, opus o haiku"}], "mensajes": [{"a": "nombre", "texto": "..."}], "cerrar": ["nombre"]}
 \`\`\`
 Si el rol coincide con un agente instalado se usa ese agente: ${roles.map(r=>r.n).join(', ')||'ninguno'}. Todos comparten tu carpeta de trabajo: repartí por archivos o módulos para que no se pisen. Sumá gente solo si ahorra tiempo de verdad; lo chico hacelo vos. Cuando alguien de tu equipo termina o pregunta, te llega como mensaje. Cada consulta trae un id: respondela con
 \`\`\`responder
@@ -865,7 +875,7 @@ async function iniciar(t){procs.set(t.id,null);const p=proy(t.proyectoId);const 
   const dirs=await dirsAdjuntos(prompt,t.worktree||p.path);
   t.mensaje=null;t.estado='curso';t.error=null;t.act=Date.now();
   const ctx={tools:{},by:{},den:[],final:null,init:false,nueva,t0:Date.now(),ult:Date.now(),sigs:[]};turnos.set(t.id,ctx);
-  try{procs.set(t.id,correr({cwd:t.worktree||p.path,a:args({nueva,sesion:t.sesion,modelo:t.modelo||S.config.mEmp,agente:roles.some(r=>r.n===t.rol)?t.rol:null,sistema:sisEmp(t),nombre:`${t.nombre?t.nombre+': ':''}${t.ticket?'#'+t.ticket+' ':''}${t.titulo}`.slice(0,60),modo:S.config.modo,permisos,mcp,dirs}),prompt,log:t.id,onEvent:o=>evEmp(t,o,ctx),onFin:r=>finEmp(t,ctx,r)}))}
+  try{procs.set(t.id,correr({cwd:t.worktree||p.path,a:args({nueva,sesion:t.sesion,modelo:t.modelo||S.config.mEmp,agente:roles.some(r=>r.n===t.rol)?t.rol:null,sistema:sisEmp(t),nombre:`${t.nombre?t.nombre+': ':''}${t.ticket?'#'+t.ticket+' ':''}${t.titulo}`.slice(0,60),modo:S.config.modo,permisos,mcp,dirs}),prompt:prompt+notaEquipo(t),log:t.id,onEvent:o=>evEmp(t,o,ctx),onFin:r=>finEmp(t,ctx,r)}))}
   catch(e){finEmp(t,ctx,{code:-1,err:e.message})}
   guardar();render()}
 function evEmp(t,o,ctx){ctx.ult=Date.now();if(o.type==='assistant')for(const b of o.message?.content||[])if(b.type==='tool_use'){ctx.sigs.push(resTool(b));if(ctx.sigs.length>30)ctx.sigs.shift()}if(o.type==='system'&&o.subtype==='init'){ctx.init=true;if(o.model)t.modeloReal=o.model}
