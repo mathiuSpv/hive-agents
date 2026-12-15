@@ -58,7 +58,7 @@
     os: { platform: async () => 'win32', arch: async () => 'x64', homedir: () => call('homedir') },
     shell: { openPath: p => call('openPath', p), showItemInFolder: p => call('showItem', p), trashItem: p => call('trash', p) },
     notification: { show: o => call('notify', String(o?.body ?? '')) },
-    idx: { sync: l => call('idxSync', l), rel: q => call('idxRel', q), refs: id => call('idxRefs', id) },
+    idx: { sync: l => call('idxSync', l), rel: q => call('idxRel', q), refs: id => call('idxRefs', id), dirs: id => call('idxDirs', id), uso: () => call('ultimoUso') },
     artifact: { leer: (link, exe) => call('artifact', link, exe) },
     browser: { launch: (exe, args) => call('launch', exe, args || []), procs: f => call('procs', f), kill: pid => call('killpid', pid), copiarPerfil: (src, dst) => call('perfilCopia', src, dst), estadoPerfil: dir => call('perfilEstado', dir) },
     tray: {

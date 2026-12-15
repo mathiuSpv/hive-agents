@@ -382,3 +382,80 @@ func (a *app) idxRefs(id string) ([][2]string, error) {
 	}
 	return out, nil
 }
+
+func (a *app) idxDirs(id string) ([]string, error) {
+	db, err := a.indice()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.Query(`SELECT ruta FROM archivos WHERE tarea_id=?`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	vistos, out := map[string]bool{}, []string{}
+	for rows.Next() {
+		var r string
+		if rows.Scan(&r) != nil {
+			continue
+		}
+		d := filepath.Dir(r)
+		for d != "" && !vistos[d] {
+			if _, err := os.Stat(d); err == nil {
+				vistos[d] = true
+				out = append(out, d)
+				break
+			}
+			p := filepath.Dir(d)
+			if p == d {
+				break
+			}
+			d = p
+		}
+	}
+	return out, nil
+}
+
+func (a *app) ultimoUso() (json.RawMessage, error) {
+	ents, err := os.ReadDir(filepath.Join(a.data, "logs"))
+	if err != nil {
+		return nil, err
+	}
+	type arch struct {
+		ruta string
+		mt   int64
+	}
+	var L []arch
+	for _, e := range ents {
+		if i, err := e.Info(); err == nil && !e.IsDir() {
+			L = append(L, arch{filepath.Join(a.data, "logs", e.Name()), i.ModTime().UnixNano()})
+		}
+	}
+	sort.Slice(L, func(i, j int) bool { return L[i].mt > L[j].mt })
+	for k := 0; k < len(L) && k < 8; k++ {
+		f, err := os.Open(L[k].ruta)
+		if err != nil {
+			continue
+		}
+		var ult json.RawMessage
+		sc := bufio.NewScanner(f)
+		sc.Buffer(make([]byte, 1<<20), 64<<20)
+		for sc.Scan() {
+			b := sc.Bytes()
+			if !strings.Contains(string(b[:min(len(b), 60)]), `"rate_limit_event"`) {
+				continue
+			}
+			var o struct {
+				Info json.RawMessage `json:"rate_limit_info"`
+			}
+			if json.Unmarshal(b, &o) == nil && len(o.Info) > 0 {
+				ult = o.Info
+			}
+		}
+		f.Close()
+		if ult != nil {
+			return ult, nil
+		}
+	}
+	return nil, nil
+}

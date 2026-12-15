@@ -110,13 +110,17 @@ func (a *app) ventanaChat(titulo string) bool {
 	for i := 0; i < 50; i++ {
 		h, _, _ := pFindWindow.Call(0, uintptr(unsafe.Pointer(u16(titulo))))
 		if h != 0 {
-			a.w.Dispatch(func() {
-				idVentana(h)
+			a.w.Dispatch(func() { idVentana(h) })
+			if iconoVentana == 0 && len(iconoPNG) > 0 {
+				iconoVentana, _, _ = pCreateIconFromRes.Call(uintptr(unsafe.Pointer(&iconoPNG[0])), uintptr(len(iconoPNG)), 1, 0x00030000, 0, 0, 0)
+			}
+			for _, espera := range []time.Duration{0, 500, 1500, 3000} {
+				time.Sleep(espera * time.Millisecond)
 				if iconoVentana != 0 {
 					pSendMessage.Call(h, wmSetIcon, 1, iconoVentana)
 					pSendMessage.Call(h, wmSetIcon, 0, iconoVentana)
 				}
-			})
+			}
 			return true
 		}
 		time.Sleep(100 * time.Millisecond)
