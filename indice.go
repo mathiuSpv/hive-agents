@@ -383,6 +383,26 @@ func (a *app) idxRefs(id string) ([][2]string, error) {
 	return out, nil
 }
 
+func (a *app) idxArch(id string) ([]string, error) {
+	db, err := a.indice()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.Query(`SELECT ruta FROM archivos WHERE tarea_id=?`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var r string
+		if rows.Scan(&r) == nil {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
 func (a *app) idxDirs(id string) ([]string, error) {
 	db, err := a.indice()
 	if err != nil {

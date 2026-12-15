@@ -138,6 +138,8 @@ func (a *app) despachar(m string, v []json.RawMessage) (any, error) {
 		return a.idxSync(arg[[]docIdx](v, 0))
 	case "ultimoUso":
 		return a.ultimoUso()
+	case "idxArch":
+		return a.idxArch(s(0))
 	case "idxDirs":
 		return a.idxDirs(s(0))
 	case "idxRefs":

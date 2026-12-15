@@ -1088,7 +1088,10 @@ async function pendGit(t){if(!t||t.jefeId)return null;const p=proy(t.proyectoId)
   const items=[],det=[];let rama='',remoto='';
   try{rama=await g(`git -C "${cwd}" rev-parse --abbrev-ref HEAD`)}catch{}
   try{remoto=await g(`git -C "${cwd}" remote get-url origin`)}catch{}
-  const sucios=(await g(`git -C "${cwd}" status --porcelain`).catch(()=>'')).split('\n').filter(Boolean).length;
+  const top=t.worktree?'':await g(`git -C "${cwd}" rev-parse --show-toplevel`).catch(()=>'');let mias=null;
+  if(!t.worktree){try{await D.idx?.sync([docIdx(t)]);mias=new Set((await D.idx.arch(t.id)||[]).map(r=>r.toLowerCase()))}catch{mias=new Set()}if(!mias.size)return{items:[],det:[],rama:'',cwd}}
+  const rutaDe=l=>{let r=l.slice(3).replace(/^"|"$/g,'');if(r.includes(' -> '))r=r.split(' -> ').pop();return(top+'/'+r).replace(/\//g,'\\').toLowerCase()};
+  const sucios=String((await D.childProcess.exec(`git -c core.quotepath=off -C "${cwd}" status --porcelain${mias?' -uall':''}`,{timeout:20000}).catch(()=>({}))).stdout||'').split(/\r?\n/).filter(Boolean).filter(l=>!mias||mias.has(rutaDe(l))).length;
   if(sucios){items.push('commitear');det.push(`${sucios} archivo${sucios>1?'s':''} sin commitear`)}
   const desde=new Date(t.creada||0).toISOString(),propios=Number(await g(`git -C "${cwd}" rev-list --count --since="${desde}" HEAD`).catch(()=>'0'))||0;
   if(remoto&&rama&&rama!=='HEAD'){let sinPush=null;try{sinPush=Number(await g(`git -C "${cwd}" rev-list --count @{u}..HEAD`))}catch{}
@@ -1144,12 +1147,12 @@ async function cargarRepos(t){REPOS.set(t.id,{t:Date.now(),L:REPOS.get(t.id)?.L|
   const p=proy(t.proyectoId),base=[t.worktree||p?.path].filter(Boolean);let ed=[];try{ed=(await D.idx?.dirs?.(t.id))||[]}catch{}
   const rutas=[...new Set([...base,...ed])].slice(0,12),L=[],vistos=new Set();
   for(const r of rutas){try{const top=(await g(`git -C "${r}" rev-parse --show-toplevel`)).replace(/\//g,'\\'),k=top.toLowerCase();if(!top||vistos.has(k))continue;vistos.add(k);
-    const rama=await g(`git -C "${r}" rev-parse --abbrev-ref HEAD`).catch(()=>'?');L.push({repo:top.replace(/[\\]+$/,'').split('\\').pop(),rama})}catch{}}
+    const rama=await g(`git -C "${r}" symbolic-ref --short -q HEAD`).catch(()=>'')||await g(`git -C "${r}" rev-parse --short HEAD`).catch(()=>'')||'?';L.push({repo:top.replace(/[\\]+$/,'').split('\\').pop(),rama})}catch{}}
   const ant=JSON.stringify(REPOS.get(t.id)?.L||[]);REPOS.set(t.id,{t:Date.now(),L});if(ant!==JSON.stringify(L)&&sel===t.id){dwKey='';render()}}
 function modalCred(t){const ag=roles.find(r=>r.n===t.rol);
   abrirDlg('cred',`<h2>🪪 ${esc(agente(t))}</h2><p class="credd">${esc(ag?.d||'Agente de ~/.claude/agents, sin descripción.')}</p>
   <div class="bt end"><button type="button" data-a="cerrarDlg">Cerrar</button></div>`)}
-function comiteHtml(t){const c=t.comite;if(!c||c.estado==='sin cambios')return'';return`<div class="eqp"><span>🐝 Comité (ronda ${c.ronda}): ${esc(COM_TXT[c.estado]||c.estado)}</span>${(c.votos||[]).map(v=>`<span class="eqm${v.aprueba===false?' no':''}" title="${esc(v.hallazgos.join('\n')||'Sin hallazgos')}">${esc(SECTORES[v.sector]?.[0]||v.sector)} ${v.aprueba===true?'✅':v.aprueba===false?'❌':'—'}</span>`).join('')}</div>`}
+function comiteHtml(t){const c=t.comite;if(!c||c.estado==='sin cambios'||c.estado==='aprobado')return'';return`<div class="eqp"><span>🐝 Comité (ronda ${c.ronda}): ${esc(COM_TXT[c.estado]||c.estado)}</span>${(c.votos||[]).map(v=>`<span class="eqm${v.aprueba===false?' no':''}" title="${esc(v.hallazgos.join('\n')||'Sin hallazgos')}">${esc(SECTORES[v.sector]?.[0]||v.sector)} ${v.aprueba===true?'✅':v.aprueba===false?'❌':'—'}</span>`).join('')}</div>`}
 function chatEsc(x){const t=tarea(x.tareaId);if(!t)return;const p=proy(t.proyectoId);
   const txt=x.tipo==='permiso'?'**'+agente(t)+'** necesita tu OK ('+p.nombre+' · '+t.titulo+') para:\n'+x.items.map(i=>'- '+descItem(i)).join('\n')+'\n\n¿Lo apruebo?'
     :(x.critica?'⚠️ **Crítica** ('+x.critica+') · ':'')+'**'+agente(t)+'** pregunta ('+p.nombre+' · '+t.titulo+'):\n'+x.pregunta+(x.opciones?.length?'\n\n'+x.opciones.map(o=>'- '+o).join('\n'):'')+(x.votos?.length?'\n\n'+txtVotos(x):'')+'\n\nRespondeme acá y se lo paso.';
