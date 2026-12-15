@@ -3,11 +3,8 @@
 package main
 
 import (
-	"bytes"
+	_ "embed"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
 	"os"
 	"syscall"
 	"unsafe"
@@ -154,22 +151,10 @@ func (a *app) ponerIcono(u string) bool {
 	return true
 }
 
-func iconoBase() []byte {
-	img := image.NewNRGBA(image.Rect(0, 0, 32, 32))
-	fondo, marca := color.NRGBA{0x1c, 0x1f, 0x24, 0xff}, color.NRGBA{0xf2, 0x5c, 0x2a, 0xff}
-	for y := 0; y < 32; y++ {
-		for x := 0; x < 32; x++ {
-			c := fondo
-			if dx, dy := x-16, y-16; dx*dx+dy*dy <= 64 {
-				c = marca
-			}
-			img.Set(x, y, c)
-		}
-	}
-	var b bytes.Buffer
-	_ = png.Encode(&b, img)
-	return icoDePNG(b.Bytes())
-}
+//go:embed assets/icon.png
+var iconoPNG []byte
+
+func iconoBase() []byte { return icoDePNG(iconoPNG) }
 
 func (a *app) trayListo() {
 	if ico, err := os.ReadFile(a.icoPath); err == nil {

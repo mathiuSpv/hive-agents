@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon.png" width="128" alt="AgentHive"></p>
+
 # AgentHive
 
 App de escritorio para Windows que reparte trabajo entre sesiones de Claude Code. Le hablás a un orquestador por chat y él crea tareas, las asigna a agentes y te trae solo lo que necesita tu decisión.
@@ -36,6 +38,7 @@ Todo queda en tu máquina, en `~/.gestos`: estado (`state.json`), logs de cada t
 - `sesiones.go`: sesiones de navegador compartidas con los agentes (copia local del perfil)
 - `lector/`, `pty/`: lectura de artifacts de claude.ai mediante una sesión interactiva oculta de Claude Code
 - `web/index.html`: interfaz y lógica del orquestador
+- `assets/icon.png`: ícono (también es el de respaldo de la bandeja)
 
 ## Licencia
 
