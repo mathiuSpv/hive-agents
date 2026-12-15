@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -24,8 +25,17 @@ import (
 const sinVentana = 0x08000000
 
 type proc struct {
-	cmd   *exec.Cmd
-	stdin io.WriteCloser
+	cmd    *exec.Cmd
+	stdin  io.WriteCloser
+	suelto atomic.Bool
+}
+
+type procInfo struct {
+	Pid    int    `json:"pid"`
+	Ppid   int    `json:"ppid"`
+	Nombre string `json:"nombre"`
+	Cmd    string `json:"cmd"`
+	T      int64  `json:"t"`
 }
 
 type entrada struct {
@@ -124,6 +134,12 @@ func (a *app) despachar(m string, v []json.RawMessage) (any, error) {
 			err = cerr
 		}
 		return nil, errno(err)
+	case "idxSync":
+		return a.idxSync(arg[[]docIdx](v, 0))
+	case "idxRefs":
+		return a.idxRefs(s(0))
+	case "idxRel":
+		return a.idxRel(arg[consultaIdx](v, 0))
 	case "readdir":
 		es, err := os.ReadDir(a.ruta(s(0)))
 		if err != nil {
@@ -182,6 +198,11 @@ func (a *app) despachar(m string, v []json.RawMessage) (any, error) {
 	case "kill":
 		a.matar(s(0))
 		return nil, nil
+	case "soltar":
+		a.soltar(s(0))
+		return nil, nil
+	case "arbol":
+		return arbolDe(arg[int](v, 0))
 	case "openPath":
 		return nil, oculto("cmd.exe", `cmd.exe /d /c start "" "`+a.ruta(s(0))+`"`).Start()
 	case "showItem":
@@ -215,6 +236,8 @@ func (a *app) despachar(m string, v []json.RawMessage) (any, error) {
 	case "hide":
 		a.ocultar()
 		return nil, nil
+	case "ventanaChat":
+		return a.ventanaChat(s(0)), nil
 	case "setIcon":
 		return map[string]bool{"written": a.ponerIcono(s(0))}, nil
 	case "tray":
@@ -288,21 +311,38 @@ func (a *app) lanzar(id, comando string, args []string, o opcExec) (any, error) 
 	if err != nil {
 		return nil, errno(err)
 	}
-	out, _ := c.StdoutPipe()
-	er, _ := c.StderrPipe()
-	if err := c.Start(); err != nil {
+	out, wOut, err := os.Pipe()
+	if err != nil {
 		return nil, errno(err)
 	}
+	er, wErr, err := os.Pipe()
+	if err != nil {
+		out.Close()
+		wOut.Close()
+		return nil, errno(err)
+	}
+	c.Stdout, c.Stderr = wOut, wErr
+	if err := c.Start(); err != nil {
+		out.Close()
+		wOut.Close()
+		er.Close()
+		wErr.Close()
+		return nil, errno(err)
+	}
+	wOut.Close()
+	wErr.Close()
 	a.mu.Lock()
 	a.procs[id] = &proc{cmd: c, stdin: in}
 	a.mu.Unlock()
 	fin := make(chan struct{}, 2)
-	leer := func(r io.Reader, tipo string) {
+	var cerrado atomic.Bool
+	leer := func(r io.ReadCloser, tipo string) {
+		defer r.Close()
 		buf := make([]byte, 32*1024)
 		var resto []byte
 		for {
 			n, err := r.Read(buf)
-			if n > 0 {
+			if n > 0 && !cerrado.Load() {
 				d := append(resto, buf[:n]...)
 				corte := finValido(d)
 				resto = append([]byte(nil), d[corte:]...)
@@ -311,7 +351,7 @@ func (a *app) lanzar(id, comando string, args []string, o opcExec) (any, error) 
 				}
 			}
 			if err != nil {
-				if len(resto) > 0 {
+				if len(resto) > 0 && !cerrado.Load() {
 					a.emitir(id, tipo, string(resto))
 				}
 				fin <- struct{}{}
@@ -322,16 +362,23 @@ func (a *app) lanzar(id, comando string, args []string, o opcExec) (any, error) 
 	go leer(out, "stdout")
 	go leer(er, "stderr")
 	go func() {
-		<-fin
-		<-fin
-		err := c.Wait()
-		code := 0
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
-			code = ee.ExitCode()
-		} else if err != nil {
-			code = -1
+		st, err := c.Process.Wait()
+		code := -1
+		if err == nil {
+			code = st.ExitCode()
 		}
+		espera := time.NewTimer(3 * time.Second)
+		for quedan := 2; quedan > 0; {
+			select {
+			case <-fin:
+				quedan--
+			case <-espera.C:
+				quedan = 0
+			}
+		}
+		espera.Stop()
+		cerrado.Store(true)
+		_ = in.Close()
 		a.mu.Lock()
 		delete(a.procs, id)
 		a.mu.Unlock()
@@ -384,9 +431,62 @@ func (a *app) matar(id string) {
 	a.mu.Lock()
 	p := a.procs[id]
 	a.mu.Unlock()
-	if p != nil && p.cmd.Process != nil {
-		matarArbol(p.cmd.Process.Pid)
+	if p == nil || p.cmd.Process == nil {
+		return
 	}
+	if p.suelto.Load() {
+		_ = p.cmd.Process.Kill()
+		return
+	}
+	matarArbol(p.cmd.Process.Pid)
+}
+
+func (a *app) soltar(id string) {
+	a.mu.Lock()
+	p := a.procs[id]
+	a.mu.Unlock()
+	if p != nil {
+		p.suelto.Store(true)
+	}
+}
+
+const scriptArbol = `@(Get-CimInstance Win32_Process | ForEach-Object { [pscustomobject]@{ pid = [int]$_.ProcessId; ppid = [int]$_.ParentProcessId; nombre = $_.Name; cmd = $_.CommandLine; t = $(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { 0 }) } }) | ConvertTo-Json -Compress`
+
+func arbolDe(raiz int) ([]procInfo, error) {
+	if raiz <= 0 {
+		return nil, fmt.Errorf("EINVAL: pid inválido")
+	}
+	enc := base64.StdEncoding.EncodeToString(utf16le(scriptArbol))
+	out, err := oculto("powershell.exe", "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand "+enc).Output()
+	if err != nil {
+		return nil, errno(err)
+	}
+	var todos []procInfo
+	if err := json.Unmarshal(bytes.TrimSpace(out), &todos); err != nil {
+		return nil, errno(err)
+	}
+	porPid := map[int]procInfo{}
+	hijos := map[int][]procInfo{}
+	for _, p := range todos {
+		porPid[p.Pid] = p
+		if p.Pid != p.Ppid {
+			hijos[p.Ppid] = append(hijos[p.Ppid], p)
+		}
+	}
+	res := []procInfo{}
+	visto := map[int]bool{raiz: true}
+	for cola := []int{raiz}; len(cola) > 0; cola = cola[1:] {
+		padre := porPid[cola[0]]
+		for _, h := range hijos[cola[0]] {
+			if visto[h.Pid] || (padre.T > 0 && h.T > 0 && h.T < padre.T) {
+				continue
+			}
+			visto[h.Pid] = true
+			res = append(res, h)
+			cola = append(cola, h.Pid)
+		}
+	}
+	return res, nil
 }
 
 func (a *app) matarTodo() {
@@ -403,7 +503,7 @@ func (a *app) matarTodo() {
 
 const scriptAviso = `[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
 $t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
-$x = $t.GetElementsByTagName('text'); $x.Item(0).AppendChild($t.CreateTextNode('AgentHive')) > $null; $x.Item(1).AppendChild($t.CreateTextNode($env:GX_MSG)) > $null
+$x = $t.GetElementsByTagName('text'); $x.Item(0).AppendChild($t.CreateTextNode('HiveAgents')) > $null; $x.Item(1).AppendChild($t.CreateTextNode($env:GX_MSG)) > $null
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($t))`
 
 const scriptProcs = `$f = $env:GX_F.ToLower().Replace('/', '')

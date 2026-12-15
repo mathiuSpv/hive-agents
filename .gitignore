@@ -1,3 +1,6 @@
 *.exe
 *.exe~
-*.syso
+rsrc_windows_386.syso
+*.db
+*.db-shm
+*.db-wal

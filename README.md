@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/icon.png" width="128" alt="AgentHive"></p>
+<p align="center"><img src="assets/icon.png" width="128" alt="HiveAgents"></p>
 
-# AgentHive
+# HiveAgents
 
 App de escritorio para Windows que reparte trabajo entre sesiones de Claude Code. Le hablás a un orquestador por chat y él crea tareas, las asigna a agentes y te trae solo lo que necesita tu decisión.
 
@@ -23,18 +23,25 @@ Cada agente es un proceso `claude -p` que corre en la carpeta de su proyecto.
 ## Compilar
 
 ```
-go build -ldflags "-H windowsgui -s -w" -o AgentHive.exe .
+go build -ldflags "-H windowsgui -s -w" -o HiveAgents.exe .
+```
+
+El ícono del ejecutable sale de `rsrc_windows_amd64.syso`. Si cambiás `assets/icon.png`, regeneralo con:
+
+```
+go run github.com/tc-hib/go-winres@latest simply --icon assets/icon.png --manifest none --product-name HiveAgents --file-description HiveAgents
 ```
 
 ## Datos
 
-Todo queda en tu máquina, en `~/.gestos`: estado (`state.json`), logs de cada tarea y configuración. La interfaz se sirve solo en `127.0.0.1`.
+Todo queda en tu máquina, en `~/.gestos`: estado (`state.json`), logs de cada tarea, configuración e índice del historial (`indice.db`). La interfaz se sirve solo en `127.0.0.1`.
 
 ## Estructura
 
 - `main.go`, `win.go`: ventana WebView2, bandeja del sistema e instancia única
 - `bridge.go`, `shim.js`: puente entre la página y Windows (archivos, procesos, notificaciones)
 - `drop.go`: rutas reales de archivos arrastrados o pegados
+- `indice.go`: índice local del historial (SQLite con texto completo) para relacionar tareas y proyectos
 - `sesiones.go`: sesiones de navegador compartidas con los agentes (copia local del perfil)
 - `lector/`, `pty/`: lectura de artifacts de claude.ai mediante una sesión interactiva oculta de Claude Code
 - `web/index.html`: interfaz y lógica del orquestador

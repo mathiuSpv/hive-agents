@@ -109,7 +109,7 @@ func procVentana(h, msg, wp, lp uintptr) uintptr {
 			if quedar {
 				pShowWindow.Call(h, swHide)
 				if avisar {
-					go a.avisar("AgentHive sigue en la bandeja y los empleados siguen trabajando. Para cerrarlo del todo: clic derecho en el ícono y Salir.")
+					go a.avisar("HiveAgents sigue en la bandeja y los empleados siguen trabajando. Para cerrarlo del todo: clic derecho en el ícono y Salir.")
 				}
 				return 0
 			}
@@ -144,6 +144,7 @@ func (a *app) ponerIcono(u string) bool {
 	if h == 0 {
 		return false
 	}
+	iconoVentana = h
 	a.w.Dispatch(func() {
 		pSendMessage.Call(a.hwnd, wmSetIcon, 1, h)
 		pSendMessage.Call(a.hwnd, wmSetIcon, 0, h)
@@ -162,12 +163,12 @@ func (a *app) trayListo() {
 	} else {
 		systray.SetIcon(iconoBase())
 	}
-	systray.SetTooltip("AgentHive")
+	systray.SetTooltip("HiveAgents")
 	systray.SetOnTapped(a.mostrar)
 	a.mu.Lock()
 	a.trayOK = true
 	a.mu.Unlock()
-	a.ponerTray("", "AgentHive", []itemTray{{Label: "Mostrar AgentHive", Enabled: true}})
+	a.ponerTray("", "HiveAgents", []itemTray{{Label: "Mostrar HiveAgents", Enabled: true}})
 }
 
 func (a *app) ponerTray(icono, tip string, items []itemTray) {
@@ -196,7 +197,7 @@ func (a *app) ponerTray(icono, tip string, items []itemTray) {
 		i := i
 		go func() {
 			for range mi.ClickedCh {
-				if len(items) == 1 && items[0].Label == "Mostrar AgentHive" && i == 0 && icono == "" {
+				if len(items) == 1 && items[0].Label == "Mostrar HiveAgents" && i == 0 && icono == "" {
 					a.mostrar()
 					continue
 				}
@@ -205,7 +206,7 @@ func (a *app) ponerTray(icono, tip string, items []itemTray) {
 		}()
 	}
 	systray.AddSeparator()
-	salir := systray.AddMenuItem("Salir de AgentHive", "")
+	salir := systray.AddMenuItem("Salir de HiveAgents", "")
 	go func() {
 		for range salir.ClickedCh {
 			a.salir()

@@ -1,7 +1,7 @@
 /*
-  Puente JS de AgentHive: expone window.claude.use('desktop') con la misma forma que la API de apps de escritorio,
+  Puente JS de HiveAgents: expone window.claude.use('desktop') con la misma forma que la API de apps de escritorio,
   respaldada por el proceso Go (gx_call para llamadas, __gx.done/__gx.ev/__gx.tray para respuestas y eventos).
-  Lo inyecta main.go antes de cargar la página; la página no necesita cambios para correr dentro de AgentHive.
+  Lo inyecta main.go antes de cargar la página; la página no necesita cambios para correr dentro de HiveAgents.
 */
 (() => {
   const pend = new Map(), handlers = {}, trayClicks = [];
@@ -35,14 +35,15 @@
       stderr: { on: (e, f) => on('stderr', f) },
       stdin: { write: d => st.then(() => call('stdin', id, d, false)), end: () => st.then(() => call('stdin', id, '', true)) },
       on: (e, f) => on(e, f),
-      kill: () => st.then(() => call('kill', id))
+      kill: () => st.then(() => call('kill', id)),
+      soltar: () => st.then(() => call('soltar', id))
     };
   }
   const D = Object.freeze({
     window: {
       show: () => call('show'), hide: () => call('hide')
     },
-    app: { dock: { setIcon: u => call('setIcon', u) } },
+    app: { dock: { setIcon: u => call('setIcon', u) }, ventanaChat: t => call('ventanaChat', t) },
     fs: {
       readFile: (p, e) => call('readFile', p, e || 'utf8'),
       writeFile: (p, d, e) => call('writeFile', p, d, e || 'utf8'),
@@ -53,9 +54,11 @@
       rename: (a, b) => call('rename', a, b), copyFile: (a, b) => call('copyFile', a, b), realpath: p => call('realpath', p)
     },
     childProcess: { exec: (c, o) => call('exec', c, o || {}), spawn },
+    proc: { arbol: pid => call('arbol', pid) },
     os: { platform: async () => 'win32', arch: async () => 'x64', homedir: () => call('homedir') },
     shell: { openPath: p => call('openPath', p), showItemInFolder: p => call('showItem', p), trashItem: p => call('trash', p) },
     notification: { show: o => call('notify', String(o?.body ?? '')) },
+    idx: { sync: l => call('idxSync', l), rel: q => call('idxRel', q), refs: id => call('idxRefs', id) },
     artifact: { leer: (link, exe) => call('artifact', link, exe) },
     browser: { launch: (exe, args) => call('launch', exe, args || []), procs: f => call('procs', f), kill: pid => call('killpid', pid), copiarPerfil: (src, dst) => call('perfilCopia', src, dst), estadoPerfil: dir => call('perfilEstado', dir) },
     tray: {

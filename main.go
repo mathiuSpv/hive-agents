@@ -1,6 +1,6 @@
-// AgentHive: app de escritorio para Windows que muestra el tablero (web/index.html) en una ventana WebView2
+// HiveAgents: app de escritorio para Windows que muestra el tablero (web/index.html) en una ventana WebView2
 // y le da acceso a archivos y procesos locales a través de shim.js. Queda en la bandeja al cerrar la ventana.
-// Compilar: go build -ldflags "-H windowsgui -s -w" -o AgentHive.exe .   Estado y logs: ~/.gestos.
+// Compilar: go build -ldflags "-H windowsgui -s -w" -o HiveAgents.exe .   Estado y logs: ~/.gestos.
 package main
 
 import (
@@ -48,30 +48,33 @@ func main() {
 	data := filepath.Join(home, ".gestos")
 	_ = os.MkdirAll(data, 0o755)
 	nitido()
+	idProceso()
 	ancho, alto := tamanoInicial(1440, 900)
 
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
 		DataPath:  filepath.Join(data, "webview"),
 		WindowOptions: webview2.WindowOptions{
-			Title:  "AgentHive",
+			Title:  "HiveAgents",
 			Width:  ancho,
 			Height: alto,
 			Center: true,
 		},
 	})
 	if w == nil {
-		mensaje("AgentHive", "No se pudo abrir la ventana: falta el runtime de Microsoft Edge WebView2.")
+		mensaje("HiveAgents", "No se pudo abrir la ventana: falta el runtime de Microsoft Edge WebView2.")
 		return
 	}
 	a := &app{w: w, home: home, data: data, procs: map[string]*proc{}, icoPath: filepath.Join(data, "gestos.ico")}
 	a.hwnd = uintptr(w.Window())
 	a.engancharVentana()
 	a.engancharDrop()
+	idVentana(a.hwnd)
+	idAccesos()
 
 	w.Init(shim)
 	if err := w.Bind("gx_call", a.call); err != nil {
-		mensaje("AgentHive", "No se pudo preparar el puente: "+err.Error())
+		mensaje("HiveAgents", "No se pudo preparar el puente: "+err.Error())
 		return
 	}
 
@@ -80,7 +83,7 @@ func main() {
 
 	url, err := servirPagina()
 	if err != nil {
-		mensaje("AgentHive", "No se pudo preparar la página: "+err.Error())
+		mensaje("HiveAgents", "No se pudo preparar la página: "+err.Error())
 		return
 	}
 	w.Navigate(url)
