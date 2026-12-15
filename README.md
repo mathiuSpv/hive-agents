@@ -2,51 +2,59 @@
 
 # HiveAgents
 
-App de escritorio para Windows que reparte trabajo entre sesiones de Claude Code. Le hablás a un orquestador por chat y él crea tareas, las asigna a agentes y te trae solo lo que necesita tu decisión.
+Windows desktop app that splits work across Claude Code sessions. You talk to an orchestrator over chat, and it creates tasks, assigns them to agents and brings you only what needs your decision.
 
-## Cómo funciona
+## How it works
 
-- **Orquestador:** traduce lo que pedís en acciones sobre el tablero.
-- **Ephemeral tasks:** pedidos de un solo paso que no cambian nada (leer un ticket, buscar algo, definir un criterio). Corren enseguida, no van al tablero y la respuesta vuelve al chat.
-- **Tasks:** trabajo de varios pasos que edita archivos. Van al tablero, su agente puede armar un equipo en paralelo y, al terminar, pasan por el comité de aprobación.
-- **Comité de aprobación:** agentes por sector (seguridad, calidad de código, funcional y otros opcionales) revisan los cambios en paralelo. Si piden cambios, el trabajo vuelve al agente antes de llegarte.
-- **Consultas:** cada agente escala a su responsable, a un panel que vota las dudas técnicas o al orquestador. Las consultas críticas (producción, datos, credenciales, publicar, alcance, costos) van directo a vos.
+- **Orchestrator:** turns what you ask for into actions on the board.
+- **Ephemeral tasks:** single-step requests that change nothing (reading a ticket, looking something up, defining a criterion). They run right away, stay off the board, and the answer comes back to the chat.
+- **Tasks:** multi-step work that edits files. They go on the board, their agent can put together a team that works in parallel and, when finished, they go through the approval committee.
+- **Approval committee:** agents for each area (security, code quality, functional and other optional ones) review the changes in parallel. If they request changes, the work goes back to the agent before it reaches you.
+- **Questions:** each agent escalates to its lead, to a panel that votes on technical questions, or to the orchestrator. Critical questions (production, data, credentials, publishing, scope, costs) go straight to you.
 
-Cada agente es un proceso `claude -p` que corre en la carpeta de su proyecto.
+Each agent is a `claude -p` process running in its project's folder.
 
-## Requisitos
+## Requirements
 
-- Windows 10 u 11 con el runtime de Microsoft Edge WebView2
-- [Claude Code](https://docs.anthropic.com/claude-code) instalado y con sesión iniciada
-- Go (para compilar)
+- Windows 10 or 11 with the Microsoft Edge WebView2 runtime
+- [Claude Code](https://docs.anthropic.com/claude-code) installed and signed in
+- Go (only to build from source)
 
-## Compilar
+`HiveAgents.exe` is self-contained: the interface and the icon are embedded, so it runs on its own without the source code.
+
+## Build
 
 ```
-go build -ldflags "-H windowsgui -s -w" -o HiveAgents.exe .
+go build -trimpath -ldflags "-H windowsgui -s -w" -o HiveAgents.exe .
 ```
 
-El ícono del ejecutable sale de `rsrc_windows_amd64.syso`. Si cambiás `assets/icon.png`, regeneralo con:
+To build it from Linux, macOS or WSL, set the target first:
+
+```
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o HiveAgents.exe .
+```
+
+The executable's icon comes from `rsrc_windows_amd64.syso`. If you change `assets/icon.png`, regenerate it with:
 
 ```
 go run github.com/tc-hib/go-winres@latest simply --icon assets/icon.png --manifest none --product-name HiveAgents --file-description HiveAgents --copyright "© 2026 Matias Ignacio Pomareda Vasquez" --product-version 0.1.0 --file-version 0.1.0
 ```
 
-## Datos
+## Data
 
-Todo queda en tu máquina, en `~/.gestos`: estado (`state.json`), logs de cada tarea, configuración e índice del historial (`indice.db`). La interfaz se sirve solo en `127.0.0.1`.
+Everything stays on your machine, in `~/.gestos`: state (`state.json`), logs for each task, settings and the history index (`indice.db`). The interface is served only on `127.0.0.1`.
 
-## Estructura
+## Structure
 
-- `main.go`, `win.go`: ventana WebView2, bandeja del sistema e instancia única
-- `bridge.go`, `shim.js`: puente entre la página y Windows (archivos, procesos, notificaciones)
-- `drop.go`: rutas reales de archivos arrastrados o pegados
-- `indice.go`: índice local del historial (SQLite con texto completo) para relacionar tareas y proyectos
-- `sesiones.go`: sesiones de navegador compartidas con los agentes (copia local del perfil)
-- `lector/`, `pty/`: lectura de artifacts de claude.ai mediante una sesión interactiva oculta de Claude Code
-- `web/index.html`: interfaz y lógica del orquestador
-- `assets/icon.png`: ícono (también es el de respaldo de la bandeja)
+- `main.go`, `win.go`: WebView2 window, system tray and single instance
+- `bridge.go`, `shim.js`: bridge between the page and Windows (files, processes, notifications)
+- `drop.go`: real paths of dropped or pasted files
+- `indice.go`: local history index (SQLite with full-text search) used to relate tasks and projects
+- `sesiones.go`: browser sessions shared with the agents (local copy of the profile)
+- `lector/`, `pty/`: reading claude.ai artifacts through a hidden interactive Claude Code session
+- `web/index.html`: interface and orchestrator logic
+- `assets/icon.png`: icon (also the tray's fallback icon)
 
-## Licencia
+## License
 
-MIT © 2026 Matias Ignacio Pomareda Vasquez. El ícono es un diseño propio.
+MIT © 2026 Matias Ignacio Pomareda Vasquez. The icon is an original design.
