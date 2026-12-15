@@ -29,7 +29,7 @@ go build -ldflags "-H windowsgui -s -w" -o HiveAgents.exe .
 El ícono del ejecutable sale de `rsrc_windows_amd64.syso`. Si cambiás `assets/icon.png`, regeneralo con:
 
 ```
-go run github.com/tc-hib/go-winres@latest simply --icon assets/icon.png --manifest none --product-name HiveAgents --file-description HiveAgents
+go run github.com/tc-hib/go-winres@latest simply --icon assets/icon.png --manifest none --product-name HiveAgents --file-description HiveAgents --copyright "© 2026 Matias Ignacio Pomareda Vasquez" --product-version 0.1.0 --file-version 0.1.0
 ```
 
 ## Datos
@@ -49,4 +49,4 @@ Todo queda en tu máquina, en `~/.gestos`: estado (`state.json`), logs de cada t
 
 ## Licencia
 
-MIT. El ícono es un diseño propio.
+MIT © 2026 Matias Ignacio Pomareda Vasquez. El ícono es un diseño propio.
