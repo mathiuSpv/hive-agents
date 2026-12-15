@@ -1,7 +1,7 @@
 /*
-  Puente JS de GestOS: expone window.claude.use('desktop') con la misma forma que la API de apps de escritorio,
+  Puente JS de AgentHive: expone window.claude.use('desktop') con la misma forma que la API de apps de escritorio,
   respaldada por el proceso Go (gx_call para llamadas, __gx.done/__gx.ev/__gx.tray para respuestas y eventos).
-  Lo inyecta main.go antes de cargar la página; la página no necesita cambios para correr dentro de GestOS.
+  Lo inyecta main.go antes de cargar la página; la página no necesita cambios para correr dentro de AgentHive.
 */
 (() => {
   const pend = new Map(), handlers = {}, trayClicks = [];

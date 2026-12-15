@@ -1,4 +1,4 @@
-// Lector de artifacts: claude -p no carga el servidor de artifacts, así que GestOS abre una sesión
+// Lector de artifacts: claude -p no carga el servidor de artifacts, así que AgentHive abre una sesión
 // interactiva de claude en una pseudoconsola oculta, le pide read_artifact y saca el documento del
 // registro de esa sesión. Uso: path, err := lector.Leer(home, "<link o id>", "<claude.exe>") deja ~/.gestos/artifacts/<id>.html.
 package lector

@@ -112,7 +112,7 @@ func procVentana(h, msg, wp, lp uintptr) uintptr {
 			if quedar {
 				pShowWindow.Call(h, swHide)
 				if avisar {
-					go a.avisar("GestOS sigue en la bandeja y los empleados siguen trabajando. Para cerrarlo del todo: clic derecho en el ícono y Salir.")
+					go a.avisar("AgentHive sigue en la bandeja y los empleados siguen trabajando. Para cerrarlo del todo: clic derecho en el ícono y Salir.")
 				}
 				return 0
 			}
@@ -177,12 +177,12 @@ func (a *app) trayListo() {
 	} else {
 		systray.SetIcon(iconoBase())
 	}
-	systray.SetTooltip("GestOS")
+	systray.SetTooltip("AgentHive")
 	systray.SetOnTapped(a.mostrar)
 	a.mu.Lock()
 	a.trayOK = true
 	a.mu.Unlock()
-	a.ponerTray("", "GestOS", []itemTray{{Label: "Mostrar GestOS", Enabled: true}})
+	a.ponerTray("", "AgentHive", []itemTray{{Label: "Mostrar AgentHive", Enabled: true}})
 }
 
 func (a *app) ponerTray(icono, tip string, items []itemTray) {
@@ -211,7 +211,7 @@ func (a *app) ponerTray(icono, tip string, items []itemTray) {
 		i := i
 		go func() {
 			for range mi.ClickedCh {
-				if len(items) == 1 && items[0].Label == "Mostrar GestOS" && i == 0 && icono == "" {
+				if len(items) == 1 && items[0].Label == "Mostrar AgentHive" && i == 0 && icono == "" {
 					a.mostrar()
 					continue
 				}
@@ -220,7 +220,7 @@ func (a *app) ponerTray(icono, tip string, items []itemTray) {
 		}()
 	}
 	systray.AddSeparator()
-	salir := systray.AddMenuItem("Salir de GestOS", "")
+	salir := systray.AddMenuItem("Salir de AgentHive", "")
 	go func() {
 		for range salir.ClickedCh {
 			a.salir()

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  GestOS: tablero de escritorio que reparte tareas entre sesiones de Claude Code ("empleados").
-  Uso: la sirve GestOS.exe en su ventana (ver main.go y shim.js); todo se pide por chat a EL CHAD, el orquestador.
+  AgentHive: tablero de escritorio que reparte tareas entre sesiones de Claude Code ("empleados").
+  Uso: la sirve AgentHive.exe en su ventana (ver main.go y shim.js); todo se pide por chat a EL CHAD, el orquestador.
   Cada tarea corre `claude -p` en la carpeta de su proyecto; su agente es responsable y puede sumar equipo.
   Las consultas suben por los responsables hasta la persona; permisos y pedidos llegan al chat y a notificaciones. Estado y logs en ~/.gestos.
   Si la app se cierra, lo que estaba corriendo queda interrumpido y se reanuda con su sesión.
@@ -11,7 +11,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GestOS</title>
+<title>AgentHive</title>
 <meta name="claude:search" content="App de escritorio para coordinar sesiones de Claude Code como un equipo de empleados. Cada tarea se asigna a un rol y corre en su proyecto; cada responsable arma su equipo y las consultas suben por los responsables hasta la persona, que responde en el chat; EL CHAD, el orquestador, recibe pedidos en texto y los convierte en tareas. Tablero kanban con columnas de estado y medidor de uso del plan, en gris acero con acento rojo, como un panel de sala de control.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -223,6 +223,7 @@ details summary{cursor:pointer;font-size:13.5px;color:var(--mute)}
 .eqp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--mute)}
 .eqm{font:inherit;font-size:12.5px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer}
 .eqm.yo{border-color:var(--run);font-weight:600}
+.eqm.no{border-color:var(--red)}
 .pn{color:color-mix(in srgb,var(--pc) 55%,#fff)}
 .crew{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .cw{display:flex;gap:10px;align-items:flex-start;background:#161b20;border:1px solid #2c3339;border-radius:8px;padding:8px 10px}
@@ -344,7 +345,7 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img id="logo" alt="">GestOS</div>
+  <div class="brand"><img id="logo" alt="">AgentHive</div>
   <div id="ro"></div>
   <div class="acts"><button data-a="notif" id="notb" class="ico" title="Notificaciones" aria-label="Notificaciones">🔔</button><button data-a="ajustes" class="ico" title="Ajustes" aria-label="Ajustes">⚙️</button></div>
 </header>
@@ -380,7 +381,7 @@ const escId=id=>S.esc.find(x=>x.id===id);
 const escDe=id=>S.esc.find(x=>x.tareaId===id&&x.estado==='abierta');
 const proy=id=>S.proyectos.find(p=>p.id===id)||{id:'',nombre:'(sin proyecto)',path:home};
 const tk=t=>t.ticket?` (ticket ${t.ticket})`:'';
-const NIVEL={vos:'Vos',chad:'EL CHAD',panel:'Panel',gestos:'GestOS'},nomNivel=(n,quien)=>n==='jefe'?(quien||'Responsable'):NIVEL[n]||n;
+const NIVEL={vos:'Vos',chad:'EL CHAD',panel:'Panel',gestos:'AgentHive'},nomNivel=(n,quien)=>n==='jefe'?(quien||'Responsable'):NIVEL[n]||n;
 const quienEsc=x=>x.nivel==='vos'?'Espera tu respuesta':x.nivel==='chad'?'Con EL CHAD':x.nivel==='panel'?'Con el panel':'Con '+(tarea(x.con)?.nombre||'su responsable');
 const isRes=o=>o.type==='result'||('total_cost_usd' in o&&'duration_api_ms' in o);
 const descItem=i=>`${i.tool}: ${i.input?.command||i.input?.file_path||i.input?.url||JSON.stringify(i.input||{}).slice(0,200)}`;
@@ -392,7 +393,11 @@ function rel(ts){if(!ts)return'';const m=Math.round((Date.now()-ts)/6e4);if(m<1)
 let tt;function toast(s){const el=$('#toast');el.textContent=s;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,4500)}
 function avisar(s){if(D)D.notification.show({body:s.slice(0,300)}).catch(()=>{})}
 
-function icono(n,alarma=true){const c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');g.fillStyle='#0b0d0f';g.beginPath();g.roundRect(0,0,n,n,n*.2);g.fill();[.5,.34,.42].forEach((h,i)=>{g.fillStyle='#d5dbe0';g.beginPath();g.roundRect(n*(.17+i*.23),n*(.82-h),n*.16,n*h,n*.04);g.fill()});if(alarma){g.fillStyle='#e8251a';g.beginPath();g.arc(n*.79,n*.22,n*.12,0,7);g.fill()}return c.toDataURL('image/png')}
+const ABEJA=['................','................','.C.C.C..........','.CRCRC...WWW....','.CCCCC..WwwWW...','.KKKKK.WwwwwWW..','KYYYYYKWwwwwWW..','KYEKYYYKWwwWW...','KYKKYYYKKKKKKK..','KYYYYYKOYKOYKOK.','.KYYYKOYYKOYKOYK','..KKKKOYYKOYKOYK','.....KOYYKOYKOK.','......KKKKKKKK..','......K.K..K.K..','................'];
+const ABEJA_C={K:'#1a1208',Y:'#f5b81c',O:'#d98a0b',W:'#d6ecff',w:'#96c4f0',C:'#ffd640',R:'#e8251a',E:'#ffffff'};
+function icono(n,alarma=true){const c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');g.fillStyle='#343e48';g.beginPath();g.roundRect(0,0,n,n,n*.2);g.fill();const q=n/16;
+  ABEJA.forEach((r,y)=>[...r].forEach((k,x)=>{if(!ABEJA_C[k])return;g.fillStyle=ABEJA_C[k];g.fillRect(Math.floor(x*q),Math.floor(y*q),Math.ceil(q),Math.ceil(q))}));
+  if(alarma){g.fillStyle='#e8251a';g.beginPath();g.arc(n*.84,n*.16,n*.13,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=Math.max(1,n*.03);g.stroke()}return c.toDataURL('image/png')}
 
 function col(t){const e=t.estado;if(e==='hecha'||e==='revisar'||e==='esperando')return e;if(e==='curso'||e==='interrumpida'||(e==='encola'&&t.sesion))return'trabajando';return'porhacer'}
 function badge(t){
@@ -407,7 +412,7 @@ const pcol=id=>{const i=S.proyectos.findIndex(p=>p.id===id);return i<0?'#7d8891'
 const CC={porhacer:'var(--mute)',trabajando:'var(--run)',esperando:'var(--red)',revisar:'var(--ink)',hecha:'var(--line)'};
 let fp=null;
 function card(t){const p=proy(t.proyectoId);const v=vivos.get(t.id);const ult=t.estado==='curso'&&v?.length?v[v.length-1]:null;
-  return`<button class="card${sel===t.id?' on':''}" style="--pc:${pcol(t.proyectoId)}" data-a="abrir" data-id="${esc(t.id)}"><span class="cp"><span>${esc(p.nombre)}</span><time>${rel(t.act||t.creada)}</time></span><span class="ct">${esc(t.titulo)}</span><span class="cf"><span class="ag" title="Agente">${ICO.emp}${esc(agente(t))}${t.jefeId?` <small>↳ ${esc(jefeDe(t)?.nombre||"equipo")}</small>`:""}${hijos(t).length?` <small>👥 ${hijos(t).length}</small>`:""}${t.prio==="alta"?" <small>⬆ alta</small>":t.prio==="baja"?" <small>⬇ baja</small>":""}${t.estado==="encola"&&t.frena?` <small>⏸ ${t.frena==="uso"?"frenada por uso":"espera lugar"}</small>`:""}</span>${t.ticket?`<span class="tg">#${esc(t.ticket)}</span>`:''}${badge(t)}</span>${ult?`<span class="cl">${ICO[ult.k==='tool'?cat(ult.tool):ult.k]||ICO.other}<span>${esc(ult.s.slice(0,140))}</span></span>`:''}</button>`}
+  return`<button class="card${sel===t.id?' on':''}" style="--pc:${pcol(t.proyectoId)}" data-a="abrir" data-id="${esc(t.id)}"><span class="cp"><span>${esc(p.nombre)}</span><time>${rel(t.act||t.creada)}</time></span><span class="ct">${esc(t.titulo)}</span><span class="cf"><span class="ag" title="Agente">${ICO.emp}${esc(agente(t))}${t.jefeId?` <small>↳ ${esc(jefeDe(t)?.nombre||"equipo")}</small>`:""}${hijos(t).length?` <small>👥 ${hijos(t).length}</small>`:""}${t.comite?` <small title="Comité de aprobación">🐝 ${esc(COM_TXT[t.comite.estado]||t.comite.estado)}</small>`:""}${t.prio==="alta"?" <small>⬆ alta</small>":t.prio==="baja"?" <small>⬇ baja</small>":""}${t.estado==="encola"&&t.frena?` <small>⏸ ${t.frena==="uso"?"frenada por uso":"espera lugar"}</small>`:""}</span>${t.ticket?`<span class="tg">#${esc(t.ticket)}</span>`:''}${badge(t)}</span>${ult?`<span class="cl">${ICO[ult.k==='tool'?cat(ult.tool):ult.k]||ICO.other}<span>${esc(ult.s.slice(0,140))}</span></span>`:''}</button>`}
 
 function renderTop(){
   const m=(k,n)=>{const v=S.uso?.[k];const p=v==null?null:Math.round(v*100);return`<div class="mt" title="Uso del plan · ${n}"><span>${n}</span><b>${p==null?'—':p+'%'}</b><i><s class="${p>=80?'hot':''}" style="width:${p??0}%"></s></i></div>`};
@@ -502,7 +507,7 @@ function relp(f,t){const c=(t.worktree||proy(t.proyectoId).path||'').toLowerCase
 function cabecera(t){const p=proy(t.proyectoId);const c=col(t),i=PASOS.findIndex(q=>q[0]===c);const al=t.estado==='interrumpida'||(c==='esperando'&&escDe(t.id)?.nivel==='vos');
   const dedicado=t.rol&&t.rol!=='general';const ag=dedicado?roles.find(r=>r.n===t.rol):null;const mod=t.modelo||S.config.mEmp;
   return`<div class="dt"><h2><span class="pn" style="--pc:${pcol(t.proyectoId)}">${esc(p.nombre)}</span> - ${esc(t.titulo)}</h2><button class="x" data-a="cerrar" aria-label="Cerrar">×</button></div>${t.ticket||t.rama?`<div class="chips">${t.ticket?`<span class="chip">Ticket ${esc(t.ticket)}</span>`:''}${t.rama?`<span class="chip">${esc(t.rama)}</span>`:''}</div>`:''}
-  <div class="crew"><div class="cw"><i>${ICO.cpu}</i><div><span>Modelo desplegado</span><b>${esc(mod[0].toUpperCase()+mod.slice(1))}</b><small>${esc(t.modeloReal||(t.modelo?'Elegido para esta tarea':'Por defecto de Ajustes'))}</small></div></div><div class="cw"><i>${ICO.emp}</i><div><span>Agente</span><b>${esc(agente(t))}</b><small>${esc(dedicado?(ag?.d||'Agente de ~/.claude/agents'):'Claude Code estándar, sin agente especial')}</small></div></div></div>${equipoHtml(t)}<div class="bt">${acciones(t)}</div>
+  <div class="crew"><div class="cw"><i>${ICO.cpu}</i><div><span>Modelo desplegado</span><b>${esc(mod[0].toUpperCase()+mod.slice(1))}</b><small>${esc(t.modeloReal||(t.modelo?'Elegido para esta tarea':'Por defecto de Ajustes'))}</small></div></div><div class="cw"><i>${ICO.emp}</i><div><span>Agente</span><b>${esc(agente(t))}</b><small>${esc(dedicado?(ag?.d||'Agente de ~/.claude/agents'):'Claude Code estándar, sin agente especial')}</small></div></div></div>${equipoHtml(t)}${comiteHtml(t)}<div class="bt">${acciones(t)}</div>
   <div class="steps">${PASOS.map(([k,n],j)=>`<div class="st${j<i?' ok':''}${j===i?' now'+(al?' al':''):''}">${j===i&&t.estado==='interrumpida'?'Interrumpida':j===i&&t.estado==='encola'?'En cola':n}</div>`).join('')}</div>`}
 
 function cadena(t){const x=escDe(t.id);const L=[t,...linaje(t)];const N=[...L.map((u,i)=>[u.nombre||'Empleado',i===0?(u.rol||'general'):i===1?'responsable':'coordina','emp']),['Vos','decisión final','vos']];const V=N.length-1;
@@ -530,7 +535,7 @@ function cuerpo(e){const i=e.input||{};let h='';
   if(e.out!=null)h+=`<p class="lbl">${e.err?'Resultado con error':'Resultado'}</p><pre class="${e.err?'bad':''}">${esc(e.out||'(vacío)')}</pre>`;
   return h||'<p class="lbl">Sin más detalle.</p>'}
 function ev(e,i,n,t){const tm=e.t?`<time>${hora(e.t)}</time>`:'';const dk=id=>`data-k="${esc(id)}"${abiertos.has(id)?' open':''}`;
-  if(e.k==='yo'){const id='y'+i;const s=e.s||'';return`<li class="turno">Turno ${n}${e.t?' · '+fecha(e.t):''}</li><li class="ev yo"><span class="ic">${ICO.yo}</span><div class="eb"><div class="erow"><b>${n===1?'Pedido inicial':'GestOS le escribió'}</b>${tm}</div>${s.length>420?`<div class="msg">${esc(s.slice(0,300))}…</div><details ${dk(id)}><summary>Ver completo</summary><div class="msg">${esc(s)}</div></details>`:`<div class="msg">${esc(s)}</div>`}</div></li>`}
+  if(e.k==='yo'){const id='y'+i;const s=e.s||'';return`<li class="turno">Turno ${n}${e.t?' · '+fecha(e.t):''}</li><li class="ev yo"><span class="ic">${ICO.yo}</span><div class="eb"><div class="erow"><b>${n===1?'Pedido inicial':'AgentHive le escribió'}</b>${tm}</div>${s.length>420?`<div class="msg">${esc(s.slice(0,300))}…</div><details ${dk(id)}><summary>Ver completo</summary><div class="msg">${esc(s)}</div></details>`:`<div class="msg">${esc(s)}</div>`}</div></li>`}
   if(e.k==='txt')return`<li class="ev txt"><span class="ic">${ICO.txt}</span><div class="eb"><div class="erow"><b>Empleado</b>${tm}</div><div class="msg md">${md(legible(e.s))}</div></div></li>`;
   if(e.k==='den')return`<li class="ev den"><span class="ic">${ICO.den}</span><div class="eb"><div class="erow"><b>Bloqueado: te pide OK</b>${tm}</div><code>${esc(e.s)}</code></div></li>`;
   if(e.k==='fin'||e.k==='sis')return`<li class="ev fin"><span class="ic">${ICO.fin}</span><div class="eb"><div class="erow"><b>${esc(e.s)}</b>${tm}</div></div></li>`;
@@ -557,11 +562,12 @@ function detalles(t){const p=proy(t.proyectoId);const m=t.met||{};const rd=roles
 
 let notifOpen=false,chKey='',oqBusy=false;
 const buscarProy=v=>S.proyectos.find(p=>p.id===v)||S.proyectos.find(p=>p.nombre.toLowerCase()===String(v||'').toLowerCase());
-const sisOrq=()=>`Te llamás EL CHAD: sos el orquestador de GestOS, el tablero con el que la persona reparte tareas entre sesiones de Claude Code (empleados con un rol). La persona te habla en lenguaje natural y vos lo traducís a acciones sobre el tablero. Con cada mensaje recibís el estado actual en JSON.
+const sisOrq=()=>`Te llamás EL CHAD: sos el orquestador de AgentHive, el tablero con el que la persona reparte tareas entre sesiones de Claude Code (empleados con un rol). La persona te habla en lenguaje natural y vos lo traducís a acciones sobre el tablero. Con cada mensaje recibís el estado actual en JSON.
 Sos admin de esta máquina: podés ejecutar comandos, leer y editar archivos y revisar repos directamente, sin pedir permiso. Tu trabajo es coordinar y contestar rápido: la persona espera tu respuesta en el chat. Usá herramientas solo para mirar algo puntual (como mucho 2 o 3 comandos o lecturas que tarden segundos). Todo lo que implique investigar, editar código, correr builds o tests, instalar, esperar un proceso o más de unos pasos va a una tarea para un agente: creala y respondé enseguida. No hagas sleep ni esperes procesos largos.
 Lo único que necesita el OK de la persona es lo que sale de esta máquina: git push, PRs, pipelines y deploys, comandos o llamadas a servidores y APIs externas (entornos de prueba o producción, nube, repos remotos, gestores de tickets), mensajes o tickets. Eso no lo ejecutes: pedilo con la acción pedir_ok y esperá; cuando la persona apruebe vas a recibir un mensaje que empieza con "OK de la persona". Excepción: si la persona te pide en su propio mensaje algo de solo lectura fuera de la máquina (leer un ticket, un work item, un pipeline, un log), su pedido ya es el OK: hacelo o delegalo sin pedir_ok, aclarándole al agente que es solo lectura y que no escriba nada. pedir_ok queda para lo que escribe o cambia algo fuera de la máquina, y para lo que la persona no pidió.
 Acciones disponibles:
-- {"tipo": "crear_tarea", "proyecto": "<id>", "nombre": "<nombre de pila para el agente, opcional>", "titulo": "...", "detalle": "pedido claro y completo para el empleado", "rol": "<rol de la lista o general>", "ticket": "<número o vacío>", "modelo": "<sonnet, opus, haiku, fable o vacío>", "worktree": true o false, "iniciar": true o false, "prioridad": "alta, normal o baja"}
+- {"tipo": "crear_tarea", "proyecto": "<id>", "titulo": "...", "detalle": "pedido claro y completo para el empleado", "rol": "<rol de la lista o general>", "ticket": "<número o vacío>", "modelo": "<sonnet, opus, haiku, fable o vacío>", "worktree": true o false, "iniciar": true o false, "prioridad": "alta, normal o baja"}
+- {"tipo": "ephemeral", "proyecto": "<id, o vacío si no es de un proyecto>", "pedido": "qué tiene que averiguar, revisar o definir, claro y completo", "modelo": "<sonnet, opus, haiku o vacío>"}  (Ephemeral task: corre enseguida, no va al tablero y su resultado le llega a la persona en el chat)
 - {"tipo": "iniciar", "tarea": "<id>"}
 - {"tipo": "detener", "tarea": "<id>"}
 - {"tipo": "mensaje", "tarea": "<id>", "texto": "..."}
@@ -579,13 +585,14 @@ Acciones disponibles:
 - {"tipo": "pedir_ok", "que": "qué querés hacer fuera de la máquina, en una línea", "como": "comando o pasos exactos"}
 - {"tipo": "agregar_proyecto", "carpeta": "<ruta absoluta del repo>", "nombre": "<nombre corto>"}
 - {"tipo": "quitar_proyecto", "proyecto": "<id>"}
-Cada tarea tiene su agente con un nombre de pila propio (campo "agente" del estado): la persona puede referirse a un agente por su nombre, y vos usás el id de su tarea. Si no ponés nombre, GestOS asigna uno libre.
-Navegadores: nunca abras uno visible. Playwright (MCP, scripts o tests) siempre en modo headless; no uses headless:false, --headed ni "start" para abrir páginas. Si algo necesita que la persona inicie sesión, no abras nada vos: pedí el login y GestOS le abre el navegador visible con ese perfil y te avisa cuando terminó.
+Cada tarea tiene su agente con un nombre genérico Agent-XXX que asigna AgentHive (campo "agente" del estado): la persona puede referirse a un agente por ese nombre, y vos usás el id de su tarea.
+Navegadores: nunca abras uno visible. Playwright (MCP, scripts o tests) siempre en modo headless; no uses headless:false, --headed ni "start" para abrir páginas. Si algo necesita que la persona inicie sesión, no abras nada vos: pedí el login y AgentHive le abre el navegador visible con ese perfil y te avisa cuando terminó.
 Todo se maneja por acá: la persona no tiene botones para crear proyectos ni tareas. No hay máximo de empleados: cada tarea iniciada arranca su propio empleado en el momento.
-Reglas: no hay jerarquía fija. Por cada trabajo creá una sola tarea: su agente queda como responsable y decide solo si suma gente en paralelo, un revisor u otros roles, armando su equipo (en el estado, "responsable" y "equipo"). Separá en varias tareas solo trabajos independientes entre sí; las consultas con esta_con "jefe" las resuelve el equipo, no las toques salvo que la persona lo pida; usá solo ids que estén en el estado, salvo un proyecto que agregás en el mismo plan, que en crear_tarea se nombra por su nombre; worktree solo si hay ticket; "iniciar" true salvo que la persona pida dejarla pendiente. Para agregar un proyecto buscá la carpeta con Glob (los repos suelen estar en la carpeta Projects de carpeta_personal) y confirmá que existe; no agregues uno que ya esté. No tenés herramientas de artifacts: para leer un artifact de claude.ai usá leer_artifact; si es para vos, GestOS lo baja a un archivo y te vuelve a escribir con la ruta (en el estado, artifacts_leidos). Respondé una consulta solo con lo que la persona dijo explícitamente. Cuando la persona fije un criterio para un proyecto ("en X siempre…", "nunca…"), guardalo con decision: se les pasa a todos los agentes nuevos de ese proyecto (las respuestas a consultas se guardan solas). Prioridad: alta para lo urgente o lo que bloquea a otros, baja para lo que puede esperar; si el uso del plan sube, GestOS frena primero lo de prioridad baja. GestOS frena solo a los agentes trabados (sin señales o repitiendo lo mismo) y te avisa en el chat. Los agentes te pasan lo que necesitan de la persona (permisos y consultas, en consultas_abiertas) y GestOS ya se lo mostró en el chat: cuando la persona conteste, usá responder o permiso con el id de esa consulta. Las consultas con esta_con "chad" te llegan primero a vos para que la persona no tenga que resolver pavadas. Resolvelas vos (responder o permiso) cuando la respuesta sale del pedido, del repo, de las decisiones del proyecto o del sentido común técnico: qué opción elegir entre alternativas razonables, confirmar que siga, detalles de estilo o implementación, dónde está algo, permisos para acciones locales y reversibles (leer, editar archivos del proyecto, comandos locales). Pasáselas a la persona (a_la_persona) cuando: salen de la máquina (push, PR, deploy, servidores, APIs externas, mails, tickets), tocan producción, credenciales, logins o accesos que solo ella puede dar, borran datos sin vuelta, cambian el alcance o una decisión de negocio que no está en las decisiones, o dudás. Si ya contestó algo igual antes, repetí su criterio. Lo mismo con las tareas que terminan su turno y GestOS te pasa para revisar: si podés decidir vos (cumple el pedido, o falta algo claro), hacelo y contalo en una línea; la persona recibe un aviso con lo que hiciste. Fuera de esas consultas, aprobá o rechazá un permiso solo si la persona lo dijo explícitamente. Si falta un dato clave (proyecto, alcance), preguntalo en la respuesta y no propongas acciones. Si te preguntan cómo va algo, respondé con el estado y sin acciones.
+Dos tipos de trabajo. Ephemeral task: un solo objetivo que se resuelve mirando o pensando, sin cambiar nada: leer un ticket, un work item, un pipeline, un log o un archivo; buscar dónde está algo; responder una duda sobre un repo; definir o redactar un criterio; comparar opciones. Termina en una respuesta, en minutos, sin editar archivos y sin dejar nada pendiente. No va al tablero: usá ephemeral. Task: trabajo de varios pasos que cambia algo o necesita seguimiento: analizar y después implementar, corregir un bug, migrar, desplegar, escribir tests o documentación. Edita archivos, puede necesitar consultas, permisos o un equipo, y antes de llegarle a la persona pasa por el comité de aprobación. Va al tablero: usá crear_tarea. Si dudás y no hay que editar nada, ephemeral. Lo que resolvés vos con 2 o 3 comandos sigue siendo tuyo. Si una ephemeral concluye que hay que cambiar algo, proponé la tarea.
+Reglas: no hay jerarquía fija. Por cada trabajo creá una sola tarea: su agente queda como responsable y decide solo si suma gente en paralelo, un revisor u otros roles, armando su equipo (en el estado, "responsable" y "equipo"). Separá en varias tareas solo trabajos independientes entre sí; las consultas con esta_con "jefe" las resuelve el equipo, no las toques salvo que la persona lo pida; usá solo ids que estén en el estado, salvo un proyecto que agregás en el mismo plan, que en crear_tarea se nombra por su nombre; worktree solo si hay ticket; "iniciar" true salvo que la persona pida dejarla pendiente. Para agregar un proyecto buscá la carpeta con Glob (los repos suelen estar en la carpeta Projects de carpeta_personal) y confirmá que existe; no agregues uno que ya esté. No tenés herramientas de artifacts: para leer un artifact de claude.ai usá leer_artifact; si es para vos, AgentHive lo baja a un archivo y te vuelve a escribir con la ruta (en el estado, artifacts_leidos). Respondé una consulta solo con lo que la persona dijo explícitamente. Cuando la persona fije un criterio para un proyecto ("en X siempre…", "nunca…"), guardalo con decision: se les pasa a todos los agentes nuevos de ese proyecto (las respuestas a consultas se guardan solas). Prioridad: alta para lo urgente o lo que bloquea a otros, baja para lo que puede esperar; si el uso del plan sube, AgentHive frena primero lo de prioridad baja. AgentHive frena solo a los agentes trabados (sin señales o repitiendo lo mismo) y te avisa en el chat. Los agentes te pasan lo que necesitan de la persona (permisos y consultas, en consultas_abiertas) y AgentHive ya se lo mostró en el chat: cuando la persona conteste, usá responder o permiso con el id de esa consulta. Las consultas con esta_con "chad" te llegan primero a vos para que la persona no tenga que resolver pavadas. Resolvelas vos (responder o permiso) cuando la respuesta sale del pedido, del repo, de las decisiones del proyecto o del sentido común técnico: qué opción elegir entre alternativas razonables, confirmar que siga, detalles de estilo o implementación, dónde está algo, permisos para acciones locales y reversibles (leer, editar archivos del proyecto, comandos locales). Pasáselas a la persona (a_la_persona) cuando: salen de la máquina (push, PR, deploy, servidores, APIs externas, mails, tickets), tocan producción, credenciales, logins o accesos que solo ella puede dar, borran datos sin vuelta, cambian el alcance o una decisión de negocio que no está en las decisiones, o dudás. Si ya contestó algo igual antes, repetí su criterio. Lo mismo con las tareas que terminan su turno y AgentHive te pasa para revisar: si podés decidir vos (cumple el pedido, o falta algo claro), hacelo y contalo en una línea; la persona recibe un aviso con lo que hiciste. Fuera de esas consultas, aprobá o rechazá un permiso solo si la persona lo dijo explícitamente. Si falta un dato clave (proyecto, alcance), preguntalo en la respuesta y no propongas acciones. Si te preguntan cómo va algo, respondé con el estado y sin acciones.
 Respondé siempre y solo con un JSON: {"respuesta": "texto breve para la persona", "acciones": [...], "siguiente": "opcional: el próximo pedido que la persona probablemente te haría, escrito como ella (imperativo, máximo 100 caracteres); omitilo si no hay uno claro"}`;
-function snapshot(){const ts=S.tareas.filter(t=>t.estado!=='hecha'||Date.now()-(t.act||0)<864e5).slice(-60).map(t=>({id:t.id,agente:t.nombre,proyecto:proy(t.proyectoId).nombre,titulo:t.titulo,rol:t.rol,estado:t.estado,prioridad:t.prio&&t.prio!=='normal'?t.prio:undefined,frenada:t.frena==='uso'?'por uso del plan':t.frena==='max'?'por el máximo en paralelo':undefined,responsable:jefeDe(t)?.nombre||undefined,equipo:hijos(t).length?hijos(t).map(h=>h.nombre):undefined,ticket:t.ticket||undefined,ultima_actividad:rel(t.act)}));
-  return JSON.stringify({proyectos:S.proyectos.map(p=>({id:p.id,nombre:p.nombre,carpeta:p.path,decisiones:decis(p.id).length?decis(p.id).map((d,i)=>(i+1)+'. '+d.txt):undefined})),uso_plan:{cinco_horas:S.uso?.h5,siete_dias:S.uso?.d7,freno:['solo prioridad alta','sin prioridad baja','ninguno'][topePrio()]},roles:['general: Claude Code estándar',...roles.map(r=>`${r.n}: ${r.d.slice(0,160)}`)],tareas:ts,consultas_abiertas:S.esc.filter(x=>x.estado==='abierta').map(x=>({id:x.id,tarea:x.tareaId,tipo:x.tipo,esta_con:x.nivel,pregunta:x.tipo==='permiso'?x.items.map(descItem).join('; '):x.pregunta})),carpeta_personal:home,trabajando_ahora:procs.size,artifacts_leidos:(S.artLeidos||[]).slice(-8).map(x=>({link:x.link,archivo:x.path,cuando:rel(x.t)})),logins_abiertos:(S.logins||[]).filter(l=>l.estado==='abierta').map(l=>({id:l.id,perfil:l.perfil,cuenta:l.cuenta||undefined,esperan:l.tareas.map(id=>tarea(id)?.nombre).filter(Boolean)})),sesiones:(S.cuentas||[]).map(c=>({cuenta:c.cuenta,estado:c.estado,desde:c.desde?fecha(c.desde):undefined})),novedades:(S.feed||[]).slice(-20).map(e=>({agente:tarea(e.id)?.nombre,que:String(e.s).slice(0,200),cuando:rel(e.t)}))},null,1)}
+function snapshot(){const ts=S.tareas.filter(t=>t.estado!=='hecha'||Date.now()-(t.act||0)<864e5).slice(-60).map(t=>({id:t.id,agente:t.nombre,proyecto:proy(t.proyectoId).nombre,titulo:t.titulo,rol:t.rol,estado:t.estado,prioridad:t.prio&&t.prio!=='normal'?t.prio:undefined,comite:t.comite?{estado:t.comite.estado,ronda:t.comite.ronda,rechazos:(t.comite.votos||[]).filter(v=>v.aprueba===false).map(v=>v.sector+': '+v.hallazgos.join('; ').slice(0,300))}:undefined,frenada:t.frena==='uso'?'por uso del plan':t.frena==='max'?'por el máximo en paralelo':undefined,responsable:jefeDe(t)?.nombre||undefined,equipo:hijos(t).length?hijos(t).map(h=>h.nombre):undefined,ticket:t.ticket||undefined,ultima_actividad:rel(t.act)}));
+  return JSON.stringify({proyectos:S.proyectos.map(p=>({id:p.id,nombre:p.nombre,carpeta:p.path,decisiones:decis(p.id).length?decis(p.id).map((d,i)=>(i+1)+'. '+d.txt):undefined})),uso_plan:{cinco_horas:S.uso?.h5,siete_dias:S.uso?.d7,freno:['solo prioridad alta','sin prioridad baja','ninguno'][topePrio()]},roles:['general: Claude Code estándar',...roles.map(r=>`${r.n}: ${r.d.slice(0,160)}`)],tareas:ts,consultas_abiertas:S.esc.filter(x=>x.estado==='abierta').map(x=>({id:x.id,tarea:x.tareaId,tipo:x.tipo,esta_con:x.nivel,pregunta:x.tipo==='permiso'?x.items.map(descItem).join('; '):x.pregunta})),carpeta_personal:home,trabajando_ahora:procs.size,ephemeral_recientes:(S.efiRec||[]).slice(-6).map(x=>({pedido:x.pedido.slice(0,200),resultado:x.resultado.slice(0,800),cuando:rel(x.t)})),artifacts_leidos:(S.artLeidos||[]).slice(-8).map(x=>({link:x.link,archivo:x.path,cuando:rel(x.t)})),logins_abiertos:(S.logins||[]).filter(l=>l.estado==='abierta').map(l=>({id:l.id,perfil:l.perfil,cuenta:l.cuenta||undefined,esperan:l.tareas.map(id=>tarea(id)?.nombre).filter(Boolean)})),sesiones:(S.cuentas||[]).map(c=>({cuenta:c.cuenta,estado:c.estado,desde:c.desde?fecha(c.desde):undefined})),novedades:(S.feed||[]).slice(-20).map(e=>({agente:tarea(e.id)?.nombre,que:String(e.s).slice(0,200),cuando:rel(e.t)}))},null,1)}
 function parseOrq(s){const m=/\{[\s\S]*\}/.exec(s||'');if(m){try{const j=JSON.parse(m[0]);return{respuesta:String(j.respuesta||''),siguiente:limpiaSug(j.siguiente),acciones:Array.isArray(j.acciones)?j.acciones.filter(a=>a&&typeof a.tipo==='string').slice(0,20):[]}}catch{}}return{respuesta:String(s||'').trim(),acciones:[]}}
 const FUERA=['Bash(git push *)','Bash(git push)','Bash(gh *)','Bash(az *)','Bash(ssh *)','Bash(scp *)','Bash(docker push *)','Bash(npm publish *)','Bash(pnpm publish *)','Bash(kubectl *)'];
 let oqProc=null,oqCortado=false,mcpChad=null,oqVivo=[],oqVer=false,oqT0=0;const trazaAb=new Set();
@@ -615,17 +622,17 @@ function orquestar(texto,libre,cita,yaHist,modo){if(oqBusy)return toast('EL CHAD
     else if(ctx.final==null||ctx.err){if(nueva&&!ctx.init)S.orq=null;m={rol:'orq',texto:'No pude responder: '+((ctx.err&&ctx.final)||(r.err||'').trim().slice(-300)||'error desconocido'),acciones:[],estado:'error'}}
     else{const j=parseOrq(ctx.final);if(!modo?.triage)S.orqSug=j.siguiente;m={rol:'orq',texto:j.respuesta||'(sin texto)',acciones:j.acciones,estado:j.acciones.length?'propuesta':'info'}}
     m.id=uid();m.t=Date.now();if(oqVivo.length)m.traza=oqVivo.slice(-120).map(e=>({k:e.k,s:e.s.slice(0,1500)}));m.dur=Date.now()-oqT0;oqVivo=[];S.orqHist.push(m);const tri=modo?.triage;if(tri)m.auto=true;
-    const pl=m.estado==='propuesta'&&(S.config.orqConfirma===false||(tri&&m.acciones.every(a=>AUTO_OK.has(a.tipo))))?ejecutarPlan(m):Promise.resolve();
+    const pl=m.estado==='propuesta'&&(S.config.orqConfirma===false||m.acciones.every(a=>a.tipo==='ephemeral')||(tri&&m.acciones.every(a=>AUTO_OK.has(a.tipo))))?ejecutarPlan(m):Promise.resolve();
     if(tri)pl.finally(()=>{finRev(modo.rev||[],m);for(const id of tri){const x=escId(id);if(x&&x.estado==='abierta'&&x.nivel==='chad')aPersona(x)}tray()});
     if(document.hidden)avisar('EL CHAD respondió.');guardar();render();planificar();setTimeout(()=>{drenarCola();triar()},50)};
-  try{oqProc=correr({cwd:home,a:args({nueva,sesion:sid,modelo:S.config.mPm,sistema:sisOrq(),nombre:'EL CHAD (GestOS)',modo:'skip',denegar:libre?null:FUERA,mcp:mcpChad}),prompt:`Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo en "siguiente"; lo que lleve más de 2 o 3 comandos cortos, delegalo en una tarea. Nunca abras un navegador visible (Playwright siempre headless); si la persona tiene que iniciar sesión, usá abrir_login.${previo}
+  try{oqProc=correr({cwd:home,a:args({nueva,sesion:sid,modelo:S.config.mPm,sistema:sisOrq(),nombre:'EL CHAD (AgentHive)',modo:'skip',denegar:libre?null:FUERA,mcp:mcpChad}),prompt:`Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo en "siguiente"; lo que lleve más de 2 o 3 comandos cortos, delegalo en una tarea. Nunca abras un navegador visible (Playwright siempre headless); si la persona tiene que iniciar sesión, usá abrir_login.${previo}
 Estado actual del tablero:\n${snapshot()}\n\n${modo?.triage?'Consultas de agentes para decidir:':'Pedido de la persona:'}\n${cita?'(Responde a este mensaje tuyo: «'+cita.txt+'»'+(cita.esc?' — consulta '+cita.esc:'')+')\n':''}${texto}`,log:'orquestador',
     onEvent:o=>{if(o.type==='system'&&o.subtype==='init')ctx.init=true;if(isRes(o)){ctx.final=o.result??'';ctx.err=!!o.is_error}oqEvento(o)},onFin:fin})}catch(e){fin({code:-1,err:e.message})}
   guardar();render()}
 function describir(a){const t=tarea(a.tarea),tt=t?`“${t.titulo}”`:`la tarea ${a.tarea}`;
   switch(a.tipo){case'crear_tarea':return`Crear en ${buscarProy(a.proyecto)?.nombre||a.proyecto}: “${a.titulo}” · ${a.nombre?a.nombre+' · ':''}${a.rol||'general'}${a.ticket?' · ticket '+a.ticket:''}${a.modelo?' · '+a.modelo:''}${a.worktree?' · worktree':''}${a.iniciar?' · a la cola':''}`;
     case'permiso':return`${a.aprobar?'Aprobar':'Rechazar'} el permiso`;case'pedir_ok':return`Pedir tu OK para: ${a.que}`;case'agregar_proyecto':return`Agregar el proyecto ${a.nombre||''} (${a.carpeta})`;case'quitar_proyecto':return`Quitar el proyecto ${buscarProy(a.proyecto)?.nombre||a.proyecto}`;
-    case'iniciar':return`Iniciar ${tt}`;case'detener':return`Detener ${tt}`;case'hecha':return`Marcar hecha ${tt}`;case'abrir':return'Abrirte '+[].concat(a.rutas||a.ruta||[]).map(r=>String(r).split(/[\\/]/).pop()).join(', ');case'leer_artifact':return`Leer el artifact ${a.link}${t?' para '+(t.nombre||t.titulo):''}`;case'abrir_login':return`Abrir el navegador para que inicies sesión${a.cuenta?' con '+a.cuenta:''}`;case'login_listo':return'Marcar el login como listo';case'prioridad':return`Prioridad ${a.nivel} para ${tt}`;case'decision':return`Guardar decisión en ${buscarProy(a.proyecto)?.nombre||a.proyecto}: ${a.texto}`;case'olvidar_decision':return`Olvidar la decisión ${a.n} de ${buscarProy(a.proyecto)?.nombre||a.proyecto}`;
+    case'iniciar':return`Iniciar ${tt}`;case'detener':return`Detener ${tt}`;case'hecha':return`Marcar hecha ${tt}`;case'ephemeral':return`⚡ Ephemeral task${a.proyecto?' en '+(buscarProy(a.proyecto)?.nombre||a.proyecto):''}: ${String(a.pedido||'').slice(0,160)}`;case'abrir':return'Abrirte '+[].concat(a.rutas||a.ruta||[]).map(r=>String(r).split(/[\\/]/).pop()).join(', ');case'leer_artifact':return`Leer el artifact ${a.link}${t?' para '+(t.nombre||t.titulo):''}`;case'abrir_login':return`Abrir el navegador para que inicies sesión${a.cuenta?' con '+a.cuenta:''}`;case'login_listo':return'Marcar el login como listo';case'prioridad':return`Prioridad ${a.nivel} para ${tt}`;case'decision':return`Guardar decisión en ${buscarProy(a.proyecto)?.nombre||a.proyecto}: ${a.texto}`;case'olvidar_decision':return`Olvidar la decisión ${a.n} de ${buscarProy(a.proyecto)?.nombre||a.proyecto}`;
     case'mensaje':return`Escribirle a ${tt}: ${a.texto}`;case'a_la_persona':return a.tarea?`Dejarte para revisar: ${tarea(a.tarea)?.titulo||a.tarea}`:`Pasarte la consulta “${escId(a.consulta)?.pregunta||a.consulta}”`;case'responder':return`Responder “${escId(a.consulta)?.pregunta||a.consulta}”: ${a.texto}`;
     default:return`Acción desconocida: ${a.tipo}`}}
 async function ejecutar(a){const t=a.tarea?tarea(a.tarea):null;
@@ -635,13 +642,13 @@ async function ejecutar(a){const t=a.tarea?tarea(a.tarea):null;
     case'agregar_proyecto':{const path=String(a.carpeta||'').trim().replace(/[\\/]+$/,'');if(!path)return'Falta la carpeta.';if(!await D.fs.exists(path))return'No existe esa carpeta.';if(S.proyectos.some(p=>p.path.toLowerCase()===path.toLowerCase()))return'Ese proyecto ya está.';S.proyectos.push({id:uid(),nombre:String(a.nombre||'').trim()||path.split(/[\\/]/).pop(),path});return'ok'}
     case'quitar_proyecto':{const p=buscarProy(a.proyecto);if(!p)return'No existe ese proyecto.';if(S.tareas.some(x=>x.proyectoId===p.id&&x.estado!=='hecha'))return'Tiene tareas abiertas.';S.proyectos=S.proyectos.filter(x=>x.id!==p.id);return'ok'}
     case'crear_tarea':{const p=buscarProy(a.proyecto);if(!p)return'No existe ese proyecto.';const titulo=String(a.titulo||'').trim();if(!titulo)return'Falta el título.';const ticket=String(a.ticket||'').replace(/\D/g,'');const now=Date.now();
-      S.tareas.push({id:uid(),nombre:nombrar(a.nombre),titulo,detalle:String(a.detalle||''),proyectoId:p.id,rol:roles.some(r=>r.n===a.rol)?a.rol:'general',ticket,usarWt:!!a.worktree&&!!ticket,modelo:MOD.includes(a.modelo)?a.modelo:'',prio:PRIO[a.prioridad]!=null?a.prioridad:'normal',estado:a.iniciar?'encola':'nueva',creada:now,act:now,colaT:now,origen:'orquestador'});
+      S.tareas.push({id:uid(),nombre:nombrar(),...(a.nombre?{alias:String(a.nombre).trim().slice(0,40)}:{}),titulo,detalle:String(a.detalle||''),proyectoId:p.id,rol:roles.some(r=>r.n===a.rol)?a.rol:'general',ticket,usarWt:!!a.worktree&&!!ticket,modelo:MOD.includes(a.modelo)?a.modelo:'',prio:PRIO[a.prioridad]!=null?a.prioridad:'normal',estado:a.iniciar?'encola':'nueva',creada:now,act:now,colaT:now,origen:'orquestador'});
       return a.worktree&&!ticket?'Creada sin worktree: falta el ticket.':'ok'}
     case'iniciar':if(!t)return'No existe la tarea.';if(!['nueva','interrumpida'].includes(t.estado))return'No está para iniciar.';encolar(t);return'ok';
     case'detener':{const c=procs.get(a.tarea);if(!t||!c)return'No está trabajando.';t._det=true;c.kill().catch(()=>{});return'ok'}
     case'mensaje':{if(!t?.sesion)return'La tarea todavía no arrancó.';if(['curso','encola'].includes(t.estado))return'Está trabajando: probá cuando termine el turno.';const x=escDe(t.id);if(x)cerrarEsc(x,a.texto,'vos');encolar(t,String(a.texto||''));return'ok'}
     case'hecha':if(!t)return'No existe la tarea.';t.estado='hecha';t.act=Date.now();return'ok';
-    case'abrir':{const R=[].concat(a.rutas||a.ruta||[]);if(!R.length)return'Faltan las rutas.';return await abrirArchivos(R,null)}case'leer_artifact':{if(!a.link)return'Falta el link.';if(t){t.estado='esperando';leerArtifacts(t,[a.link])}else artifactParaChad(a.link);return'ok'}
+    case'ephemeral':return efimera(a);case'abrir':{const R=[].concat(a.rutas||a.ruta||[]);if(!R.length)return'Faltan las rutas.';return await abrirArchivos(R,null)}case'leer_artifact':{if(!a.link)return'Falta el link.';if(t){t.estado='esperando';leerArtifacts(t,[a.link])}else artifactParaChad(a.link);return'ok'}
     case'abrir_login':{const ts=(Array.isArray(a.tareas)?a.tareas:[]).map(tarea).filter(Boolean);const L=pedirLogin(a,ts[0]||null);if(!L)return'Falta la cuenta o el perfil.';for(const x of ts.slice(1))if(!L.tareas.includes(x.id))L.tareas.push(x.id);return'ok'}
     case'login_listo':{const L=(S.logins||[]).find(l=>l.id===a.login&&l.estado==='abierta');if(!L)return'No hay ese login abierto.';loginListo(L,'me avisaste');return'ok'}
     case'prioridad':if(!t)return'No existe la tarea.';if(PRIO[a.nivel]==null)return'Nivel inválido.';t.prio=a.nivel;for(const h of hijos(t))h.prio=a.nivel;return'ok';
@@ -657,7 +664,7 @@ function om(m){if(m.rol==='orq'&&m.estado==='ejecutada'&&!String(m.texto||'').tr
 
 function renderDrawer(){const t=sel&&tarea(sel);const dw=$('#dw');dw.hidden=!t;if(!t)$('#dws').hidden=true;$('#veil').hidden=!t&&!notifOpen;if(!t)return;
   const x=escDe(t.id);
-  const k=JSON.stringify([t.id,t.estado,t.error,t.sesion,t.rama,t.modelo,t.modeloReal,quitarArm,resOpen,x?.nivel,S.proyectos.length,roles.length,equipoDe(t).map(u=>u.id+u.estado+u.nombre)]);
+  const k=JSON.stringify([t.id,t.estado,t.error,t.sesion,t.rama,t.modelo,t.modeloReal,quitarArm,resOpen,x?.nivel,S.proyectos.length,roles.length,equipoDe(t).map(u=>u.id+u.estado+u.nombre),t.comite?.estado,t.comite?.ronda]);
   if(k!==dwKey){dwKey=k;$('#dwh').innerHTML=cabecera(t)}
   const ok=!!t.sesion&&!['curso','encola'].includes(t.estado);
   $('#msg').disabled=!ok;$('#send').disabled=!ok;
@@ -680,10 +687,8 @@ function guardar(){clearTimeout(gt);gt=setTimeout(async()=>{const s=JSON.stringi
 function logLine(n,l){pendLog.set(n,(pendLog.get(n)||'')+l+'\n')}
 async function flushLogs(){for(const[n,s]of[...pendLog]){pendLog.delete(n);await D.fs.appendFile(`${DIR}/logs/${n}.jsonl`,s,'utf8').catch(()=>{})}}
 function push(id,e){let v=vivos.get(id);if(!v)vivos.set(id,v=[]);v.push(e);if(v.length>600)v.splice(0,v.length-600);if(sel===id)pedirLog();pedirBoard()}
-const NOMBRES=['Ana','Bruno','Carla','Diego','Elena','Facundo','Gala','Hernán','Inés','Julián','Lara','Mateo','Nina','Olivia','Pablo','Renata','Simón','Tamara','Valentín','Zoe'];
-function nombrar(pedido){const usados=new Set(S.tareas.filter(t=>t.estado!=='hecha').map(t=>(t.nombre||'').toLowerCase()));
-  const p=String(pedido||'').trim().replace(/\s+/g,' ').slice(0,24);if(p&&!usados.has(p.toLowerCase()))return p;
-  const libre=NOMBRES.find(n=>!usados.has(n.toLowerCase()));if(libre)return libre;for(let i=2;;i++)for(const n of NOMBRES)if(!usados.has((n+' '+i).toLowerCase()))return n+' '+i}
+function nombrar(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ',N='23456789',r=x=>x[crypto.getRandomValues(new Uint32Array(1))[0]%x.length];const usados=new Set(S.tareas.map(t=>t.nombre));
+  for(;;){const c=[r(L),r(N),r(L+N)].sort(()=>Math.random()-.5).join(''),n='Agent-'+c;if(!usados.has(n))return n}}
 const agente=t=>(t.nombre?t.nombre+' · ':'')+(t.rol||'general');
 const hijos=t=>S.tareas.filter(h=>h.jefeId===t.id);
 const jefeDe=t=>t?.jefeId?tarea(t.jefeId):null;
@@ -691,7 +696,7 @@ function linaje(t){const L=[];let j=jefeDe(t),n=0;while(j&&n++<8){L.push(j);j=je
 const estadoTxt=t=>t.estado==='interrumpida'?'Interrumpida':t.estado==='encola'?'En cola':(PASOS.find(q=>q[0]===col(t))||[,''])[1];
 function equipoDe(t){const j=jefeDe(t),lid=j||(hijos(t).length?t:null);return lid?[lid,...hijos(lid)]:[]}
 function notaEquipo(t){const M=equipoDe(t);if(!M.length)return'';const lid=M[0];
-  return`\n\n(Equipo de ${lid.nombre||'tu responsable'}, según GestOS ahora: ${M.slice(0,12).map(u=>`${u.id===t.id?'vos, ':''}${agente(u)}${u===lid?' (responsable)':''}: "${String(u.titulo).slice(0,90)}" [${estadoTxt(u).toLowerCase()}]`).join('; ')}. Si algo de lo que queda le toca a otro integrante, nombralo en vez de ofrecerte o de pedírselo a la persona.)`}
+  return`\n\n(Equipo de ${lid.nombre||'tu responsable'}, según AgentHive ahora: ${M.slice(0,12).map(u=>`${u.id===t.id?'vos, ':''}${agente(u)}${u===lid?' (responsable)':''}: "${String(u.titulo).slice(0,90)}" [${estadoTxt(u).toLowerCase()}]`).join('; ')}. Si algo de lo que queda le toca a otro integrante, nombralo en vez de ofrecerte o de pedírselo a la persona.)`}
 function equipoHtml(t){const M=equipoDe(t);if(!M.length)return'';const lid=M[0];
   return`<div class="eqp"><span>Equipo de ${esc(lid.nombre||'su responsable')}:</span>${M.map(u=>`<button type="button" class="eqm${u.id===t.id?' yo':''}" data-a="abrir" data-id="${esc(u.id)}" title="${esc((u.rol||'general')+': '+u.titulo)}">${esc(u.nombre||'Empleado')}${u===lid?' (responsable)':''} · ${esc(estadoTxt(u))}</button>`).join('')}</div>`}
 function bloques(s,tipo){const r=[],re=new RegExp('```'+tipo+'\\s*([\\s\\S]*?)```','gi');let m;while((m=re.exec(s||''))){try{r.push(JSON.parse(m[1]))}catch{}}return r}
@@ -722,7 +727,7 @@ function legible(s){const L=v=>[].concat(v||[]).map(String);return String(s||'')
 const PRIO={alta:0,normal:1,baja:2};
 const VIG={quieto:20*60e3,rep:7,largo:60*60e3};
 const turnos=new Map();
-function chatSis(txt,extra){(S.orqHist||(S.orqHist=[])).push({id:uid(),rol:'orq',texto:txt,acciones:[],estado:'info',t:Date.now(),...extra})}
+function chatSis(txt,extra){const m={id:uid(),rol:'orq',texto:txt,acciones:[],estado:'info',t:Date.now(),...extra};(S.orqHist||(S.orqHist=[])).push(m);return m}
 function topePrio(){const u=Math.max(S.uso?.h5||0,S.uso?.d7||0);return u>=.9?0:u>=.75?1:2}
 const decis=pid=>(S.decisiones||(S.decisiones={}))[pid]||(S.decisiones[pid]=[]);
 function anotarDecision(pid,txt){txt=String(txt||'').replace(/\s+/g,' ').trim().slice(0,500);if(!pid||!txt)return false;const L=decis(pid);if(L.some(d=>d.txt===txt))return false;L.push({t:Date.now(),txt});if(L.length>40)L.splice(0,L.length-40);return true}
@@ -746,9 +751,10 @@ const cuentasOk=()=>(S.cuentas||[]).filter(c=>c.estado==='ok');
 async function prepSesiones(t){const C=cuentasOk();if(!C.length)return[];const R=[];
   for(const c of C){const d=home+'\\.gestos\\pw\\'+t.id+'\\'+c.slug;try{await D.browser.copiarPerfil(dirSes(c.slug),d);R.push({cuenta:c.cuenta,slug:c.slug,dir:d})}catch{}}
   if(R.length){S.pwDirs=S.pwDirs||[];if(!S.pwDirs.some(x=>x.t===t.id))S.pwDirs.push({t:t.id,p:t.proyectoId})}return R}
-function limpiarPw(){const Q=[];for(const x of S.pwDirs||[]){const t=tarea(x.t);if(t&&t.estado!=='hecha'){Q.push(x);continue}
+const EFI_VIVAS=new Set();
+function limpiarPw(){const Q=[];for(const x of S.pwDirs||[]){const t=tarea(x.t);if((t&&t.estado!=='hecha')||EFI_VIVAS.has(x.t)){Q.push(x);continue}
   D.fs.rm(home+'\\.gestos\\pw\\'+x.t,{recursive:true,force:true}).catch(()=>{});D.fs.rm(DIR+'/mcp-'+x.p+'-'+x.t+'.json',{force:true}).catch(()=>{})}S.pwDirs=Q}
-const notaSes=(ses,sm)=>ses.length?'\n\n(GestOS) Sesiones de navegador ya iniciadas, listas para usar en headless: '+ses.map(x=>x.cuenta+' → perfil '+x.dir).join('; ')+'. El MCP de Playwright ya usa la de '+sm.cuenta+'. En scripts propios: launchPersistentContext(<perfil>, {channel: "msedge", headless: true}). Esas copias se renuevan en cada turno: no guardes nada ahí.':'';
+const notaSes=(ses,sm)=>ses.length?'\n\n(AgentHive) Sesiones de navegador ya iniciadas, listas para usar en headless: '+ses.map(x=>x.cuenta+' → perfil '+x.dir).join('; ')+'. El MCP de Playwright ya usa la de '+sm.cuenta+'. En scripts propios: launchPersistentContext(<perfil>, {channel: "msedge", headless: true}). Esas copias se renuevan en cada turno: no guardes nada ahí.':'';
 function revisarOChad(t){if(S.config.autoChad===false||(t.revAuto||0)>=3){avisar(`Terminó su turno: ${t.titulo}`);return}t.porChad=true;setTimeout(triar,50)}
 function finRev(ids,m){let hizo=false;for(const id of ids){const t=tarea(id);if(!t||!t.porChad)continue;delete t.porChad;if(t.estado==='revisar')avisar(`Terminó su turno: ${t.titulo}`);else{hizo=true;if(t.estado!=='hecha')t.revAuto=(t.revAuto||0)+1}}
   if(hizo||(m.resultados||[]).some(r=>r==='ok'))avisar('EL CHAD: '+String(m.texto||'').slice(0,250))}
@@ -775,7 +781,7 @@ async function loginListo(L,como){if(!L||L.estado!=='abierta')return;
     const c=(S.cuentas||[]).find(c=>c.slug===L.sesion);if(c){c.estado='ok';c.desde=Date.now()}if(!S.config.cuentaDef)S.config.cuentaDef=L.sesion}
   if(L.estado!=='abierta')return;L.estado='hecha';L.cerrada=Date.now();const ns=[];
   for(const id of L.tareas){const t=tarea(id);if(!t||t.estado==='hecha')continue;ns.push(agente(t));
-    if(L.sesion)t.cuenta=L.sesion;const msg=L.sesion?`La persona ya inició sesión con ${L.cuenta}: desde este turno tu navegador tiene esa sesión (ver la nota de GestOS). Seguí con la tarea.`:`La persona ya inició sesión en el perfil ${L.perfil}${L.cuenta?' ('+L.cuenta+')':''}. Seguí con la tarea usando ese perfil en modo headless.`;
+    if(L.sesion)t.cuenta=L.sesion;const msg=L.sesion?`La persona ya inició sesión con ${L.cuenta}: desde este turno tu navegador tiene esa sesión (ver la nota de AgentHive). Seguí con la tarea.`:`La persona ya inició sesión en el perfil ${L.perfil}${L.cuenta?' ('+L.cuenta+')':''}. Seguí con la tarea usando ese perfil en modo headless.`;
     if(procs.has(t.id)||['curso','encola'].includes(t.estado))aBandeja(t,'msg',msg);else encolar(t,msg)}
   L.como=como;L.avisados=ns;if(!(S.orqHist||[]).some(m=>m.login===L.id))chatSis(`✅ Login listo (${como}).${ns.length?' Les avisé a '+ns.join(', ')+'.':''}`);guardar();render();planificar()}
 function botonesLogin(id){const L=(S.logins||[]).find(l=>l.id===id);if(!L)return'';if(L.estado!=='abierta')return`<p class="hint">✅ Login listo${L.como?' ('+esc(L.como)+')':''}${L.avisados?.length?'. Les avisé a '+esc(L.avisados.join(', ')):''}.</p>`;
@@ -786,13 +792,13 @@ async function leerArtifacts(t,links){links=links.map(String).filter(Boolean).sl
   const NL=String.fromCharCode(10);const msg=(ok.length?'Ya tenés los artifacts como archivo HTML completo (leelos con Read):'+NL+ok.map(([l,p])=>'- '+l+' → '+p).join(NL):'')+(mal.length?(ok.length?NL+NL:'')+'No pude leer:'+NL+mal.map(([l,e])=>'- '+l+': '+e).join(NL):'')+NL+NL+'Seguí con la tarea.';
   if(!tarea(t.id)||t.estado==='hecha')return;feed(t,mal.length?'al':'ok',ok.length+' artifact(s) leídos'+(mal.length?', '+mal.length+' con error':''));
   if(procs.has(t.id)||['curso','encola'].includes(t.estado))aBandeja(t,'msg',msg);else encolar(t,msg);guardar();render();planificar()}
-async function artifactParaChad(link){try{const p=await leerArtifact(link);const txt=`(GestOS) El artifact ${link} quedó guardado en ${p}. Leelo y seguí con lo que te pidió la persona.`;
+async function artifactParaChad(link){try{const p=await leerArtifact(link);const txt=`(AgentHive) El artifact ${link} quedó guardado en ${p}. Leelo y seguí con lo que te pidió la persona.`;
     if(oqBusy){(S.orqHist||(S.orqHist=[])).push({id:uid(),rol:'vos',texto:txt,cola:true,t:Date.now()});render()}else orquestar(txt,false,null,true)}
   catch(e){chatSis('No pude leer el artifact '+link+': '+e.message);render()}}
 function aBandeja(j,k,s){(j.bandeja||(j.bandeja=[])).push({k,s,t:Date.now()})}
 function crearHijo(j,h){if(!h||hijos(j).length>=12)return null;const now=Date.now();
-  const pide=String(h.nombre||'').trim(),persona=/^[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+( [A-ZÁÉÍÓÚÑ][a-záéíóúñü]+)?$/.test(pide);
-  const t={id:uid(),nombre:nombrar(persona?pide:''),...(pide&&!persona?{alias:pide.slice(0,40)}:{}),titulo:String(h.titulo||'Ayuda').trim().slice(0,140)||'Ayuda',detalle:String(h.detalle||''),proyectoId:j.proyectoId,rol:String(h.rol||'general').trim().slice(0,40)||'general',ticket:j.ticket||'',usarWt:false,worktree:j.worktree||null,rama:j.rama||null,modelo:MOD.includes(h.modelo)?h.modelo:'',prio:j.prio||'normal',estado:'encola',creada:now,act:now,colaT:now,origen:'equipo',jefeId:j.id};
+  const pide=String(h.nombre||'').trim();
+  const t={id:uid(),nombre:nombrar(),...(pide?{alias:pide.slice(0,40)}:{}),titulo:String(h.titulo||'Ayuda').trim().slice(0,140)||'Ayuda',detalle:String(h.detalle||''),proyectoId:j.proyectoId,rol:String(h.rol||'general').trim().slice(0,40)||'general',ticket:j.ticket||'',usarWt:false,worktree:j.worktree||null,rama:j.rama||null,modelo:MOD.includes(h.modelo)?h.modelo:'',prio:j.prio||'normal',estado:'encola',creada:now,act:now,colaT:now,origen:'equipo',jefeId:j.id};
   S.tareas.push(t);feed(j,'on','Sumó a '+agente(t)+': '+t.titulo);return t}
 const porNombre=(L,n)=>{const q=String(n||'').trim().toLowerCase();return L.find(h=>(h.nombre||'').toLowerCase()===q)||L.find(h=>(h.alias||'').toLowerCase()===q)};
 function escDeJefe(t,id){id=String(id||'').trim();if(id.length<6)return null;return S.esc.find(x=>x.estado==='abierta'&&x.nivel==='jefe'&&x.con===t.id&&x.id.startsWith(id))}
@@ -835,7 +841,7 @@ function correr({cwd,a,prompt,log,onEvent,onFin}){
   return c}
 
 function sisEmp(t){const j=jefeDe(t),prof=linaje(t).length;
-  return`${t.nombre?`Te llamás ${t.nombre}. `:''}Trabajás en GestOS, el tablero con el que la persona reparte trabajo entre sesiones de Claude Code. ${j?`Sos parte del equipo de ${agente(j)}, responsable de "${j.titulo}". Tu rol: ${t.rol||'general'}. Tu parte: "${t.titulo}"`:`Sos responsable de este trabajo: "${t.titulo}"`}${tk(t)}. Corrés sin nadie mirando la terminal: no hagas preguntas interactivas. Navegadores: nunca abras uno visible. Playwright (MCP, scripts o tests) siempre en modo headless; no uses headless:false, --headed ni "start" para abrir páginas. Si algo necesita que la persona inicie sesión, no abras nada vos: pedí el login y GestOS le abre el navegador visible con ese perfil y te avisa cuando terminó. Para mostrarle un archivo a la persona (HTML, PDF, imagen, documento), no lo abras vos con start, Invoke-Item ni un navegador: agregá al final de tu mensaje el bloque \`\`\`abrir {"rutas": ["<ruta absoluta>"]} \`\`\` y GestOS se lo abre en su pantalla y le deja un botón en el chat. No le preguntes si se abrió.
+  return`${t.nombre?`Te llamás ${t.nombre}. `:''}Trabajás en AgentHive, el tablero con el que la persona reparte trabajo entre sesiones de Claude Code. ${j?`Sos parte del equipo de ${agente(j)}, responsable de "${j.titulo}". Tu rol: ${t.rol||'general'}. Tu parte: "${t.titulo}"`:`Sos responsable de este trabajo: "${t.titulo}"`}${tk(t)}. Corrés sin nadie mirando la terminal: no hagas preguntas interactivas. Navegadores: nunca abras uno visible. Playwright (MCP, scripts o tests) siempre en modo headless; no uses headless:false, --headed ni "start" para abrir páginas. Si algo necesita que la persona inicie sesión, no abras nada vos: pedí el login y AgentHive le abre el navegador visible con ese perfil y te avisa cuando terminó. Para mostrarle un archivo a la persona (HTML, PDF, imagen, documento), no lo abras vos con start, Invoke-Item ni un navegador: agregá al final de tu mensaje el bloque \`\`\`abrir {"rutas": ["<ruta absoluta>"]} \`\`\` y AgentHive se lo abre en su pantalla y le deja un botón en el chat. No le preguntes si se abrió.
 - Si necesitás una decisión, un dato o un criterio que no podés resolver solo, terminá el turno con este bloque y nada después:
 \`\`\`escalar
 {"pregunta": "...", "contexto": "...", "opciones": ["...", "..."], "categoria": "..."}
@@ -845,16 +851,16 @@ La consulta le llega a ${j?(j.nombre||'tu responsable')+', tu responsable':'la p
 \`\`\`artifact
 {"links": ["link o id del artifact"]}
 \`\`\`
-GestOS lo baja como archivo HTML y te pasa la ruta en el próximo mensaje.
-- Sesiones de navegador: GestOS guarda una sesión por cuenta y te la da ya iniciada (el MCP de Playwright ya la usa; para scripts propios te pasa en el mensaje la ruta de una copia del perfil). Usala antes de pedir login. Si no hay sesión para la cuenta que necesitás o venció, terminá el turno con este bloque y nada después:
+AgentHive lo baja como archivo HTML y te pasa la ruta en el próximo mensaje.
+- Sesiones de navegador: AgentHive guarda una sesión por cuenta y te la da ya iniciada (el MCP de Playwright ya la usa; para scripts propios te pasa en el mensaje la ruta de una copia del perfil). Usala antes de pedir login. Si no hay sesión para la cuenta que necesitás o venció, terminá el turno con este bloque y nada después:
 \`\`\`login
 {"cuenta": "usuario con el que hay que entrar", "urls": ["https://..."]}
 \`\`\`
-GestOS le abre a la persona una ventana para iniciar sesión con esa cuenta, la guarda para todos los agentes y te avisa cuando está lista. Nunca pidas, escribas ni guardes contraseñas. Solo si de verdad necesitás un perfil propio, agregá "perfil" (ruta del user-data-dir), "propio": true y "navegador" ("chrome" o "msedge").
+AgentHive le abre a la persona una ventana para iniciar sesión con esa cuenta, la guarda para todos los agentes y te avisa cuando está lista. Nunca pidas, escribas ni guardes contraseñas. Solo si de verdad necesitás un perfil propio, agregá "perfil" (ruta del user-data-dir), "propio": true y "navegador" ("chrome" o "msedge").
 - Para APIs de Microsoft (Graph, Azure DevOps, SharePoint) preferí un token antes que el navegador: \`~/.gestos/bin/gx-token <recurso>\` devuelve un token de la sesión de la persona para https://graph.microsoft.com, 499b84ac-1321-427f-aa17-267ca6975798 (Azure DevOps) o https://<tenant>.sharepoint.com. Usalo en línea, sin mostrarlo ni guardarlo: curl -H "Authorization: Bearer $(~/.gestos/bin/gx-token https://graph.microsoft.com)" ... Si falla, pedí login.
 ${prof<2?`- Equipo: no hay jerarquía fija. Si tu trabajo se puede repartir en partes que avanzan en paralelo, o conviene sumar a alguien con otro rol (revisor, tester, documentador o el que haga falta), armá tu equipo terminando el turno con:
 \`\`\`equipo
-{"sumar": [{"nombre": "opcional: nombre de persona, ej. Lara (si no, GestOS le pone uno)", "rol": "rol libre, ej. revisor", "titulo": "su parte", "detalle": "instrucciones completas: qué hacer, qué archivos tocar y cuáles no", "modelo": "opcional: sonnet, opus o haiku"}], "mensajes": [{"a": "nombre", "texto": "..."}], "cerrar": ["nombre"]}
+{"sumar": [{"nombre": "opcional: apodo corto para referirte a él (AgentHive le asigna un nombre Agent-XXX)", "rol": "rol libre, ej. revisor", "titulo": "su parte", "detalle": "instrucciones completas: qué hacer, qué archivos tocar y cuáles no", "modelo": "opcional: sonnet, opus o haiku"}], "mensajes": [{"a": "nombre", "texto": "..."}], "cerrar": ["nombre"]}
 \`\`\`
 Si el rol coincide con un agente instalado se usa ese agente: ${roles.map(r=>r.n).join(', ')||'ninguno'}. Todos comparten tu carpeta de trabajo: repartí por archivos o módulos para que no se pisen. Sumá gente solo si ahorra tiempo de verdad; lo chico hacelo vos. Cuando alguien de tu equipo termina o pregunta, te llega como mensaje. Cada consulta trae un id: respondela con
 \`\`\`responder
@@ -891,8 +897,8 @@ function evEmp(t,o,ctx){ctx.ult=Date.now();if(o.type==='assistant')for(const b o
   if(isRes(o)){ctx.final=o.result??'';ctx.err=!!o.is_error}t.act=Date.now()}
 function finEmp(t,ctx,r){procs.delete(t.id);turnos.delete(t.id);if(!S.tareas.includes(t)){planificar();return}
   t.permisosTurno=[];t.act=Date.now();t.turnos=(t.turnos||0)+1;
-  if(t._trabada){const m=t._trabada;delete t._trabada;delete t._det;t.estado='interrumpida';t.error='GestOS la frenó: '+m;marca(t,'sis',t.error);feed(t,'al',t.error);avisar('Frené a '+(t.nombre||t.titulo)+': '+m);
-    chatSis(`Frené a **${agente(t)}** ("${t.titulo}"): ${m}. Decime si la retomo (con alguna indicación) o la cierro.`);const j=jefeDe(t);if(j)aBandeja(j,'fin',`${agente(t)} quedó frenada por GestOS: ${m}`)}
+  if(t._trabada){const m=t._trabada;delete t._trabada;delete t._det;t.estado='interrumpida';t.error='AgentHive la frenó: '+m;marca(t,'sis',t.error);feed(t,'al',t.error);avisar('Frené a '+(t.nombre||t.titulo)+': '+m);
+    chatSis(`Frené a **${agente(t)}** ("${t.titulo}"): ${m}. Decime si la retomo (con alguna indicación) o la cierro.`);const j=jefeDe(t);if(j)aBandeja(j,'fin',`${agente(t)} quedó frenada por AgentHive: ${m}`)}
   else if(t._det){delete t._det;t.estado='interrumpida';marca(t,'sis','Detenida por vos.');feed(t,'wt','Detenida por vos.')}
   else if(ctx.den.length){t.estado='esperando';nuevaEsc(t,{tipo:'permiso',nivel:'vos',items:ctx.den,texto:ctx.final||''});feed(t,'al','Pide permiso para: '+ctx.den.map(descItem).join('; '))}
   else if(ctx.final==null||ctx.err){t.estado='interrumpida';t.error=(ctx.err&&ctx.final)||(r.err||'').trim().slice(-400)||`El proceso terminó con código ${r.code}.`;if(ctx.nueva&&!ctx.init)t.sesion=null;feed(t,'al','Se cortó: '+t.error);const j=jefeDe(t);if(j)aBandeja(j,'fin',`${agente(t)} se cortó ("${t.titulo}"): ${t.error}`)}
@@ -910,9 +916,62 @@ function finEmp(t,ctx,r){procs.delete(t.id);turnos.delete(t.id);if(!S.tareas.inc
     else if(lg&&(lg.perfil||lg.cuenta)){t.estado='esperando';pedirLogin(lg,t);feed(t,'wt','Espera que inicies sesión.')}
     else if(e){t.estado='esperando';const cr=motivoCritica({tipo:'consulta',...e});if(cr){const x=nuevaEsc(t,{tipo:'consulta',nivel:'gestos',...e});aCritica(x,cr)}else{const vivo=j&&!['hecha','interrumpida'].includes(j.estado);nuevaEsc(t,{tipo:'consulta',nivel:vivo?'jefe':'vos',con:vivo?j.id:null,...e});if(!vivo)feed(t,'al','Consulta: '+e.pregunta)}}
     else if(activos){t.estado='esperando';feed(t,'wt',nuevos?`Armó su equipo (${nuevos} más); espera resultados.`:'Espera a su equipo.')}
+    else if(!j&&usaComite(t)){t.final=sinBloques(fin).slice(0,3000);feed(t,'ok',sinBloques(fin)||'Terminó su turno.');comite(t)}
     else{t.estado='revisar';if(!j){t.final=sinBloques(fin).slice(0,3000);revisarOChad(t)}feed(t,'ok',sinBloques(fin)||'Terminó su turno.');if(j)aBandeja(j,'fin',`${agente(t)} terminó su turno ("${t.titulo}"):\n${sinBloques(fin).slice(0,3000)}`)}}
   guardar();render();planificar()}
 
+function sisEfi(p){return`Sos un agente de AgentHive resolviendo una Ephemeral task: un pedido corto que se resuelve mirando o pensando, sin cambiar nada. No edites ni crees archivos, no hagas commits y no ejecutes nada que modifique algo en esta máquina ni fuera de ella. Fuera de la máquina, solo lectura y solo lo que el pedido pide. Navegadores solo en modo headless. Nadie mira la terminal: no hagas preguntas; si falta un dato, decí cuál. Si resolverlo exige cambiar algo, no lo hagas: explicá qué habría que hacer para crear una tarea. Respondé directo con el resultado, breve, en español y en markdown.${p?' Proyecto: '+p.nombre+' (tu carpeta actual).'+(decis(p.id).length?' Decisiones del proyecto: '+decis(p.id).map(d=>d.txt).join(' | '):''):''}`}
+async function efimera(a){const p=a.proyecto?buscarProy(a.proyecto):null;if(a.proyecto&&!p)return'No existe ese proyecto.';const pedido=String(a.pedido||'').trim();if(!pedido)return'Falta el pedido.';
+  const id='efi-'+uid().slice(0,8);EFI_VIVAS.add(id);const cab=`⚡ **Ephemeral task**${p?' · '+p.nombre:''}: ${pedido.slice(0,300)}`;const m=chatSis(cab+'\n\n⏳ Trabajando…',{efi:id});
+  const ses=await prepSesiones({id,proyectoId:p?p.id:'home'}).catch(()=>[]),sm=ses.find(x=>x.slug===S.config.cuentaDef)||ses[0],mcp=await mcpEmp(p||{id:'home',path:home},{id},sm).catch(()=>null);
+  const a2=args({nueva:true,sesion:uid(),modelo:MOD.includes(a.modelo)?a.modelo:S.config.mEmp,sistema:sisEfi(p),nombre:('Ephemeral: '+pedido).slice(0,60),modo:S.config.modo,permisos:permBase(),denegar:['Edit','Write','NotebookEdit'],mcp});a2.push('--no-session-persistence');
+  let fin=null,err='';const t0=Date.now();
+  const cierre=r=>{const res=(fin??'').trim()||('No terminó: '+(err||r?.err||'error desconocido').toString().trim().slice(-300));m.texto=cab+'\n\n'+res;m.dur=Date.now()-t0;delete m.efi;EFI_VIVAS.delete(id);
+    S.efiRec=(S.efiRec||[]).concat({pedido,resultado:res,t:Date.now()}).slice(-12);limpiarPw();if(document.hidden)avisar('Ephemeral task lista: '+pedido.slice(0,80));chKey='';guardar();render()};
+  try{correr({cwd:p?.path||home,a:a2,prompt:pedido+notaSes(ses,sm),onEvent:o=>{if(isRes(o)){if(o.is_error)err=String(o.result||'error');else fin=o.result??''}},onFin:cierre})}catch(e){err=e.message;cierre()}
+  guardar();render();return'ok'}
+
+const SECTORES={seguridad:['Seguridad','secretos o credenciales en código o logs, inyección (SQL, comandos, XSS), validación de entradas, autenticación y permisos, datos sensibles expuestos, dependencias nuevas riesgosas'],
+  calidad:['Calidad de código','legibilidad, duplicación, nombres, manejo de errores, complejidad innecesaria, convenciones y estilo del repo, código muerto o de debug olvidado'],
+  funcional:['Funcional','que el cambio haga lo que pidió la tarea y nada más, casos borde, regresiones probables en lo que toca, nada a medio hacer'],
+  tests:['Tests','si el cambio tiene o necesita tests y si los existentes quedarían rotos (sin correrlos)'],
+  rendimiento:['Rendimiento','consultas N+1, bucles costosos, carga innecesaria, fugas de memoria o recursos'],
+  datos:['Datos y migraciones','cambios de esquema, migraciones reversibles, pérdida de datos, compatibilidad con los datos existentes']};
+const COM_DEF=['seguridad','calidad','funcional'],COM_RONDAS=2,COM_TXT={revisando:'revisando',aprobado:'aprobado',cambios:'pidió cambios',rechazado:'rechazado','sin cambios':'sin cambios',cortado:'cortado'};
+const comSecs=()=>{const v=(S.config.comiteSec||COM_DEF).filter(k=>SECTORES[k]);return v.length?v:COM_DEF};
+function usaComite(t){if(S.config.comite===false||t.jefeId||t.sinComite)return false;return Math.max(S.uso?.h5||0,S.uso?.d7||0)<(S.config.panelTope??75)/100}
+async function hayCambios(cwd,t){try{const r=await D.childProcess.exec(`git -C "${cwd}" status --porcelain`,{timeout:20000});if(String(r.stdout||'').trim())return true;
+  const l=await D.childProcess.exec(`git -C "${cwd}" log --oneline --since="${new Date(t.creada||0).toISOString()}"`,{timeout:20000});return!!String(l.stdout||'').trim()}catch{return true}}
+function revisorCom(cwd,modelo,prompt){return new Promise(res=>{let fin='';
+  const a=['-p','--output-format','stream-json','--verbose','--permission-prompts','none','--no-session-persistence','--model',modelo,'--tools','Read,Glob,Grep,Bash','--allowedTools','Bash(git diff*)','Bash(git status*)','Bash(git log*)','Bash(git show*)','--permission-mode','default','--strict-mcp-config'];
+  try{correr({cwd,a,prompt,onEvent:o=>{if(isRes(o)&&!o.is_error)fin=o.result??''},onFin:()=>res(bloques(fin,'veredicto')[0]||null)})}catch{res(null)}})}
+function promptCom(t,p,k){const[n,foco]=SECTORES[k];
+  return`(Mensaje automático de AgentHive.) Sos parte del comité de aprobación de AgentHive, sector ${n}. Revisá solo tu sector: ${foco}.
+Proyecto: ${p.nombre} (es tu carpeta actual${t.rama?', rama '+t.rama:''}). Tarea: "${t.titulo}"${tk(t)}.
+Pedido: ${String(t.detalle||'-').slice(0,1500)}
+Resumen del agente al terminar: ${String(t.final||'-').slice(0,2500)}
+Mirá los cambios con git (status, diff, diff HEAD, log -5 --stat y show de los commits nuevos de esta tarea). Solo lectura: no edites, no corras tests ni builds.
+Si no hay cambios de archivos o nada toca tu sector, aprobá. Rechazá solo por problemas reales de severidad media o alta; lo menor va en hallazgos con aprueba true.
+Terminá con este bloque y nada después:
+\`\`\`veredicto
+{"aprueba": true o false, "severidad": "alta, media o baja", "hallazgos": ["archivo:línea: problema concreto y cómo arreglarlo"]}
+\`\`\``}
+function aRevision(t,rechazo){t.estado='revisar';t.act=Date.now();if(rechazo){const V=(t.comite?.votos||[]).filter(v=>v.aprueba===false);avisar('Comité rechazó: '+t.titulo);
+  chatSis(`🐝 El comité de aprobación sigue rechazando el trabajo de **${agente(t)}** ("${t.titulo}") después de ${t.comite.ronda} rondas. Revisalo vos:\n${V.map(v=>'- **'+SECTORES[v.sector][0]+'**: '+v.hallazgos.join('; ')).join('\n')}`,{tareaId:t.id})}else revisarOChad(t)}
+async function comite(t){const p=proy(t.proyectoId),cwd=t.worktree||p.path,secs=comSecs(),ronda=(t.comite?.ronda||0)+1;
+  t.estado='esperando';t.comite={estado:'revisando',ronda,votos:[]};feed(t,'wt',`🐝 El comité de aprobación revisa (${secs.map(k=>SECTORES[k][0]).join(', ')}).`);guardar();render();
+  const vigente=()=>S.tareas.includes(t)&&t.estado==='esperando'&&t.comite?.estado==='revisando'&&t.comite.ronda===ronda;
+  if(!await hayCambios(cwd,t)){if(!vigente())return;t.comite.estado='sin cambios';feed(t,'ok','🐝 Comité: no hay cambios de archivos para revisar.');aRevision(t);guardar();render();return}
+  const mod=MOD.includes(S.config.comiteMod)?S.config.comiteMod:'sonnet';
+  const V=await Promise.all(secs.map(k=>revisorCom(cwd,mod,promptCom(t,p,k)).then(v=>({sector:k,modelo:mod,aprueba:v?.aprueba===true?true:v?.aprueba===false?false:null,severidad:['alta','media','baja'].includes(v?.severidad)?v.severidad:'media',hallazgos:[].concat(v?.hallazgos||[]).map(String).slice(0,8)}))));
+  if(!vigente())return;t.comite.votos=V;const malos=V.filter(v=>v.aprueba===false&&v.severidad!=='baja');
+  const res=V.map(v=>`${SECTORES[v.sector][0]}: ${v.aprueba===true?'✅':v.aprueba===false?'❌':'— se abstuvo'}`).join(' · ');
+  if(!malos.length){t.comite.estado='aprobado';feed(t,'ok','🐝 Comité aprobado. '+res);aRevision(t)}
+  else if(ronda<COM_RONDAS){t.comite.estado='cambios';feed(t,'al','🐝 El comité pidió cambios. '+res);
+    encolar(t,`(Mensaje automático de AgentHive.) El comité de aprobación pidió cambios antes de pasarle tu trabajo a la persona. Corregí esto y, al terminar, resumí qué cambiaste:\n${malos.map(v=>'- ['+SECTORES[v.sector][0]+', '+v.severidad+'] '+v.hallazgos.join('; ')).join('\n')}`)}
+  else{t.comite.estado='rechazado';feed(t,'al','🐝 El comité sigue rechazando. '+res);aRevision(t,true)}
+  guardar();render();planificar()}
+function comiteHtml(t){const c=t.comite;if(!c)return'';return`<div class="eqp"><span>🐝 Comité (ronda ${c.ronda}): ${esc(COM_TXT[c.estado]||c.estado)}</span>${(c.votos||[]).map(v=>`<span class="eqm${v.aprueba===false?' no':''}" title="${esc(v.hallazgos.join('\n')||'Sin hallazgos')}">${esc(SECTORES[v.sector]?.[0]||v.sector)} ${v.aprueba===true?'✅':v.aprueba===false?'❌':'—'}</span>`).join('')}</div>`}
 function chatEsc(x){const t=tarea(x.tareaId);if(!t)return;const p=proy(t.proyectoId);
   const txt=x.tipo==='permiso'?'**'+agente(t)+'** necesita tu OK ('+p.nombre+' · '+t.titulo+') para:\n'+x.items.map(i=>'- '+descItem(i)).join('\n')+'\n\n¿Lo apruebo?'
     :(x.critica?'⚠️ **Crítica** ('+x.critica+') · ':'')+'**'+agente(t)+'** pregunta ('+p.nombre+' · '+t.titulo+'):\n'+x.pregunta+(x.opciones?.length?'\n\n'+x.opciones.map(o=>'- '+o).join('\n'):'')+(x.votos?.length?'\n\n'+txtVotos(x):'')+'\n\nRespondeme acá y se lo paso.';
@@ -938,7 +997,7 @@ function votar(cwd,modelo,prompt){return new Promise(res=>{let fin='';
   const a=['-p','--output-format','stream-json','--verbose','--permission-prompts','none','--no-session-persistence','--model',modelo,'--tools','Read,Glob,Grep','--permission-mode','default','--strict-mcp-config'];
   try{correr({cwd,a,prompt,onEvent:o=>{if(isRes(o)&&!o.is_error)fin=o.result??''},onFin:()=>res(bloques(fin,'voto')[0]||null)})}catch{res(null)}})}
 function basePanel(x,t,rol,guia,n){const p=proy(t.proyectoId),D_=decis(t.proyectoId).slice(-10);
-  return`(Mensaje automático de GestOS.) Sos parte de un panel de ${n} agentes que decide la consulta técnica de otro agente, para no molestar a la persona. Tu rol: ${rol}. ${guia}
+  return`(Mensaje automático de AgentHive.) Sos parte de un panel de ${n} agentes que decide la consulta técnica de otro agente, para no molestar a la persona. Tu rol: ${rol}. ${guia}
 Proyecto: ${p.nombre} (es tu carpeta actual). Tarea del agente: "${t.titulo}"${tk(t)}.
 Pedido original: ${String(t.detalle||'-').slice(0,1500)}
 Consulta: ${x.pregunta}
@@ -961,9 +1020,9 @@ async function panel(x){const t=tarea(x.tareaId);if(!t||x.enRuta)return;const p=
   guardar();render();planificar()}
 function triar(){if(oqBusy)return;const X=S.esc.filter(x=>x.estado==='abierta'&&x.nivel==='chad'),R=S.tareas.filter(t=>t.porChad&&t.estado==='revisar');if(!X.length&&!R.length)return;
   const NL=String.fromCharCode(10);
-  const txt='(Mensaje automático de GestOS, no de la persona.) Antes de molestar a la persona, decidí estas consultas de los agentes:'+NL+X.map(x=>{const t=tarea(x.tareaId);return'- id '+x.id+' · '+(t?agente(t):'?')+' ('+(proy(t?.proyectoId)?.nombre||'')+' · '+(t?.titulo||'')+') · '+x.tipo+': '+(x.tipo==='permiso'?x.items.map(descItem).join('; '):x.pregunta)+(x.contexto?NL+'  Contexto: '+String(x.contexto).slice(0,800):'')+(x.opciones?.length?NL+'  Opciones: '+x.opciones.join(' | '):'')}).join(NL)+NL+NL+'Para cada una usá responder, permiso o a_la_persona. Tu "respuesta" acá es una línea corta por consulta diciendo qué hiciste.';
+  const txt='(Mensaje automático de AgentHive, no de la persona.) Antes de molestar a la persona, decidí estas consultas de los agentes:'+NL+X.map(x=>{const t=tarea(x.tareaId);return'- id '+x.id+' · '+(t?agente(t):'?')+' ('+(proy(t?.proyectoId)?.nombre||'')+' · '+(t?.titulo||'')+') · '+x.tipo+': '+(x.tipo==='permiso'?x.items.map(descItem).join('; '):x.pregunta)+(x.contexto?NL+'  Contexto: '+String(x.contexto).slice(0,800):'')+(x.opciones?.length?NL+'  Opciones: '+x.opciones.join(' | '):'')}).join(NL)+NL+NL+'Para cada una usá responder, permiso o a_la_persona. Tu "respuesta" acá es una línea corta por consulta diciendo qué hiciste.';
   const tr=R.length?NL+NL+'Tareas que terminaron su turno y esperan revisión:'+NL+R.map(t=>'- tarea '+t.id+' · '+agente(t)+' ('+(proy(t.proyectoId)?.nombre||'')+' · '+t.titulo+')'+NL+'  Pedido: '+String(t.detalle||'').replace(/\s+/g,' ').slice(0,700)+NL+'  Lo que informó: '+String(t.final||'').slice(0,2500)).join(NL)+NL+NL+'Para cada tarea: hecha si cumple el pedido y no queda nada que la persona tenga que validar; mensaje si falta algo claro (decí qué); a_la_persona con "tarea" si hay que validar un resultado de negocio, aprobar algo que sale de la máquina, o no estás seguro. Una línea por tarea diciendo qué hiciste.':'';
-  orquestar((X.length?txt:'(Mensaje automático de GestOS, no de la persona.)')+tr,false,null,true,{triage:X.map(x=>x.id),rev:R.map(t=>t.id)})}
+  orquestar((X.length?txt:'(Mensaje automático de AgentHive, no de la persona.)')+tr,false,null,true,{triage:X.map(x=>x.id),rev:R.map(t=>t.id)})}
 function encolar(t,msg){if(!t)return;if(msg)t.mensaje=msg;t.estado='encola';t.colaT=Date.now();t.error=null;t.act=Date.now()}
 function cerrarEsc(x,texto,por){x.estado='resuelta';x.respuesta=texto;x.por=por;x.cerrada=Date.now()}
 function responderEsc(x,texto,quien){cerrarEsc(x,texto,quien);if(quien==='la persona')decisionDeEsc(x,texto);{const tt=tarea(x.tareaId);if(tt)feed(tt,'ok',`Respondió ${quien}: ${texto}`)}encolar(tarea(x.tareaId),`Respuesta de ${quien} a tu consulta "${x.pregunta}":\n${texto}\n\nSeguí con la tarea.`)}
@@ -982,8 +1041,8 @@ function planificar(){
   tray()}
 let trayKey='';
 async function tray(){const n=S.esc.filter(x=>x.estado==='abierta'&&x.nivel==='vos').length;const k=n+'|'+procs.size;if(k===trayKey)return;trayKey=k;
-  try{await D.tray.set({icon:icono(32,n>0),iconIsTemplate:false,toolTip:`${n} para vos, ${procs.size} trabajando`,menu:[{label:n?`${n} esperan tu respuesta`:'Nada para vos',enabled:false},{label:'Mostrar GestOS',click:()=>D.window.show()}]})}catch{}}
-async function terminal(t){if(!t?.sesion)return;try{await D.childProcess.exec(`start "GestOS" /D "${t.worktree||proy(t.proyectoId).path}" "${claudeExe()}" --resume ${t.sesion}`,{timeout:10000})}catch(e){toast('No pude abrir la terminal: '+e.message)}}
+  try{await D.tray.set({icon:icono(32,n>0),iconIsTemplate:false,toolTip:`${n} para vos, ${procs.size} trabajando`,menu:[{label:n?`${n} esperan tu respuesta`:'Nada para vos',enabled:false},{label:'Mostrar AgentHive',click:()=>D.window.show()}]})}catch{}}
+async function terminal(t){if(!t?.sesion)return;try{await D.childProcess.exec(`start "AgentHive" /D "${t.worktree||proy(t.proyectoId).path}" "${claudeExe()}" --resume ${t.sesion}`,{timeout:10000})}catch(e){toast('No pude abrir la terminal: '+e.message)}}
 
 async function cargarRoles(){roles=[];try{for(const e of await D.fs.readdir('~/.claude/agents'))if(e.isFile&&e.name.endsWith('.md')){const s=await D.fs.readFile(`~/.claude/agents/${e.name}`,'utf8').catch(()=>'');roles.push({n:/^name:\s*(.+)$/m.exec(s)?.[1]?.trim()||e.name.slice(0,-3),d:/^description:\s*(.+)$/m.exec(s)?.[1]?.trim()||''})}}catch{}}
 
@@ -998,6 +1057,9 @@ function modalAjustes(){abrirDlg('ajustes',`<h2>Ajustes</h2><label>Programa clau
   <label>También es crítica si la consulta contiene (una expresión regular por línea)<textarea id="a-cre" rows="3" class="mono">${esc(S.config.criticas?.re||'')}</textarea></label>
   <label class="chk"><input type="checkbox" id="a-panel"${S.config.panel!==false?' checked':''}> Un panel de agentes vota las consultas técnicas antes de pasártelas: si votan lo mismo, se resuelve; si no, te llega con los votos</label>
   <div class="two"><label>Modelos del panel (3 a 5, separados por coma)<input id="a-pmods" value="${esc(panelMods().join(','))}"></label><label>Sin panel con el plan al (%)<input id="a-ptope" inputmode="numeric" value="${S.config.panelTope??75}"></label></div>
+  <label class="chk"><input type="checkbox" id="a-com"${S.config.comite!==false?' checked':''}> Comité de aprobación: cuando una tarea termina con cambios, agentes de cada sector la revisan en paralelo; si piden cambios vuelve al agente (hasta ${COM_RONDAS} rondas) antes de llegarte</label>
+  <p class="hint">Sectores del comité:</p>${Object.entries(SECTORES).map(([k,[n]])=>`<label class="chk"><input type="checkbox" class="a-sec" value="${k}"${comSecs().includes(k)?' checked':''}> ${esc(n)}</label>`).join('')}
+  <label>Modelo del comité<input id="a-cmod" value="${esc(S.config.comiteMod||'sonnet')}"></label>
   <label>Máximo de agentes en paralelo<input id="a-max" inputmode="numeric" value="${+S.config.maxPar||''}" placeholder="Sin límite"></label>
   <p class="hint">Con el plan al 75% o más se frena lo de prioridad baja; al 90%, todo menos lo de prioridad alta.</p>
   <p class="hint">"Sin preguntar nada" deja a cada empleado ejecutar cualquier comando y editar cualquier archivo de su carpeta sin pedirte OK, incluidos borrados, commits y push.</p>
@@ -1007,7 +1069,7 @@ function modalAjustes(){abrirDlg('ajustes',`<h2>Ajustes</h2><label>Programa clau
   <div class="bt end"><button type="button" data-a="cerrarDlg">Cancelar</button><button class="pri">Guardar</button></div>`)}
 
 async function submitDlg(){const k=$('#dlg').dataset.k;const v=id=>$('#'+id).value.trim();
-  if(k==='ajustes'){Object.assign(S.config,{claude:v('a-claude'),modo:v('a-modo'),orqConfirma:$('#a-conf').checked,vigilar:$('#a-vig').checked,autoChad:$('#a-auto').checked,cuentaDef:document.querySelector('input[name=a-cdef]:checked')?.value||S.config.cuentaDef,maxPar:Math.max(0,parseInt(v('a-max'))||0),mEmp:v('a-memp'),mPm:v('a-mpm'),permisos:$('#a-perm').value,criticas:{cats:[...document.querySelectorAll('.a-crit:checked')].map(e=>e.value),re:$('#a-cre').value},panel:$('#a-panel').checked,panelMods:v('a-pmods'),panelTope:Math.min(100,Math.max(0,parseInt(v('a-ptope'))||75))});cerrarDlg()}
+  if(k==='ajustes'){Object.assign(S.config,{claude:v('a-claude'),modo:v('a-modo'),orqConfirma:$('#a-conf').checked,vigilar:$('#a-vig').checked,autoChad:$('#a-auto').checked,cuentaDef:document.querySelector('input[name=a-cdef]:checked')?.value||S.config.cuentaDef,maxPar:Math.max(0,parseInt(v('a-max'))||0),mEmp:v('a-memp'),mPm:v('a-mpm'),permisos:$('#a-perm').value,criticas:{cats:[...document.querySelectorAll('.a-crit:checked')].map(e=>e.value),re:$('#a-cre').value},panel:$('#a-panel').checked,comite:$('#a-com').checked,comiteSec:[...$('#dlg').querySelectorAll('.a-sec:checked')].map(c=>c.value),comiteMod:MOD.includes(v('a-cmod').trim())?v('a-cmod').trim():'sonnet',panelMods:v('a-pmods'),panelTope:Math.min(100,Math.max(0,parseInt(v('a-ptope'))||75))});cerrarDlg()}
   guardar();render();planificar()}
 
 const A={
@@ -1055,7 +1117,7 @@ const LIBRES=new Set(['chatAparte','abrirArch','abrir','cerrar','ajustes','cerra
 let cita=null,ultSel=null;
 function chatAparte(auto){if(chatWin&&!chatWin.closed){chatWin.focus();return}
   const w=window.open('','gestos-chat','width=560,height=820');if(!w){if(!auto)toast('No pude abrir otra ventana.');S.config.chatAparte=false;guardar();return}
-  chatWin=w;const d=w.document;d.open();d.write('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>GestOS · Chat</title></head><body></body></html>');d.close();
+  chatWin=w;const d=w.document;d.open();d.write('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>AgentHive · Chat</title></head><body></body></html>');d.close();
   d.documentElement.setAttribute('data-theme',document.documentElement.getAttribute('data-theme')||'');
   for(const st of document.querySelectorAll('style'))d.head.appendChild(st.cloneNode(true));
   const ex=d.createElement('style');ex.textContent='html,body{height:100%}body{display:flex}#inbox{flex:1;border-top:0;box-shadow:none}';d.head.appendChild(ex);
@@ -1089,7 +1151,7 @@ onDoc('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const 
   if(!LIBRES.has(a)){guardar();planificar()}render()});
 onDoc('keydown',e=>{if(e.key==='Escape'&&!$('#dlg').open&&resOpen&&sel){e.preventDefault();resOpen=false;dwKey='';render();return}if(e.key==='Escape'&&!$('#dlg').open&&oqBusy&&!sel&&!notifOpen){e.preventDefault();cortarOrq();return}if(e.key==='Escape'&&!$('#dlg').open&&(sel||notifOpen)){sel=null;notifOpen=false;render()}});
 $('#dlgf').addEventListener('submit',e=>{e.preventDefault();submitDlg().catch(er=>toast(er.message))});
-$('#dwf').addEventListener('submit',e=>{e.preventDefault();const t=tarea(sel);const s=$('#msg').value.trim();if(!t||!s)return;const x=escDe(t.id);if(x){cerrarEsc(x,s,'vos');decisionDeEsc(x,s)}t.sugerencia=null;encolar(t,s);$('#msg').value='';guardar();render();planificar()});
+$('#dwf').addEventListener('submit',e=>{e.preventDefault();const t=tarea(sel);const s=$('#msg').value.trim();if(!t||!s)return;const x=escDe(t.id);if(x){cerrarEsc(x,s,'vos');decisionDeEsc(x,s)}t.sugerencia=null;t.comite=null;encolar(t,s);$('#msg').value='';guardar();render();planificar()});
 $('#msg').addEventListener('keydown',e=>{if(tabSug(e,e.target,t0Sug()))return;if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#dwf').requestSubmit()}});
 
 {let tip=null,tEl=null,tT=0;
@@ -1134,6 +1196,7 @@ async function arrancar0(){$('#gate').hidden=true;vivos.clear();
   S=base();try{const j=JSON.parse(await D.fs.readFile(`${DIR}/state.json`,'utf8'));S={...base(),...j,config:{...base().config,...j.config}}}
   catch(e){if(!String(e.message).startsWith('ENOENT')){await D.fs.copyFile(`${DIR}/state.json`,`${DIR}/state.json.bak-${Date.now()}`).catch(()=>{});toast('El estado guardado no se pudo leer; quedó una copia .bak en ~/.gestos.')}}
   for(const t of S.tareas)if(t.estado==='curso')t.estado='interrumpida';
+  for(const t of S.tareas)if(t.comite?.estado==='revisando'){t.comite.estado='cortado';t.estado='revisar'}
   for(const t of S.tareas)if(!t.nombre&&t.estado!=='hecha')t.nombre=nombrar();
   if(S.config.chatFr)document.documentElement.style.setProperty('--ch',(S.config.chatFr*100).toFixed(1)+'%');
   for(const L of S.logins||[])if(L.estado==='abierta')vigiaLogin(L);setTimeout(()=>{drenarCola();triar()},1500);
