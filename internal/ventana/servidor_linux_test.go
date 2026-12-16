@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -162,6 +163,21 @@ func TestDuenio(t *testing.T) {
 	defer s.Close()
 	if u, err := duenio(s); err != nil || u != os.Getuid() {
 		t.Errorf("%d %v", u, err)
+	}
+}
+
+// Necesita sudo sin contraseña, como el de GitHub Actions. Si no lo hay, se saltea.
+func TestRechazaAOtroUsuario(t *testing.T) {
+	if err := exec.Command("sudo", "-n", "-u", "nobody", "curl", "--version").Run(); err != nil {
+		t.Skip("no puedo probar como otro usuario: ", err)
+	}
+	s := servidorDePrueba(t)
+	pedir := []string{"curl", "-s", "--noproxy", "*", "-o", "/dev/null", "-w", "%{http_code}", "http://" + s.host + "/"}
+	if b, err := exec.Command(pedir[0], pedir[1:]...).Output(); err != nil || string(b) != "200" {
+		t.Fatalf("el mismo usuario: %s %v", b, err)
+	}
+	if b, err := exec.Command("sudo", append([]string{"-n", "-u", "nobody"}, pedir...)...).Output(); err == nil || string(b) != "000" {
+		t.Errorf("a otro usuario le contestó %s", b)
 	}
 }
 

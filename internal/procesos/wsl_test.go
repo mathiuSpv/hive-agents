@@ -1,6 +1,6 @@
 package procesos
 
-// Pruebas con una distro de verdad. Sin WSL se saltean.
+// En Windows usan una distro de verdad, y sin WSL se saltean. En Linux, un wsl.exe de mentira (ver wslprueba).
 
 import (
 	"fmt"
@@ -9,16 +9,8 @@ import (
 	"time"
 
 	"gestos/internal/wsl"
+	"gestos/internal/wsl/wslprueba"
 )
-
-func distro(t *testing.T) string {
-	t.Helper()
-	D := wsl.Distros()
-	if len(D) == 0 {
-		t.Skip("no hay distros de WSL")
-	}
-	return D[0]
-}
 
 func enWsl(t *testing.T, o Opciones, exe string, args ...string) (*Gestor, chan evento, int) {
 	t.Helper()
@@ -60,7 +52,7 @@ func hastaVivos(t *testing.T, d, texto string, n int) {
 }
 
 func TestWslPasaTodoSinCambios(t *testing.T) {
-	d := distro(t)
+	d := wslprueba.Distro(t)
 	args := []string{`comilla " doble`, `'simple' $HOME $(id) ` + "`id`", "áéñ 🐝", "dos\nlíneas\n", `barra \`, `c:\x\"y`, "%PATH% & | > < ^ !", "", "*", "--", "-n", "K=V"}
 	g, ev, pid := enWsl(t, Opciones{Distro: d, Cwd: "/usr", Env: map[string]string{"GX_T": "con espacio $X"}}, "/bin/sh",
 		append([]string{"-c", `printf '%s\037' "$PWD" "$GX_T" "$$" "$@"; cat; echo mal >&2`, "sh"}, args...)...)
@@ -90,7 +82,7 @@ func TestWslPasaTodoSinCambios(t *testing.T) {
 }
 
 func TestWslMatarNoDejaNada(t *testing.T) {
-	d := distro(t)
+	d := wslprueba.Distro(t)
 	// Uno ignora SIGTERM, otro cambia de sesión, otro queda huérfano y otro arranca sin heredar el entorno.
 	m := fmt.Sprintf("31%d", time.Now().UnixNano()%1e6)
 	g, ev, _ := enWsl(t, Opciones{Distro: d, Cwd: "~"}, "/bin/sh", "-c",
@@ -109,7 +101,7 @@ func TestWslMatarNoDejaNada(t *testing.T) {
 }
 
 func TestWslSueltoDejaALosHijos(t *testing.T) {
-	d := distro(t)
+	d := wslprueba.Distro(t)
 	m := fmt.Sprintf("32%d", time.Now().UnixNano()%1e6)
 	g, ev, pid := enWsl(t, Opciones{Distro: d, Cwd: "~"}, "/bin/sh", "-c", `setsid sleep `+m+` & exec sleep 999`+m)
 	hastaVivos(t, d, "sleep "+m, 1)
@@ -131,7 +123,7 @@ func TestWslSueltoDejaALosHijos(t *testing.T) {
 }
 
 func TestWslQueNoArranca(t *testing.T) {
-	d := distro(t)
+	d := wslprueba.Distro(t)
 	_, ev, _ := enWsl(t, Opciones{Distro: "no-existe", Cwd: "~"}, "sh")
 	if _, tipos := hastaCerrar(t, ev); len(tipos) < 2 {
 		t.Errorf("%v", tipos)

@@ -8,6 +8,7 @@ test('rutaEn convierte entre las tres formas, ida y vuelta', () => {
     ['C:\\Mis Cosas\\año\\a.txt', '/mnt/c/Mis Cosas/año/a.txt'],
     ['D:\\', '/mnt/d'],
     ['\\\\wsl.localhost\\Ubuntu\\home\\ana\\x.md', '/home/ana/x.md'],
+    ['\\\\wsl.localhost\\Ubuntu\\home\\ana\\Mis Cosas\\Año ñandú 🐝\\a.txt', '/home/ana/Mis Cosas/Año ñandú 🐝/a.txt'],
     ['\\\\wsl.localhost\\Ubuntu\\', '/'],
     ['\\\\wsl.localhost\\Ubuntu\\mnt\\datos\\a', '/mnt/datos/a']
   ] as const) {
@@ -20,6 +21,7 @@ test('rutaEn convierte entre las tres formas, ida y vuelta', () => {
 test('rutaEn acepta las variantes de cada forma', () => {
   assert.equal(rutaEn('linux', '\\\\wsl$\\Ubuntu\\home\\ana\\', 'ubuntu'), '/home/ana');
   assert.equal(rutaEn('linux', '//wsl.localhost/Ubuntu/home/ana', 'Ubuntu'), '/home/ana');
+  assert.equal(rutaEn('linux', '\\\\WSL.LOCALHOST\\Ubuntu\\home\\Ana', 'Ubuntu'), '/home/Ana', 'el servidor no distingue mayúsculas; la carpeta sí');
   assert.equal(rutaEn('windows', 'c:/demo/'), 'C:\\demo');
   assert.equal(rutaEn('windows', '\\\\wsl.localhost\\Ubuntu\\mnt\\c\\demo'), 'C:\\demo', 'el disco de Windows visto desde la distro');
   assert.equal(rutaEn('windows', '/mnt/c', 'Ubuntu'), 'C:\\');

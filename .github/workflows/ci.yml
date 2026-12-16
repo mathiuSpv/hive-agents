@@ -1,0 +1,144 @@
+# Comprueba y compila la app en Windows y en Linux. release.yml usa este mismo archivo, así que se publica lo que pasó acá.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  app:
+    name: App (${{ matrix.sistema }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sistema: Windows
+            os: windows-latest
+            ejecutable: HiveAgents.exe
+            ldflags: -H windowsgui -s -w
+          - sistema: Linux
+            os: ubuntu-latest
+            ejecutable: hiveagents-linux-x64
+            ldflags: -s -w
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go generate ./web
+      - run: go vet ./...
+      - name: go test ./...
+        run: go test -count=1 -v ./... 2>&1 | tee "$RUNNER_TEMP/pruebas.txt"
+      # En Windows se saltean los de WSL, porque ahí no hay ninguna distro: ver RELEASING.md.
+      - name: Ningún test salteado
+        if: matrix.sistema == 'Linux'
+        run: |
+          if grep -e '--- SKIP' "$RUNNER_TEMP/pruebas.txt"; then
+            echo '::error::Hay tests de Go que no corrieron'
+            exit 1
+          fi
+      - run: go build -trimpath -ldflags "${{ matrix.ldflags }}" -o "${{ matrix.ejecutable }}" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.ejecutable }}
+          path: ${{ matrix.ejecutable }}
+          if-no-files-found: error
+
+  interfaz:
+    name: Interfaz
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: go generate ./web
+      - run: npm ci
+        working-directory: web
+      - run: npm run tipos
+        working-directory: web
+      - run: npx playwright-core install --with-deps chromium chromium-headless-shell
+        working-directory: web
+      # Sin esto, Ubuntu no deja que el Chromium de Playwright arme su sandbox. El Chrome instalado no lo necesita.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm test
+        working-directory: web
+
+  # El ejecutable solo, sin el código y sin Go en el PATH.
+  abre-windows:
+    name: Abre sin Go ni el código (Windows)
+    needs: app
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: HiveAgents.exe
+      - name: Abrir y esperar a que la página arranque
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          $datos = "$env:USERPROFILE\.gestos"
+          $p = Start-Process .\HiveAgents.exe -PassThru
+          # El ícono lo dibuja la página y lo guarda a través del puente: si está, anda todo.
+          for ($i = 0; $i -lt 120 -and -not $p.HasExited -and -not (Test-Path "$datos\gestos.ico"); $i++) { Start-Sleep -Milliseconds 500 }
+          $p.Refresh()
+          $abrio = -not $p.HasExited -and (Test-Path "$datos\gestos.ico")
+          "Ventana: '$($p.MainWindowTitle)'"
+          Get-ChildItem $datos -ErrorAction SilentlyContinue | Format-Table Name, Length
+          Get-Content "$datos\gestos.log" -ErrorAction SilentlyContinue
+          if (-not $p.HasExited) { taskkill /T /F /PID $p.Id | Out-Null }
+          if (-not $abrio) { Write-Output '::error::HiveAgents.exe no llegó a mostrar la interfaz'; exit 1 }
+          exit 0
+
+  abre-linux:
+    name: Abre sin Go ni el código (Linux)
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hiveagents-linux-x64
+      - name: Abrir y esperar a que la página arranque
+        run: |
+          mkdir casa nav
+          # El Chrome instalado, sin ventana.
+          printf '#!/bin/sh\nexec /usr/bin/google-chrome --headless --remote-debugging-port=0 "$@"\n' > nav/google-chrome
+          chmod +x nav/google-chrome hiveagents-linux-x64
+          env -i HOME="$PWD/casa" SHELL=/bin/bash PATH="$PWD/nav:/usr/bin:/bin" ./hiveagents-linux-x64 &
+          app=$!
+          # El ícono lo dibuja la página y lo guarda a través del puente: si está, anda todo.
+          for _ in $(seq 120); do
+            [ -f casa/.gestos/gestos.png ] && break
+            kill -0 $app || break
+            sleep 0.5
+          done
+          ls -la casa/.gestos
+          cat casa/.gestos/gestos.log || true
+          [ -f casa/.gestos/gestos.png ] || { echo '::error::hiveagents no llegó a mostrar la interfaz'; exit 1; }
+          kill -TERM $app
+          wait $app

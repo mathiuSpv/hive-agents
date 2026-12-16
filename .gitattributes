@@ -1,0 +1,4 @@
+# En Windows, git no cambia los finales de línea: los tests comparan archivos del repo.
+* text=auto eol=lf
+*.png binary
+*.syso binary

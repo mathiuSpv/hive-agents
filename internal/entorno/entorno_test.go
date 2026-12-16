@@ -2,10 +2,11 @@ package entorno
 
 import (
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 
-	"gestos/internal/wsl"
+	"gestos/internal/wsl/wslprueba"
 )
 
 func TestLeer(t *testing.T) {
@@ -19,17 +20,16 @@ func TestLeer(t *testing.T) {
 }
 
 func TestEnDistro(t *testing.T) {
-	D := wsl.Distros()
-	if len(D) == 0 {
-		t.Skip("no hay distros de WSL")
-	}
+	distro := wslprueba.Distro(t)
 	e := Nuevo(t.TempDir())
-	d := e.Detectar(D[0])
+	d := e.Detectar(distro)
 	if d.Falla != "" || !strings.HasPrefix(d.Home, "/") || !strings.HasPrefix(d.Casa, `\\wsl`) || d.Path == "" {
 		t.Fatalf("%+v", d)
 	}
-	if _, err := os.Stat(d.Casa); err != nil {
-		t.Error(err)
+	if runtime.GOOS == "windows" {
+		if _, err := os.Stat(d.Casa); err != nil {
+			t.Error(err)
+		}
 	}
 	if strings.HasPrefix(d.Claude, "/mnt/") || strings.HasPrefix(d.Git, "/mnt/") {
 		t.Errorf("tomó los de Windows: %+v", d)

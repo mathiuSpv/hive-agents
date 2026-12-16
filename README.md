@@ -15,15 +15,96 @@ Desktop app for Windows and Linux (experimental) that splits work across Claude 
 
 Each agent is a `claude -p` process running in its project's folder.
 
+## Download and install
+
+You don't need Go or this repository. The program is a single file with the interface and the icon inside.
+
+| System | Download |
+| --- | --- |
+| Windows 10 or 11 (x64), also to work in WSL | [HiveAgents.exe](https://github.com/mathiuSpv/hive-agents/releases/latest/download/HiveAgents.exe) |
+| Linux (x64), experimental | [hiveagents-linux-x64](https://github.com/mathiuSpv/hive-agents/releases/latest/download/hiveagents-linux-x64) |
+
+All versions are in [Releases](https://github.com/mathiuSpv/hive-agents/releases).
+
+### Windows
+
+1. Install [git](https://git-scm.com/downloads/win) and [Claude Code](https://code.claude.com/docs/en/setup). In PowerShell:
+
+   ```
+   winget install Git.Git
+   irm https://claude.ai/install.ps1 | iex
+   ```
+
+2. Open a new terminal, run `claude` once and sign in.
+3. Download `HiveAgents.exe`, put it in a folder where it can stay and open it. There is no installer.
+
+The window uses the Microsoft Edge WebView2 runtime. Windows 11 includes it and almost every Windows 10 has it. If HiveAgents says it is missing, [install it from Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/consumer/).
+
+**"Windows protected your PC".** The program isn't signed with a paid certificate, so SmartScreen doesn't know who made it and warns the first time you open it. [Check the file](#check-the-download) and then choose **More info → Run anyway**. Your browser may also warn when you download it: choose to keep the file. If Smart App Control is on in Windows 11, it blocks unsigned programs and has no "Run anyway": you would have to turn it off or build HiveAgents yourself.
+
+### Windows with WSL
+
+Use this if your projects or your Claude Code are in a WSL distro. HiveAgents still runs on Windows: download `HiveAgents.exe`, not the Linux file.
+
+1. If you don't have a distro yet, run `wsl --install` in PowerShell and restart.
+2. In the distro's terminal, install git and Claude Code, and sign in. On Ubuntu or Debian:
+
+   ```
+   sudo apt update && sudo apt install -y git curl
+   curl -fsSL https://claude.ai/install.sh | bash
+   ```
+
+   Then open a new terminal and run `claude` once.
+
+3. Open `HiveAgents.exe` on Windows, as in step 3 [above](#windows). You don't need Claude Code or git on Windows too.
+4. Ask the Orchestrator to add your project with its Windows path, such as `\\wsl.localhost\Ubuntu\home\you\project`. [Windows or WSL](#windows-or-wsl) explains which environment each project uses.
+
+### Linux
+
+It needs a desktop and Google Chrome, Chromium or Microsoft Edge. Read the [Linux notes](#linux-notes) first: it is experimental, and some things change.
+
+1. Install git, `curl` and `xdg-utils` with your package manager. On Ubuntu or Debian:
+
+   ```
+   sudo apt update && sudo apt install -y git curl xdg-utils
+   ```
+
+2. Install Claude Code, open a new terminal, run `claude` once and sign in:
+
+   ```
+   curl -fsSL https://claude.ai/install.sh | bash
+   ```
+
+3. Download HiveAgents and open it. After the first time it is also in your applications menu:
+
+   ```
+   mkdir -p ~/.local/bin
+   curl -fL -o ~/.local/bin/hiveagents https://github.com/mathiuSpv/hive-agents/releases/latest/download/hiveagents-linux-x64
+   chmod +x ~/.local/bin/hiveagents
+   ~/.local/bin/hiveagents
+   ```
+
+### Check the download
+
+Each Release has a `SHA256SUMS.txt` with the SHA-256 of both files. Yours must match. In PowerShell:
+
+```
+Get-FileHash .\HiveAgents.exe
+```
+
+On Linux: `sha256sum ~/.local/bin/hiveagents`
+
+### Update or remove
+
+To update, close HiveAgents and replace the file. On Windows, closing the window leaves it in the tray: right-click its icon and choose **Salir de HiveAgents**. Your data is in `~/.gestos`, not next to the program. To remove HiveAgents, delete the file and that folder.
+
 ## Requirements
 
 - Windows 10 or 11 with the Microsoft Edge WebView2 runtime, or a Linux desktop with Google Chrome, Chromium or Microsoft Edge
-- [Claude Code](https://docs.anthropic.com/claude-code) installed and signed in. On Windows it can also be in a WSL distro
+- [Claude Code](https://code.claude.com/docs/en/setup) installed and signed in. On Windows it can also be in a WSL distro
 - git, and `gh` or `az` to check for pull requests, in the same place as Claude Code
 - Go (only to build from source)
 - Node 24 or later (only to change the interface: type checking and tests)
-
-The program is a single self-contained file: the interface and the icon are embedded, so it runs on its own without the source code.
 
 ## Windows or WSL
 
@@ -36,7 +117,7 @@ The Orchestrator has its own environment, chosen the same way. You can change an
 
 In WSL, Claude Code is looked up with the `PATH` of your interactive shell, so installs through nvm or `~/.local/bin` work. Two limits: the saved browser sessions are encrypted by Windows, so agents in WSL don't get them, and Windows drives must be mounted under `/mnt` (the default).
 
-## Linux
+## Linux notes
 
 **Experimental:** it has automated tests, but it has not been tried on a real GNOME or KDE desktop yet.
 
@@ -93,7 +174,9 @@ On Linux, `npm test` also builds the app and tests it as a whole, in a temporary
 
 Tests that lack something are skipped, and then `npm test` fails and says what is missing. The summary must end with `skipped 0`. To run only the ones you can, use `SALTEAR=1 npm test`.
 
-The Go tests run with `go test ./...`. From WSL, `GOOS=windows go test ./...` runs the Windows ones on Windows.
+The Go tests run with `go test ./...`. From WSL, `GOOS=windows go test ./...` runs the Windows ones on Windows. On Windows, the WSL tests need a distro and are skipped without one. On Linux they use a fake `wsl.exe`. The test that connects as another user needs `sudo` without a password, and is skipped without it.
+
+GitHub Actions runs all of this on Windows and Linux for each pull request. To publish a version, see [RELEASING.md](RELEASING.md).
 
 The executable's icon comes from `rsrc_windows_amd64.syso`. If you change `assets/icon.png`, regenerate it with:
 

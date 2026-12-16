@@ -110,7 +110,8 @@ test('la dirección no deja la clave a la vista y la página no la muestra', { s
   assert.equal(await otra(codigo!), 'no', 'el código ya se usó');
 });
 test('una tarea se inicia, muestra sus cambios, se cancela con todos sus procesos y se retoma', { skip }, async () => {
-  await p.evaluate(`document.querySelector('#board .card').click()`);
+  // La página ya abrió, pero las tarjetas aparecen recién cuando termina de leer el estado.
+  await p.locator('#board .card').first().evaluate((e: HTMLElement) => e.click());
   await p.waitForSelector('#dwh [data-a]');
   await p.locator('#dw [data-a=iniciar], #dw [data-a=reanudar]').first().click();
   await espera(() => vive('sleep 7773') && vive('sleep 7772') && vive('sleep 7771'), 'arrancar claude');
