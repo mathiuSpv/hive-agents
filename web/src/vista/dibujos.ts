@@ -36,6 +36,7 @@ export const ICO: Record<string, string> = {
   cpu: sv(
     '<rect x="4" y="4" width="8" height="8" rx="1.2"/><path d="M6.5 6.5h3v3h-3zM6 1.5V4M10 1.5V4M6 12v2.5M10 12v2.5M1.5 6H4M1.5 10H4M12 6h2.5M12 10h2.5"/>'
   ),
+  rayo: sv('<path d="M9.2 1.5L3.5 9h4l-.8 5.5L12.5 7h-4z" fill="currentColor"/>'),
   lid: sv('<circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/>'),
   pm: sv(
     '<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>'

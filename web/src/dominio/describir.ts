@@ -1,12 +1,14 @@
 // Cada acción del Orquestador, explicada para la persona.
 import { sinManejar, type Recibida } from './acciones.ts';
 import { lista } from '../base/texto.ts';
+import { efimera, tituloEfi } from './efimeras.ts';
 import { preguntaDe } from './escalaciones.ts';
 import { buscarProy, tarea } from './tareas.ts';
 
 export function describir(a: Recibida) {
   const t = tarea('tarea' in a ? a.tarea : undefined),
-    tt = t ? `“${t.titulo}”` : `la tarea ${'tarea' in a ? a.tarea : undefined}`;
+    x = t || !('tarea' in a) ? undefined : efimera(a.tarea),
+    tt = t ? `“${t.titulo}”` : x ? `la Ephemeral task “${tituloEfi(x, 80)}”` : `la tarea ${'tarea' in a ? a.tarea : undefined}`;
   switch (a.tipo) {
     case 'crear_tarea':
       return `Crear en ${buscarProy(a.proyecto)?.nombre || a.proyecto}: “${a.titulo}” · ${a.nombre ? a.nombre + ' · ' : ''}${a.rol || 'general'}${a.ticket ? ' · ticket ' + a.ticket : ''}${a.modelo ? ' · ' + a.modelo : ''}${a.worktree ? ' · worktree' : ''}${a.iniciar ? ' · a la cola' : ''}`;
@@ -28,6 +30,10 @@ export function describir(a: Recibida) {
       return `Marcar hecha ${tt}`;
     case 'ephemeral':
       return `⚡ Ephemeral task${a.proyecto ? ' en ' + (buscarProy(a.proyecto)?.nombre || a.proyecto) : ''}: ${String(a.pedido || '').slice(0, 160)}`;
+    case 'leer_ephemeral':
+      return `Leer el resultado de ${tt}`;
+    case 'finalizar_ephemeral':
+      return `Finalizar y borrar ${tt}`;
     case 'abrir':
       return (
         'Abrirte ' +

@@ -171,7 +171,7 @@ const recorridos: Record<string, Recorrido> = {
     pasos: async p => {
       await pedir(p, 'Averiguá X');
       await pedir(p, 'Y otra cosa');
-      await hasta(p, S(`S.orqHist?.some(m=>m.texto==='Respondo lo encolado')&&S.efiRec?.length===1`));
+      await hasta(p, S(`S.orqHist?.some(m=>m.texto==='Respondo lo encolado')&&S.efimeras?.[0]?.estado==='revisar'`));
       await p.click('#notb');
       await p.click('#notl [data-a=okSi]');
       await hasta(p, S(`S.orqHist?.some(m=>m.texto==='Pusheado')`));

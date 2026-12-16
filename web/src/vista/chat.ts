@@ -3,6 +3,7 @@ import { md } from '../base/markdown.ts';
 import { esc } from '../base/texto.ts';
 import { hora } from '../base/tiempo.ts';
 import { describir } from '../dominio/describir.ts';
+import { efimera } from '../dominio/efimeras.ts';
 import { escId } from '../dominio/escalaciones.ts';
 import { S } from '../dominio/estado.ts';
 import { agente, tarea } from '../dominio/tareas.ts';
@@ -25,6 +26,7 @@ export function renderChat() {
     H.map(m => (m.estado || '') + (m.cola ? 'c' : '')).join(),
     (S.logins || []).map(l => l.estado[0]).join(''),
     (S.okOrq || []).map(o => o.estado[0] + o.t).join(),
+    (S.efimeras || []).map(e => e.id).join(),
     orq.ocupado,
     orq.vivo.length,
     ui.verOrq,
@@ -62,6 +64,7 @@ function traza(L: PasoOrq[], abierta: boolean) {
 }
 /** A qué tareas se refiere un mensaje, con un botón para abrir la primera. */
 function reDe(m: Mensaje, xr?: Escalacion | null) {
+  if (m.efi) return efimera(m.efi) ? `<button type="button" class="re efi" data-a="abrir" data-id="${esc(m.efi)}">→ Ver tarjeta</button>` : '';
   const ids = [m.tareaId, xr?.tareaId, ...(m.tareas || [])];
   for (const k of String(m.texto || '').matchAll(/\*\*(Agent-[A-Z0-9]{3})\b/g)) {
     const t = S.tareas.find(u => u.nombre === k[1]);

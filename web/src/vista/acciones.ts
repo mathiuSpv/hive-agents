@@ -1,5 +1,6 @@
 // Botones: el data-a de cada botón es el nombre de una función de A que recibe su data-id.
 import { uid } from '../base/texto.ts';
+import { efimera } from '../dominio/efimeras.ts';
 import { escId } from '../dominio/escalaciones.ts';
 import { S } from '../dominio/estado.ts';
 import { encolar, proy, tarea } from '../dominio/tareas.ts';
@@ -8,6 +9,7 @@ import { detener, quitarTarea } from '../servicios/agentes.ts';
 import { abrirRuta, mostrarRuta } from '../servicios/archivos.ts';
 import { marcarHecha } from '../servicios/cierre.ts';
 import { permiso, responderEsc } from '../servicios/consultas.ts';
+import { detenerEfimera, finalizarEfimera, reintentarEfimera } from '../servicios/efimeras.ts';
 import { cargarLog, guardar } from '../servicios/guardado.ts';
 import { resolverOk } from '../servicios/orquestador.ts';
 import { abrirLogin, loginListo, olvidarSesion } from '../servicios/sesiones.ts';
@@ -96,6 +98,7 @@ export const A = {
     ui.dwKey = '';
     const t = tarea(id);
     if (t) cargarLog(t);
+    else if (efimera(id)) ui.resumen = false;
     setTimeout(() => {
       const m = $('#msg');
       if (ui.sel === id && !m.disabled) m.focus();
@@ -214,9 +217,24 @@ export const A = {
       ui.quitarArm = id;
       return;
     }
-    quitarTarea(id);
+    const e = efimera(id);
+    if (e) finalizarEfimera(e);
+    else quitarTarea(id);
     ui.sel = null;
     ui.quitarArm = null;
+  },
+  efiDetener: id => {
+    const e = efimera(id);
+    if (e) detenerEfimera(e);
+  },
+  efiReintentar: id => {
+    const e = efimera(id);
+    if (e) reintentarEfimera(e);
+  },
+  efiFinalizar: id => {
+    const e = efimera(id);
+    if (e) finalizarEfimera(e);
+    ui.sel = null;
   },
   aprobar: id => permiso(permisoDe(id), true, motivoEn(id)),
   rechazar: id => permiso(permisoDe(id), false, motivoEn(id)),

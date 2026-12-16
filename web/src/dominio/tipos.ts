@@ -179,6 +179,7 @@ export interface Mensaje {
   tareas?: string[];
   /** No lo escribió la persona ni es la respuesta a algo que ella escribió. */
   auto?: boolean;
+  /** Ephemeral task de la que avisa. */
   efi?: string;
   /** Pedidos de OK que se aprueban o rechazan desde este mensaje. */
   oks?: string[];
@@ -219,12 +220,28 @@ interface Decision {
   t: number;
   txt: string;
 }
+/** Ephemeral task: un pedido corto de solo lectura. Cuando la persona la finaliza, se borra. */
 export interface Efimera {
   id: string;
+  /** Vacío si no es de un proyecto. */
   proyectoId: string;
   pedido: string;
-  resultado: string;
-  t: number;
+  modelo?: Modelo;
+  /** nueva: preparando el arranque. interrumpida: falló, se cortó o la detuvieron; el motivo está en error. */
+  estado: 'nueva' | 'curso' | 'revisar' | 'interrumpida';
+  creada: number;
+  act: number;
+  durMs?: number;
+  resultado?: string;
+  error?: string;
+}
+/** Como se guardaban antes de ser tarjetas: solo las terminadas, con el resultado o "No terminó: motivo". */
+interface EfimeraVieja {
+  id?: string;
+  proyectoId?: string;
+  pedido: string;
+  resultado?: string;
+  t?: number;
 }
 export interface Novedad {
   t: number;
@@ -249,7 +266,9 @@ export interface Estado {
   logins?: Login[];
   cuentas?: Cuenta[];
   decisiones?: Record<string, Decision[]>;
-  efiRec?: Efimera[];
+  efimeras?: Efimera[];
+  /** Solo en estados guardados por versiones anteriores: al abrir pasan a efimeras. */
+  efiRec?: EfimeraVieja[];
   artLeidos?: { link: string; path: string; t: number }[];
   feed?: Novedad[];
   /** Carpetas con copias de sesiones de navegador, para borrarlas cuando la tarea termina. */

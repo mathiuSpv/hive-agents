@@ -1,83 +1,144 @@
-// Ephemeral tasks: pedidos cortos de solo lectura que se contestan en el chat.
+// Ephemeral tasks: crearlas, correrlas, detenerlas, reintentarlas y borrarlas. Arrancan enseguida, sin pasar por la cola.
 import { emitir } from '../base/bus.ts';
 import { isRes } from '../base/eventos.ts';
 import { uid } from '../base/texto.ts';
 import { chatSis } from '../dominio/chat.ts';
 import { MOD } from '../dominio/constantes.ts';
-import { S, home, permBase } from '../dominio/estado.ts';
+import { tituloEfi } from '../dominio/efimeras.ts';
+import { S, home, permBase, vivos } from '../dominio/estado.ts';
+import { entradas } from '../dominio/eventos.ts';
 import { notaSes, sisEfi } from '../dominio/prompts.ts';
 import { buscarProy } from '../dominio/tareas.ts';
 import type { De } from '../dominio/acciones.ts';
-import type { Modelo } from '../dominio/tipos.ts';
-import type { FinClaude } from '../puente/claude.ts';
-import { args } from '../puente/claude.ts';
+import type { Contexto, Efimera, Modelo } from '../dominio/tipos.ts';
+import { args, type ProcClaude } from '../puente/claude.ts';
 import { oculta } from '../puente/escritorio.ts';
 import { avisar } from './avisos.ts';
 import { correr } from './claude.ts';
-import { guardar } from './guardado.ts';
+import { guardar, idxSync, push } from './guardado.ts';
 import { notaRelacionadas } from './historial.ts';
 import { mcpEmp } from './mcp.ts';
-import { EFI_VIVAS, limpiarPw, prepSesiones } from './sesiones.ts';
+import { limpiarPw, prepSesiones } from './sesiones.ts';
 
-export async function efimera(a: De<'ephemeral'>) {
+/** Un intento. Sin proc todavía se está preparando. Si deja de ser el de corridas, lo que haga ya no cuenta. */
+interface Intento {
+  proc?: ProcClaude;
+  detenida?: boolean;
+}
+const corridas = new Map<string, Intento>();
+
+export function crearEfimera(a: De<'ephemeral'>) {
   const p = a.proyecto ? buscarProy(a.proyecto) : null;
   if (a.proyecto && !p) return 'No existe ese proyecto.';
   const pedido = String(a.pedido || '').trim();
   if (!pedido) return 'Falta el pedido.';
-  const id = 'efi-' + uid().slice(0, 8);
-  EFI_VIVAS.add(id);
-  const cab = `⚡ **Ephemeral task**${p ? ' · ' + p.nombre : ''}: ${pedido.slice(0, 300)}`;
-  const m = chatSis(cab + '\n\n⏳ Trabajando…', { efi: id });
-  const ses = await prepSesiones({ id, proyectoId: p ? p.id : 'home' }).catch(() => []),
+  const now = Date.now();
+  const e: Efimera = { id: uid(), proyectoId: p?.id || '', pedido, estado: 'nueva', creada: now, act: now };
+  if (MOD.includes(a.modelo as Modelo)) e.modelo = a.modelo as Modelo;
+  (S.efimeras ||= []).push(e);
+  lanzar(e);
+  return 'ok';
+}
+async function lanzar(e: Efimera) {
+  const yo: Intento = {};
+  corridas.set(e.id, yo);
+  vivos.delete(e.id);
+  delete e.error;
+  e.estado = 'nueva';
+  e.act = Date.now();
+  guardar();
+  emitir('todo');
+  const p = e.proyectoId ? buscarProy(e.proyectoId) : null;
+  if (e.proyectoId && !p) return terminar(e, yo, { error: 'Su proyecto ya no está en HiveAgents.' });
+  const ses = await prepSesiones({ id: e.id, proyectoId: p ? p.id : 'home' }).catch(() => []),
     sm = ses.find(x => x.slug === S.config.cuentaDef) || ses[0],
-    mcp = await mcpEmp(p || { id: 'home', path: home }, { id }, sm).catch(() => null);
-  const a2 = args({
+    mcp = await mcpEmp(p || { id: 'home', path: home }, { id: e.id }, sm).catch(() => null),
+    rel = await notaRelacionadas({ id: e.id, proyectoId: e.proyectoId, titulo: e.pedido, detalle: '' });
+  // Mientras preparaba pudieron detenerla, borrarla o reintentarla.
+  if (corridas.get(e.id) !== yo) return limpiarPw();
+  const a = args({
     nueva: true,
     sesion: uid(),
-    modelo: MOD.includes(a.modelo as Modelo) ? (a.modelo as Modelo) : S.config.mEmp,
+    modelo: e.modelo || S.config.mEmp,
     sistema: sisEfi(p),
-    nombre: ('Ephemeral: ' + pedido).slice(0, 60),
+    nombre: ('Ephemeral: ' + e.pedido).slice(0, 60),
     modo: S.config.modo,
     permisos: permBase(),
     denegar: ['Edit', 'Write', 'NotebookEdit'],
     mcp
   });
-  a2.push('--no-session-persistence');
-  let fin: string | null = null,
+  a.push('--no-session-persistence');
+  let fin = '',
     err = '';
   const t0 = Date.now(),
-    relE = await notaRelacionadas({ id, proyectoId: p?.id || '', titulo: pedido, detalle: '' });
-  const cierre = (r?: FinClaude) => {
-    const res = (fin ?? '').trim() || 'No terminó: ' + (err || r?.err || 'error desconocido').toString().trim().slice(-300);
-    m.texto = cab + '\n\n' + res;
-    m.dur = Date.now() - t0;
-    delete m.efi;
-    EFI_VIVAS.delete(id);
-    S.efiRec = (S.efiRec || []).concat({ id, proyectoId: p?.id || '', pedido, resultado: res, t: Date.now() }).slice(-12);
-    limpiarPw();
-    if (oculta()) avisar('Ephemeral task lista: ' + pedido.slice(0, 80));
-    emitir('chat');
-    guardar();
-    emitir('todo');
-  };
+    cx: Contexto = { tools: {}, by: {} };
+  e.estado = 'curso';
+  e.act = t0;
   try {
-    correr({
+    yo.proc = correr({
       cwd: p?.path || home,
-      a: a2,
-      prompt: pedido + relE + notaSes(ses, sm),
+      a,
+      prompt: e.pedido + rel + notaSes(ses, sm),
       onEvent: o => {
+        if (corridas.get(e.id) !== yo) return;
         if (isRes(o)) {
           if (o.is_error) err = String(o.result || 'error');
-          else fin = o.result ?? '';
+          else fin = (o.result ?? '').trim();
         }
+        for (const x of entradas(o, cx)) push(e.id, x);
       },
-      onFin: cierre
+      onFin: r => {
+        const motivo = (err || r.err).trim().slice(-400) || (r.code ? `El proceso terminó con código ${r.code}.` : 'Terminó sin dar una respuesta.');
+        terminar(e, yo, { ...(fin ? { resultado: fin } : { error: yo.detenida ? 'La detuviste.' : motivo }), durMs: Date.now() - t0 });
+      }
     });
-  } catch (e) {
-    err = (e as Error).message;
-    cierre();
+  } catch (x) {
+    terminar(e, yo, { error: (x as Error).message });
   }
   guardar();
   emitir('todo');
-  return 'ok';
+}
+function terminar(e: Efimera, yo: Intento, r: Pick<Efimera, 'resultado' | 'error' | 'durMs'>) {
+  if (corridas.get(e.id) !== yo) return limpiarPw();
+  corridas.delete(e.id);
+  Object.assign(e, r);
+  e.estado = r.error ? 'interrumpida' : 'revisar';
+  e.act = Date.now();
+  limpiarPw();
+  if (!yo.detenida || !r.error) {
+    const s = `Ephemeral task ${r.error ? 'sin terminar' : 'lista'}: ${tituloEfi(e, 100)}`;
+    // Un solo aviso por tarjeta: si se reintentó, el anterior ya no dice nada.
+    S.orqHist = (S.orqHist || []).filter(m => m.efi !== e.id);
+    chatSis('⚡ ' + s, { efi: e.id });
+    emitir('chat');
+    if (oculta()) avisar(s, e.id);
+  }
+  guardar();
+  emitir('todo');
+}
+export function detenerEfimera(e: Efimera) {
+  const c = corridas.get(e.id);
+  if (!c) return false;
+  c.detenida = true;
+  if (c.proc) c.proc.kill().catch(() => {});
+  else terminar(e, c, { error: 'La detuviste antes de que arrancara.' });
+  return true;
+}
+export function reintentarEfimera(e: Efimera) {
+  if (e.estado !== 'interrumpida') return false;
+  lanzar(e);
+  return true;
+}
+/** La borra del tablero y del estado, esté como esté. Si terminó, el índice del historial conserva su resumen. */
+export function finalizarEfimera(e: Efimera) {
+  idxSync(false);
+  const c = corridas.get(e.id);
+  corridas.delete(e.id);
+  S.efimeras = (S.efimeras || []).filter(x => x !== e);
+  vivos.delete(e.id);
+  // Si estaba trabajando, la copia del perfil se borra cuando cierra el proceso, que la tiene abierta.
+  if (c?.proc) c.proc.kill().catch(() => {});
+  else limpiarPw();
+  guardar();
+  emitir('todo');
 }

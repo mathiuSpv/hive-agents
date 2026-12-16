@@ -3,6 +3,7 @@ import { emitir } from '../base/bus.ts';
 import { uid, lista } from '../base/texto.ts';
 import { MOD, esPrio } from '../dominio/constantes.ts';
 import { anotarDecision, decis } from '../dominio/decisiones.ts';
+import { efimera } from '../dominio/efimeras.ts';
 import { cerrarEsc, escDe, escId } from '../dominio/escalaciones.ts';
 import { S, roles } from '../dominio/estado.ts';
 import { lecturaExterna } from '../dominio/externas.ts';
@@ -17,14 +18,15 @@ import { artifactParaChad, leerArtifacts } from './artifacts.ts';
 import { avisar } from './avisos.ts';
 import { cerrar, marcarHecha } from './cierre.ts';
 import { aPersona, permiso, responderEsc } from './consultas.ts';
-import { efimera } from './efimeras.ts';
+import { crearEfimera, detenerEfimera, finalizarEfimera, reintentarEfimera } from './efimeras.ts';
 import { entregarLecturas, leerExterna } from './externas.ts';
 import { guardar } from './guardado.ts';
 import { loginListo, pedirLogin } from './sesiones.ts';
 
 /** Devuelve 'ok' o el motivo por el que no se pudo, para mostrarlo en el chat. */
 async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[]): Promise<string> {
-  const t = 'tarea' in a && a.tarea ? tarea(a.tarea) : null;
+  const t = 'tarea' in a && a.tarea ? tarea(a.tarea) : null,
+    e = 'tarea' in a && !t ? efimera(a.tarea) : undefined;
   switch (a.tipo) {
     case 'permiso': {
       const x = escId(a.consulta);
@@ -117,12 +119,13 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[]): P
       return a.worktree && !ticket ? 'Creada sin worktree: falta el ticket.' : 'ok';
     }
     case 'iniciar':
+      if (e) return reintentarEfimera(e) ? 'ok' : 'Esa Ephemeral task no está para reintentar.';
       if (!t) return 'No existe la tarea.';
       if (!['nueva', 'interrumpida'].includes(t.estado)) return 'No está para iniciar.';
       encolar(t);
       return 'ok';
     case 'detener':
-      return detener(t) ? 'ok' : 'No está trabajando.';
+      return (e ? detenerEfimera(e) : detener(t)) ? 'ok' : 'No está trabajando.';
     case 'mensaje': {
       if (!t?.sesion) return 'La tarea todavía no arrancó.';
       if (['curso', 'encola'].includes(t.estado)) return 'Está trabajando: probá cuando termine el turno.';
@@ -132,6 +135,7 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[]): P
       return 'ok';
     }
     case 'hecha': {
+      if (e) return 'Es una Ephemeral task: se cierra con finalizar_ephemeral.';
       if (!t) return 'No existe la tarea.';
       if (!a.forzar) {
         const f = await cerrar(t);
@@ -144,7 +148,16 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[]): P
       return 'ok';
     }
     case 'ephemeral':
-      return efimera(a);
+      return crearEfimera(a);
+    case 'leer_ephemeral':
+      if (!e) return 'No existe esa Ephemeral task.';
+      if (!e.resultado) return 'Todavía no tiene resultado.';
+      lecturas.push(Promise.resolve(`Ephemeral task ${e.id}, resultado completo:\n${e.resultado}`));
+      return 'ok';
+    case 'finalizar_ephemeral':
+      if (!e) return 'No existe esa Ephemeral task.';
+      finalizarEfimera(e);
+      return 'ok';
     case 'abrir': {
       const R = lista(a.rutas || a.ruta);
       if (!R.length) return 'Faltan las rutas.';

@@ -7,7 +7,7 @@ Windows desktop app that splits work across Claude Code sessions. You talk to an
 ## How it works
 
 - **Orchestrator:** turns what you ask for into actions on the board.
-- **Ephemeral tasks:** single-step requests that change nothing (reading a ticket, looking something up, defining a criterion). They run right away, stay off the board, and the answer comes back to the chat.
+- **Ephemeral tasks:** single-step requests that change nothing (reading a ticket, looking something up, defining a criterion). They run right away and get their own card, marked with a lightning bolt, with the full answer inside. Failed ones can be retried. When you finalize a card it is deleted: no committee, no git checks, and it never goes to Done.
 - **Tasks:** multi-step work that edits files. They go on the board, their agent can put together a team that works in parallel and, when finished, they go through the approval committee.
 - **Approval committee:** agents for each area (security, code quality, functional and other optional ones) review the changes in parallel. If they request changes, the work goes back to the agent before it reaches you.
 - **Questions:** each agent escalates to its lead, to a panel that votes on technical questions, or to the orchestrator. Critical questions (production, data, credentials, publishing, scope, costs) go straight to you.

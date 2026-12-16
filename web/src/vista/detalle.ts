@@ -1,6 +1,7 @@
 // Detalle de una tarea: cabecera, mensaje y panel abierto.
 import { esc } from '../base/texto.ts';
 import { COLS, COM_TXT, SECTORES } from '../dominio/constantes.ts';
+import { efimera } from '../dominio/efimeras.ts';
 import { escDe } from '../dominio/escalaciones.ts';
 import { S, roles } from '../dominio/estado.ts';
 import { col, estadoTxt, teToca } from '../dominio/tablero.ts';
@@ -10,6 +11,7 @@ import { reposDe } from '../servicios/repos.ts';
 import { actividad } from './actividad.ts';
 import { ICO, pcol } from './dibujos.ts';
 import { $, revBaj } from './dom.ts';
+import { pintarEfi } from './efimeras.ts';
 import { cadena, consultas, decPanel, detalles, metricas, tablaArch } from './resumen.ts';
 import { phSug } from './sugerencias.ts';
 import { ui } from './ui.ts';
@@ -46,6 +48,9 @@ function cabecera(t: Tarea) {
   <div class="steps">${COLS.map(([, n], j) => `<div class="st${j < i ? ' ok' : ''}${j === i ? ' now' + (al ? ' al' : '') : ''}">${j === i && t.estado === 'interrumpida' ? 'Interrumpida' : j === i && t.estado === 'encola' ? 'En cola' : n}</div>`).join('')}</div>`;
 }
 export function renderDrawer() {
+  const e = efimera(ui.sel);
+  if (e) return pintarEfi(e);
+  $('#dwf').hidden = false;
   const t = ui.sel && tarea(ui.sel);
   const dw = $('#dw');
   dw.hidden = !t;
@@ -92,6 +97,8 @@ export function renderDrawer() {
   renderLog();
 }
 export function renderLog() {
+  const e = efimera(ui.sel);
+  if (e) return pintarEfi(e);
   const t = ui.sel && tarea(ui.sel);
   if (!t) return;
   const b = $('#dwb');

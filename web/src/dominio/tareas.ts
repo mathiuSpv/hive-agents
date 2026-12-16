@@ -16,14 +16,15 @@ interface ArchivoTocado {
 }
 
 /** Busca por id completo o por sus primeros 6 caracteres o más, si no hay dudas. */
-export const tarea = (id: unknown): Tarea | undefined => {
+export const buscarId = <T extends { id: string }>(L: T[], id: unknown): T | undefined => {
   if (!id) return;
   const q = String(id).trim().toLowerCase();
-  return (
-    S.tareas.find(t => t.id === q) ||
-    (q.length >= 6 && /^[0-9a-f-]+$/.test(q) ? (L => (L.length === 1 ? L[0] : undefined))(S.tareas.filter(t => t.id.startsWith(q))) : undefined)
-  );
+  const exacta = L.find(t => t.id === q);
+  if (exacta || q.length < 6 || !/^[0-9a-f-]+$/.test(q)) return exacta;
+  const R = L.filter(t => t.id.startsWith(q));
+  return R.length === 1 ? R[0] : undefined;
 };
+export const tarea = (id: unknown) => buscarId(S.tareas, id);
 export const idCorto = (t?: { id: string } | null) => String(t?.id || '').slice(0, 8);
 export const proy = (id: string): Proyecto => S.proyectos.find(p => p.id === id) || { id: '', nombre: '(sin proyecto)', path: home };
 export const tk = (t: Tarea) => (t.ticket ? ` (ticket ${t.ticket})` : '');

@@ -98,6 +98,6 @@ export const COM_TXT: Record<EstadoComite, string> = {
 export const RAMA_BASE = /^(main|master|develop|dev|trunk|qas|qa|release)$/i;
 export const AUTO_OK = new Set<TipoAccion>(['responder', 'permiso', 'a_la_persona', 'mensaje', 'decision', 'hecha', 'leer_externo']);
 /** Un plan que solo tiene estas se ejecuta aunque la persona haya pedido confirmar los planes: no cambian nada. */
-export const DIRECTAS = new Set<TipoAccion>(['ephemeral', 'leer_externo', 'pedir_ok']);
+export const DIRECTAS = new Set<TipoAccion>(['ephemeral', 'leer_ephemeral', 'leer_externo', 'pedir_ok']);
 export const RE_FUERA =
   /\b(git\s+push|gh|az|ssh|scp|sftp|rsync|docker\s+(push|login)|npm\s+publish|pnpm\s+publish|kubectl|curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|sqlcmd|mysql|psql|mongosh)\b/i;

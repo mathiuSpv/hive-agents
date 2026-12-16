@@ -16,6 +16,8 @@ type Accion =
       nombre?: string;
     }
   | { tipo: 'ephemeral'; proyecto?: string; pedido: string; modelo?: Modelo | '' }
+  | { tipo: 'leer_ephemeral'; tarea: string }
+  | { tipo: 'finalizar_ephemeral'; tarea: string }
   | { tipo: 'iniciar'; tarea: string }
   | { tipo: 'detener'; tarea: string }
   | { tipo: 'mensaje'; tarea: string; texto: string }

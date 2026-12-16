@@ -1,6 +1,7 @@
 // Carga del estado guardado y tareas periódicas.
 import { emitir, oir } from '../base/bus.ts';
 import { DIR } from '../base/constantes.ts';
+import { retomarEfimeras } from '../dominio/efimeras.ts';
 import { S, base, home, ponerEstado, ponerHome, roles, vivos } from '../dominio/estado.ts';
 import { nombrar } from '../dominio/tareas.ts';
 import type { InfoUso } from '../base/eventos.ts';
@@ -42,6 +43,7 @@ export async function cargarTodo() {
   }
   if (g.ilegible) emitir('mensaje', 'El estado guardado no se pudo leer; quedó una copia .bak en ~/.gestos.');
   for (const t of S.tareas) if (t.estado === 'curso') t.estado = 'interrumpida';
+  retomarEfimeras();
   for (const t of S.tareas)
     if (t.comite?.estado === 'revisando') {
       t.comite.estado = 'cortado';

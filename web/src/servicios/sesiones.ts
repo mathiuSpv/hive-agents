@@ -4,6 +4,7 @@ import { DIR } from '../base/constantes.ts';
 import { normP, slugC, uid } from '../base/texto.ts';
 import { chatSis } from '../dominio/chat.ts';
 import { MSURL } from '../dominio/constantes.ts';
+import { efimera, enMarcha } from '../dominio/efimeras.ts';
 import { S, home } from '../dominio/estado.ts';
 import { agente, entregar, tarea } from '../dominio/tareas.ts';
 import type { PedidoLogin } from '../dominio/acciones.ts';
@@ -32,13 +33,12 @@ export async function prepSesiones(t: Pick<Tarea, 'id' | 'proyectoId'>) {
   }
   return R;
 }
-/** Ephemeral en curso: sus copias de perfil no se borran todavía. */
-export const EFI_VIVAS = new Set<string>();
 export function limpiarPw() {
   const Q: NonNullable<typeof S.pwDirs> = [];
   for (const x of S.pwDirs || []) {
-    const t = tarea(x.t);
-    if ((t && t.estado !== 'hecha') || EFI_VIVAS.has(x.t)) {
+    const t = tarea(x.t),
+      e = efimera(x.t);
+    if ((t && t.estado !== 'hecha') || (e && enMarcha(e))) {
       Q.push(x);
       continue;
     }

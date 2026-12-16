@@ -1,4 +1,5 @@
 // Documentos que se guardan en el índice del historial.
+import { tituloEfi } from './efimeras.ts';
 import { proy } from './tareas.ts';
 import type { Efimera, Tarea } from './tipos.ts';
 
@@ -23,11 +24,12 @@ export const docEfi = (x: Efimera) => ({
   id: x.id,
   proyecto: x.proyectoId ? proy(x.proyectoId)?.nombre || '' : '',
   proyectoId: x.proyectoId || '',
-  titulo: String(x.pedido).slice(0, 140),
-  pedido: String(x.pedido),
-  resumen: String(x.resultado).slice(0, 4000),
-  estado: 'hecha',
+  titulo: tituloEfi(x),
+  pedido: x.pedido.slice(0, 4000),
+  resumen: (x.resultado || '').slice(0, 4000),
+  // Se muestra a los agentes junto al título: así no la toman por una tarea hecha.
+  estado: 'Ephemeral task',
   origen: 'ephemeral',
-  creada: x.t || 0,
-  act: x.t || 0
+  creada: x.creada,
+  act: x.act
 });

@@ -49,7 +49,7 @@ async function boot() {
   if (!(await conectar())) return fatal('No encontré el puente con Windows.');
   alSalir(guardarPendiente);
   alTocarAviso(id => {
-    const t = S.tareas.find(t => t.id.startsWith(id));
+    const t = [...S.tareas, ...(S.efimeras || [])].find(t => t.id.startsWith(id));
     if (!t) return;
     A.abrir(t.id);
     render();

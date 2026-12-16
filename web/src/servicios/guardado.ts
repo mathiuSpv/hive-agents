@@ -22,9 +22,9 @@ export function idxSync(todo: boolean) {
       L.push(docIdx(t));
     }
   }
-  for (const x of S.efiRec || [])
-    if (x.id && (todo || !idxVisto.has(x.id))) {
-      idxVisto.set(x.id, 1);
+  for (const x of S.efimeras || [])
+    if (x.estado === 'revisar' && (todo || idxVisto.get(x.id) !== x.act)) {
+      idxVisto.set(x.id, x.act);
       L.push(docEfi(x));
     }
   if (L.length) D.idx.sync(L).catch(() => {});
