@@ -6,7 +6,8 @@ import { docIdx } from '../dominio/indice.ts';
 import { proy } from '../dominio/tareas.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { D } from '../puente/escritorio.ts';
-import { salida, salidaCruda } from '../puente/git.ts';
+import { claveRuta, contarPr, esRepo, git, gitOk } from '../puente/git.ts';
+import { avisar } from './avisos.ts';
 import { guardar } from './guardado.ts';
 
 /** Lo que le falta a una tarea para quedar cerrada, como verbos (items) y en detalle (det). */
@@ -14,99 +15,113 @@ export interface Pendiente {
   items: string[];
   det: string[];
   rama: string;
-  cwd: string;
+  /** Por qué no se pudo revisar git. Con esto, items vacío no quiere decir que no falte nada. */
+  falla?: string;
 }
-/** null si no corresponde mirar git. Sin worktree solo cuenta los archivos que tocó la tarea. */
+/** null si no corresponde mirar git: es parte de un equipo, no tiene carpeta o la carpeta no es un repo. */
 export async function pendGit(t: Tarea): Promise<Pendiente | null> {
   if (!t || t.jefeId) return null;
-  const p = proy(t.proyectoId),
-    cwd = t.worktree || p?.path;
+  const cwd = t.worktree || proy(t.proyectoId)?.path;
   if (!cwd) return null;
   try {
-    if ((await salida(`git -C "${cwd}" rev-parse --is-inside-work-tree`)) !== 'true') return null;
+    return (await esRepo(cwd)) ? await revisarRepo(t, cwd) : null;
+  } catch (e) {
+    return { items: [], det: [], rama: '', falla: (e as Error).message };
+  }
+}
+/** Los archivos que tocó la tarea según su registro. Vacío no quiere decir ninguno: lo que edita con Bash no queda anotado. */
+async function tocados(t: Tarea) {
+  try {
+    await D.idx.sync([docIdx(t)]);
+    return new Set(((await D.idx.arch(t.id)) || []).map(claveRuta));
   } catch {
-    return null;
+    return new Set<string>();
   }
-  const items: string[] = [],
-    det: string[] = [];
-  let rama = '',
-    remoto = '';
-  try {
-    rama = await salida(`git -C "${cwd}" rev-parse --abbrev-ref HEAD`);
-  } catch {}
-  try {
-    remoto = await salida(`git -C "${cwd}" remote get-url origin`);
-  } catch {}
-  const top = t.worktree ? '' : await salida(`git -C "${cwd}" rev-parse --show-toplevel`).catch(() => '');
-  let mias = null;
-  if (!t.worktree) {
-    try {
-      await D.idx?.sync([docIdx(t)]);
-      mias = new Set(((await D.idx.arch(t.id)) || []).map(r => r.toLowerCase()));
-    } catch {
-      mias = new Set();
-    }
-    if (!mias.size) return { items: [], det: [], rama: '', cwd };
-  }
+}
+const plural = (n: number, s: string) => `${n} ${s}${n > 1 ? 's' : ''}`;
+/** Sin worktree, la carpeta se comparte: cuenta los archivos que tocó la tarea o, si no se sabe cuáles son, todos. */
+async function cambios(t: Tarea, cwd: string) {
+  const mias = t.worktree ? null : await tocados(t);
+  // Una tarea que nunca arrancó no pudo cambiar nada.
+  if (mias && !mias.size && !t.sesion) return { n: 0, det: '' };
+  const top = mias?.size ? (await gitOk(cwd, ['rev-parse', '--show-toplevel'])).trim() : '';
   const rutaDe = (l: string) => {
     let r = l.slice(3).replace(/^"|"$/g, '');
-    if (r.includes(' -> ')) r = r.split(' -> ').pop()!;
-    return (top + '/' + r).replace(/\//g, '\\').toLowerCase();
+    if (r.includes(' -> ')) r = r.split(' -> ').pop()!.replace(/^"/, '');
+    return claveRuta(top + '/' + r);
   };
-  const sucios = (await salidaCruda(`git -c core.quotepath=off -C "${cwd}" status --porcelain${mias ? ' -uall' : ''}`).catch(() => ''))
-    .split(/\r?\n/)
-    .filter(Boolean)
-    .filter(l => !mias || mias.has(rutaDe(l))).length;
-  if (sucios) {
+  const L = (await gitOk(cwd, ['-c', 'core.quotepath=off', 'status', '--porcelain', ...(mias ? ['-uall'] : [])])).split(/\r?\n/).filter(Boolean);
+  const n = mias?.size ? L.filter(l => mias.has(rutaDe(l))).length : L.length,
+    otros = L.length - n;
+  return {
+    n,
+    det:
+      plural(n, 'archivo') +
+      ' sin commitear' +
+      (mias && !mias.size ? ' en el repo (no sé cuáles son de esta tarea)' : otros ? ` (y ${otros} más en el repo que no figuran como de esta tarea)` : '')
+  };
+}
+async function revisarRepo(t: Tarea, cwd: string): Promise<Pendiente> {
+  const items: string[] = [],
+    det: string[] = [];
+  // Estos fallan sin que sea un problema: un repo sin commits, sin origin o con la rama sin publicar.
+  const opcional = async (...a: string[]) => {
+    const r = await git(cwd, a);
+    return r.code === 0 ? r.out.trim() : '';
+  };
+  const rama = await opcional('rev-parse', '--abbrev-ref', 'HEAD'),
+    remoto = await opcional('remote', 'get-url', 'origin'),
+    sucios = await cambios(t, cwd);
+  if (sucios.n) {
     items.push('commitear');
-    det.push(`${sucios} archivo${sucios > 1 ? 's' : ''} sin commitear`);
+    det.push(sucios.det);
   }
-  const desde = new Date(t.creada || 0).toISOString(),
-    propios = Number(await salida(`git -C "${cwd}" rev-list --count --since="${desde}" HEAD`).catch(() => '0')) || 0;
-  if (remoto && rama && rama !== 'HEAD') {
-    let sinPush = null;
-    try {
-      sinPush = Number(await salida(`git -C "${cwd}" rev-list --count @{u}..HEAD`));
-    } catch {}
-    if (sinPush == null) {
-      if (propios || sucios) {
-        items.push('pushear');
-        det.push(`la rama ${rama} no está publicada`);
-      }
-    } else if (sinPush || sucios) {
-      if (sinPush) det.push(`${sinPush} commit${sinPush > 1 ? 's' : ''} sin pushear`);
+  const propios = Number(await opcional('rev-list', '--count', `--since=${new Date(t.creada || 0).toISOString()}`, 'HEAD'));
+  if (!remoto || !rama || rama === 'HEAD') return { items, det, rama };
+  const sinPush = await opcional('rev-list', '--count', '@{u}..HEAD');
+  if (!sinPush) {
+    if (propios || sucios.n) {
       items.push('pushear');
+      det.push(`la rama ${rama} no está publicada`);
     }
-    if (!RAMA_BASE.test(rama) && (propios || sucios)) {
-      let pr = null;
-      if (/github\.com/i.test(remoto))
-        pr = await salida(`gh pr list --head "${rama}" --state all --json number --jq length`, { cwd }).then(
-          x => Number(x) > 0,
-          () => null
-        );
-      else if (/dev\.azure\.com|visualstudio\.com/i.test(remoto))
-        pr = await salida(`az repos pr list --source-branch "${rama}" --status all --top 1 --detect true --query length(@) -o tsv`, {
-          cwd,
-          timeout: 30000
-        }).then(
-          x => Number(x) > 0,
-          () => null
-        );
-      if (pr == null) {
-        try {
-          await D.idx?.sync([docIdx(t)]);
-          pr = (await D.idx.refs(t.id)).some(r => r[0] === 'pr');
-        } catch {
-          pr = false;
-        }
-      }
-      if (!pr) {
-        items.push('armar el PR');
-        det.push(`sin PR desde ${rama}`);
-      }
+  } else if (Number(sinPush) || sucios.n) {
+    if (Number(sinPush)) det.push(`${plural(Number(sinPush), 'commit')} sin pushear`);
+    items.push('pushear');
+  }
+  if (!RAMA_BASE.test(rama) && (propios || sucios.n)) {
+    const pr = await contarPr(cwd, remoto, rama);
+    if (!pr && !(pr == null && (await anotoPr(t)))) {
+      items.push('armar el PR');
+      det.push(pr == null ? `no pude ver si hay PR desde ${rama}` : `sin PR desde ${rama}`);
     }
   }
-  return { items, det, rama, cwd };
+  return { items, det, rama };
+}
+/** El índice vio un PR en lo que escribió la tarea. */
+async function anotoPr(t: Tarea) {
+  try {
+    await D.idx.sync([docIdx(t)]);
+    return (await D.idx.refs(t.id)).some(r => r[0] === 'pr');
+  } catch {
+    return false;
+  }
+}
+/** Lo que falta, en una frase para la persona; '' si no falta nada. */
+export const faltaDe = (f: Pendiente | null) => (f?.falla ? `No pude revisar git: ${f.falla}` : f?.items.length ? `Falta ${f.items.join(', ')}: ${f.det.join(', ')}` : '');
+/**
+ * Marca hecha la tarea si no falta nada. Si falta algo o no se pudo saber, no la marca: le avisa a la persona con una
+ * notificación de Windows, le pregunta en la app y devuelve lo que encontró.
+ */
+export async function cerrar(t: Tarea): Promise<Pendiente | null> {
+  const f = await pendGit(t),
+    falta = faltaDe(f);
+  if (!f || !falta) {
+    marcarHecha(t);
+    return null;
+  }
+  avisar(`${t.titulo}. ${falta}`, t.id);
+  emitir('cierrePendiente', t.id, f);
+  return f;
 }
 export function marcarHecha(t: Tarea) {
   t.estado = 'hecha';

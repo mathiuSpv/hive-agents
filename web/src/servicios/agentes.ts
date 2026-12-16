@@ -19,7 +19,7 @@ import type { FinClaude } from '../puente/claude.ts';
 import { abrirArchivos, dirsAdjuntos } from './archivos.ts';
 import { leerArtifacts } from './artifacts.ts';
 import { avisar } from './avisos.ts';
-import { marcarHecha, pendGit } from './cierre.ts';
+import { faltaDe, marcarHecha, pendGit } from './cierre.ts';
 import { correr } from './claude.ts';
 import { comite, revisarOChad } from './comite.ts';
 import { aCritica, nuevaEsc, responderEsc, subirEsc } from './consultas.ts';
@@ -315,12 +315,13 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
     t.cierre = false;
     pendGit(t)
       .then(f => {
-        if (!f?.items.length) {
+        const falta = faltaDe(f);
+        if (!falta) {
           marcarHecha(t);
-          avisar('Cerrado: ' + t.titulo);
+          avisar('Cerrado: ' + t.titulo, t.id);
         } else {
-          feed(t, 'al', 'Sigue pendiente: ' + f.det.join(', '));
-          avisar('Sigue pendiente en ' + t.titulo + ': ' + f.det.join(', '));
+          feed(t, 'al', 'Sigue pendiente. ' + falta);
+          avisar(`Sigue pendiente: ${t.titulo}. ${falta}`, t.id);
         }
       })
       .catch(() => {});

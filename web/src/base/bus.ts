@@ -13,8 +13,8 @@ interface Avisos {
   tarea: [tareaId: string];
   /** Ya se sabe en qué repos y ramas trabajó una tarea. */
   repos: [tareaId: string];
-  /** Se quiso cerrar una tarea y falta commit, push o PR. */
-  cierrePendiente: [tareaId: string, falta: { items: string[]; det: string[]; rama: string }];
+  /** Se quiso cerrar una tarea y falta commit, push o PR, o no se pudo revisar git (falla). */
+  cierrePendiente: [tareaId: string, falta: { items: string[]; det: string[]; rama: string; falla?: string }];
   /** Cambió un mensaje que ya estaba en el chat. */
   chat: [];
   orqEmpezo: [];

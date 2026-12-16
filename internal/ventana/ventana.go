@@ -54,6 +54,7 @@ func Abrir(data string, icono []byte) *Ventana {
 	v.engancharSoltados()
 	idVentana(v.hwnd)
 	idAccesos()
+	idEsquema()
 	return v
 }
 
@@ -98,12 +99,13 @@ func procVentana(h, msg, wp, lp uintptr) uintptr {
 			if quedar {
 				pShowWindow.Call(h, swHide)
 				if avisar {
-					go v.Avisar("HiveAgents sigue en la bandeja y los empleados siguen trabajando. Para cerrarlo del todo: clic derecho en el ícono y Salir.")
+					go v.Avisar("HiveAgents sigue en la bandeja y los empleados siguen trabajando. Para cerrarlo del todo: clic derecho en el ícono y Salir.", "")
 				}
 				return 0
 			}
 		case msgMostrar != 0 && msg == msgMostrar:
 			v.mostrarYa()
+			v.abrirTarea(wp)
 			return 0
 		}
 	}

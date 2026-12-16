@@ -21,7 +21,7 @@ type Ventana interface {
 	ChatAparte(titulo string) bool
 	PonerIcono(dataURL string) bool
 	PonerBandeja(icono, tip string, items []ventana.Item)
-	Avisar(msg string)
+	Avisar(msg, tarea string)
 }
 
 type Puente struct {

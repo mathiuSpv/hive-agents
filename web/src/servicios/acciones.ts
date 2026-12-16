@@ -14,7 +14,7 @@ import { sinManejar, type Recibida } from '../dominio/acciones.ts';
 import { abrirArchivos } from './archivos.ts';
 import { artifactParaChad, leerArtifacts } from './artifacts.ts';
 import { avisar } from './avisos.ts';
-import { marcarHecha, pendGit } from './cierre.ts';
+import { cerrar, marcarHecha } from './cierre.ts';
 import { aPersona, permiso, responderEsc } from './consultas.ts';
 import { efimera } from './efimeras.ts';
 import { guardar } from './guardado.ts';
@@ -118,13 +118,11 @@ async function ejecutar(a: Recibida): Promise<string> {
     case 'hecha': {
       if (!t) return 'No existe la tarea.';
       if (!a.forzar) {
-        const f = await pendGit(t);
-        if (f?.items.length) {
-          emitir('cierrePendiente', t.id, f);
-          return (
-            'No la marqué: le falta ' + f.items.join(', ') + '. Le pregunté a la persona si lo cierro (commit, push y PR) o la marco hecha igual.'
-          );
-        }
+        const f = await cerrar(t);
+        if (!f) return 'ok';
+        return f.falla
+          ? `No la marqué: no pude revisar git (${f.falla}). Le pregunté a la persona si la marca hecha igual.`
+          : `No la marqué: le falta ${f.items.join(', ')}. Le pregunté a la persona si lo cierro (commit, push y PR) o la marco hecha igual.`;
       }
       marcarHecha(t);
       return 'ok';

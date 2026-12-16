@@ -3,7 +3,7 @@ import { emitir } from '../base/bus.ts';
 import { proy } from '../dominio/tareas.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { D } from '../puente/escritorio.ts';
-import { salida } from '../puente/git.ts';
+import { git } from '../puente/git.ts';
 
 interface RepoTarea {
   repo: string;
@@ -18,25 +18,29 @@ export function reposDe(t: Tarea) {
 }
 async function cargarRepos(t: Tarea) {
   REPOS.set(t.id, { t: Date.now(), L: REPOS.get(t.id)?.L || [] });
-  const g = (c: string) => salida(c, { timeout: 15000 });
+  const g = async (r: string, ...a: string[]) => {
+    const x = await git(r, a, { timeout: 15000 });
+    return x.code === 0 ? x.out.trim() : '';
+  };
   const p = proy(t.proyectoId),
     base = [t.worktree || p?.path].filter(Boolean);
   let ed: string[] = [];
   try {
     ed = (await D.idx?.dirs?.(t.id)) || [];
   } catch {}
-  const rutas = [...new Set([...base, ...ed])].slice(0, 12),
+  // Las rutas de Linux que anotó un agente en WSL llegan como \home\...: en Windows no existen.
+  const rutas = [...new Set([...base, ...ed.filter(r => !/^\\(?!\\)/.test(r))])].slice(0, 12),
     L: RepoTarea[] = [],
     vistos = new Set();
   for (const r of rutas) {
     try {
-      const top = (await g(`git -C "${r}" rev-parse --show-toplevel`)).replace(/\//g, '\\'),
+      const top = (await g(r, 'rev-parse', '--show-toplevel')).replace(/\//g, '\\'),
         k = top.toLowerCase();
       if (!top || vistos.has(k)) continue;
       vistos.add(k);
       const rama =
-        (await g(`git -C "${r}" symbolic-ref --short -q HEAD`).catch(() => '')) ||
-        (await g(`git -C "${r}" rev-parse --short HEAD`).catch(() => '')) ||
+        (await g(r, 'symbolic-ref', '--short', '-q', 'HEAD')) ||
+        (await g(r, 'rev-parse', '--short', 'HEAD')) ||
         '?';
       L.push({
         repo: top

@@ -3,11 +3,12 @@ import { icono } from './base/icono.ts';
 import { esc } from './base/texto.ts';
 import { S } from './dominio/estado.ts';
 import { tarea } from './dominio/tareas.ts';
-import { alSalir, conectar } from './puente/escritorio.ts';
+import { alSalir, alTocarAviso, conectar } from './puente/escritorio.ts';
 import { cargarTodo } from './servicios/arranque.ts';
 import { ponerIconoApp } from './servicios/bandeja.ts';
 import { guardar, guardarPendiente } from './servicios/guardado.ts';
 import { planificar } from './servicios/planificador.ts';
+import { A } from './vista/acciones.ts';
 import { escucharAdjuntos } from './vista/adjuntos.ts';
 import { aplicarTema, escucharTema } from './vista/ajustes.ts';
 import { escucharCita, escucharFormChat, renderChat } from './vista/chat.ts';
@@ -47,6 +48,12 @@ async function boot() {
   render();
   if (!(await conectar())) return fatal('No encontré el puente con Windows.');
   alSalir(guardarPendiente);
+  alTocarAviso(id => {
+    const t = S.tareas.find(t => t.id.startsWith(id));
+    if (!t) return;
+    A.abrir(t.id);
+    render();
+  });
   ponerIconoApp();
   arrancar();
 }

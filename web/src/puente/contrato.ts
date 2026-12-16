@@ -108,7 +108,7 @@ export interface Metodos {
   arbol: [[pid: number], InfoProceso[]];
   openPath: [[ruta: string], null];
   showItem: [[ruta: string], null];
-  notify: [[texto: string], null];
+  notify: [[texto: string, tareaId: string], null];
   launch: [[exe: string, args: string[]], null];
   procs: [[filtro: string], string];
   killpid: [[pid: number], null];
@@ -173,7 +173,12 @@ export interface Escritorio {
   proc: { arbol(pid: number): Promise<InfoProceso[]> };
   os: { homedir(): Promise<string> };
   shell: { openPath(ruta: string): Promise<null>; showItemInFolder(ruta: string): Promise<null> };
-  notification: { show(o: { body: string }): Promise<null> };
+  notification: {
+    /** Con tareaId, el clic trae la ventana al frente y avisa por alTocar. */
+    show(o: { body: string; tareaId?: string }): Promise<null>;
+    /** f recibe el comienzo del id de la tarea. */
+    alTocar(f: (id: string) => void): void;
+  };
   idx: {
     sync(docs: DocIndice[]): Promise<number>;
     rel(q: ConsultaIndice): Promise<Relacionada[]>;

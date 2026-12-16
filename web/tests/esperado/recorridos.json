@@ -660,7 +660,8 @@
    [
     "notify",
     {
-     "body": "Orquestador: Aprobé el test"
+     "body": "Orquestador: Aprobé el test",
+     "tareaId": ""
     }
    ],
    [
@@ -775,9 +776,24 @@
    ],
    [
     "exec",
+    "git -C \"C:\\proyectos\\demo\" rev-parse --is-inside-work-tree",
+    {
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
+    }
+   ],
+   [
+    "exec",
     "git -C \"C:\\proyectos\\demo\" status --porcelain",
     {
-     "timeout": 20000
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
@@ -904,9 +920,24 @@
    ],
    [
     "exec",
+    "git -C \"C:\\proyectos\\demo\" rev-parse --is-inside-work-tree",
+    {
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
+    }
+   ],
+   [
+    "exec",
     "git -C \"C:\\proyectos\\demo\" status --porcelain",
     {
-     "timeout": 20000
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
@@ -1034,7 +1065,8 @@
    [
     "notify",
     {
-     "body": "Orquestador: La cierro"
+     "body": "Orquestador: La cierro",
+     "tareaId": ""
     }
    ]
   ],
@@ -1336,9 +1368,13 @@
    ],
    [
     "exec",
-    "git -C \"C:\\proyectos\\demo\" worktree add \"C:\\proyectos\\demo.wt\\123-gama\" -b \"feature/123-gama\"",
+    "git -C \"C:\\proyectos\\demo\" worktree add \"C:\\proyectos\\demo.wt\\123-gama\" -b feature/123-gama",
     {
-     "timeout": 60000
+     "timeout": 60000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
@@ -1383,7 +1419,8 @@
    [
     "notify",
     {
-     "body": "Consulta para vos: ¿Borro la tabla?"
+     "body": "Consulta para vos: ¿Borro la tabla?",
+     "tareaId": ""
     }
    ],
    [
@@ -1424,21 +1461,30 @@
    [
     "notify",
     {
-     "body": "Terminó su turno: Gama"
+     "body": "Terminó su turno: Gama",
+     "tareaId": ""
     }
    ],
    [
     "exec",
     "git -C \"C:\\proyectos\\demo.wt\\123-gama\" rev-parse --show-toplevel",
     {
-     "timeout": 15000
+     "timeout": 15000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
     "exec",
     "git -C \"C:\\proyectos\\demo.wt\\123-gama\" symbolic-ref --short -q HEAD",
     {
-     "timeout": 15000
+     "timeout": 15000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
@@ -1479,7 +1525,8 @@
    [
     "notify",
     {
-     "body": "Terminó su turno: Gama"
+     "body": "Terminó su turno: Gama",
+     "tareaId": ""
     }
    ]
   ],
@@ -1721,7 +1768,8 @@
    [
     "notify",
     {
-     "body": "Pide permiso: Delta"
+     "body": "Pide permiso: Delta",
+     "tareaId": ""
     }
    ],
    [
@@ -1798,14 +1846,22 @@
     "exec",
     "git -C \"C:\\proyectos\\demo\" rev-parse --show-toplevel",
     {
-     "timeout": 15000
+     "timeout": 15000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
     "exec",
     "git -C \"C:\\proyectos\\demo\" symbolic-ref --short -q HEAD",
     {
-     "timeout": 15000
+     "timeout": 15000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
@@ -2158,7 +2214,8 @@
    [
     "notify",
     {
-     "body": "Iniciá sesión en la ventana que te abro (ana@x.test)"
+     "body": "Iniciá sesión en la ventana que te abro (ana@x.test)",
+     "tareaId": ""
     }
    ],
    [
@@ -2266,7 +2323,8 @@
    [
     "notify",
     {
-     "body": "Terminó su turno: Epsilon"
+     "body": "Terminó su turno: Epsilon",
+     "tareaId": ""
     }
    ],
    [
@@ -2567,7 +2625,8 @@
    [
     "notify",
     {
-     "body": "El Orquestador pide tu OK: Pushear"
+     "body": "El Orquestador pide tu OK: Pushear",
+     "tareaId": ""
     }
    ],
    [
@@ -2936,7 +2995,8 @@
    [
     "notify",
     {
-     "body": "Terminó su turno: Dos"
+     "body": "Terminó su turno: Dos",
+     "tareaId": ""
     }
    ],
    [
@@ -2981,70 +3041,107 @@
    [
     "notify",
     {
-     "body": "Terminó su turno: Uno"
+     "body": "Terminó su turno: Uno",
+     "tareaId": ""
     }
    ],
    [
     "exec",
     "git -C \"C:\\proyectos\\demo\" rev-parse --show-toplevel",
     {
-     "timeout": 15000
+     "timeout": 15000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
     "exec",
     "git -C \"C:\\proyectos\\demo\" symbolic-ref --short -q HEAD",
     {
-     "timeout": 15000
+     "timeout": 15000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
     "exec",
     "git -C \"C:\\proyectos\\demo\" rev-parse --is-inside-work-tree",
     {
-     "timeout": 20000
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
     "exec",
     "git -C \"C:\\proyectos\\demo\" rev-parse --abbrev-ref HEAD",
     {
-     "timeout": 20000
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
     "exec",
     "git -C \"C:\\proyectos\\demo\" remote get-url origin",
     {
-     "timeout": 20000
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
     "exec",
     "git -C \"C:\\proyectos\\demo\" rev-parse --show-toplevel",
     {
-     "timeout": 20000
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
     "exec",
-    "git -c core.quotepath=off -C \"C:\\proyectos\\demo\" status --porcelain -uall",
+    "git -C \"C:\\proyectos\\demo\" -c core.quotepath=off status --porcelain -uall",
     {
-     "timeout": 20000
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
     "exec",
-    "git -C \"C:\\proyectos\\demo\" rev-list --count --since=\"2026-12-16T01:00:00.000Z\" HEAD",
+    "git -C \"C:\\proyectos\\demo\" rev-list --count --since=2026-12-16T01:00:00.000Z HEAD",
     {
-     "timeout": 20000
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [
     "exec",
     "git -C \"C:\\proyectos\\demo\" rev-list --count @{u}..HEAD",
     {
-     "timeout": 20000
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ]
   ],

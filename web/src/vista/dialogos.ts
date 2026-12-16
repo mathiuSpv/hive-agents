@@ -4,30 +4,41 @@ import { feed } from '../dominio/chat.ts';
 import { roles } from '../dominio/estado.ts';
 import { agente, encolar, tarea } from '../dominio/tareas.ts';
 import type { Tarea } from '../dominio/tipos.ts';
-import { marcarHecha, pendGit, type Pendiente } from '../servicios/cierre.ts';
+import { cerrar, type Pendiente } from '../servicios/cierre.ts';
 import { guardar } from '../servicios/guardado.ts';
 import { planificar } from '../servicios/planificador.ts';
 import { $, toast } from './dom.ts';
 import { render } from './pintar.ts';
 import { ui } from './ui.ts';
 
+/** Si falta algo, la pregunta llega por el aviso cierrePendiente. */
 export async function pedirHecha(t: Tarea) {
   toast('Reviso git de "' + t.titulo + '"…');
-  const f = await pendGit(t);
-  if (!f?.items.length) {
-    marcarHecha(t);
+  await cerrar(t);
+}
+export function dlgHecha(t: Tarea, f: Pendiente) {
+  ui.cerrando = t.id;
+  const igual = '<button type="button" data-a="cerrarDlg">Cancelar</button><button type="button" data-a="hechaIgual">Marcar hecha igual</button>';
+  if (f.falla) {
+    abrirDlg(
+      'hechaSinGit',
+      `<h2>No pude revisar git</h2><p><b>${esc(t.titulo)}</b></p>
+  <p>${esc(f.falla)}</p><p class="hint">No sé si falta commit, push o PR. Revisalo antes de marcarla hecha.</p>
+  <div class="bt end">${igual}<button class="pri">Reintentar</button></div>`
+    );
     return;
   }
-  dlgHecha(t, f);
-}
-export function dlgHecha(t: Tarea, f: Pick<Pendiente, 'items' | 'det' | 'rama'>) {
-  ui.cerrando = t.id;
   abrirDlg(
     'hecha',
     `<h2>Falta cerrar el trabajo</h2><p><b>${esc(t.titulo)}</b>${f.rama ? ` · rama <code>${esc(f.rama)}</code>` : ''}</p>
   <p>Pendiente: ${esc(f.det.join(', '))}.</p><p class="hint">Si elegís cerrarlo, ${esc(agente(t))} commitea, pushea y arma el PR, y la tarea queda hecha cuando ya no falte nada.</p>
-  <div class="bt end"><button type="button" data-a="cerrarDlg">Cancelar</button><button type="button" data-a="hechaIgual">Marcar hecha igual</button><button class="pri">${esc(f.items.join(', ').replace(/^./, c => c.toUpperCase()))}</button></div>`
+  <div class="bt end">${igual}<button class="pri">${esc(f.items.join(', ').replace(/^./, c => c.toUpperCase()))}</button></div>`
   );
+}
+export function reintentarHecha() {
+  const t = tarea(ui.cerrando);
+  cerrarDlg();
+  if (t) pedirHecha(t);
 }
 export function modalCred(t: Tarea) {
   const ag = roles.find(r => r.n === t.rol);

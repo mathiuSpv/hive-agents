@@ -18,6 +18,7 @@ Each agent is a `claude -p` process running in its project's folder.
 
 - Windows 10 or 11 with the Microsoft Edge WebView2 runtime
 - [Claude Code](https://docs.anthropic.com/claude-code) installed and signed in
+- git, and `gh` or `az` to check for pull requests. Projects inside WSL (`\\wsl.localhost\<distro>\...`) use the ones installed in that distro
 - Go (only to build from source)
 - Node 24 or later (only to change the interface: type checking and tests)
 
@@ -56,7 +57,7 @@ go run github.com/tc-hib/go-winres@latest simply --icon assets/icon.png --manife
 
 ## Data
 
-Everything stays on your machine, in `~/.gestos`: state (`state.json`), logs for each task, settings and the history index (`indice.db`). The interface is served only on `127.0.0.1`.
+Everything stays on your machine, in `~/.gestos`: state (`state.json`), logs for each task, settings and the history index (`indice.db`). The interface is served only on `127.0.0.1`. On startup the app registers the `hiveagents:` link type for your Windows user, so that clicking a notification opens its task.
 
 ## Structure
 

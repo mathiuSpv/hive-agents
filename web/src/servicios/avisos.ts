@@ -1,6 +1,7 @@
 // Notificaciones de Windows.
 import { D } from '../puente/escritorio.ts';
 
-export function avisar(s: string) {
-  if (D) D.notification.show({ body: s.slice(0, 300) }).catch(() => {});
+/** Con tareaId, al hacer clic en la notificación se abre esa tarea. */
+export function avisar(s: string, tareaId = '') {
+  if (D) D.notification.show({ body: s.slice(0, 300), tareaId }).catch(() => {});
 }

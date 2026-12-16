@@ -1,5 +1,5 @@
 // Puente falso en memoria para probar servicios sin navegador.
-import type { Escritorio } from '../src/puente/contrato.ts';
+import type { Escritorio, OpcionesExec } from '../src/puente/contrato.ts';
 
 export interface ProcFalso {
   exe: string;
@@ -14,6 +14,8 @@ export function escritorioFalso(archivos: Record<string, string> = {}) {
   const llamadas: string[] = [];
   const avisos: string[] = [];
   const procs: ProcFalso[] = [];
+  let alEjecutar: (c: string, o: OpcionesExec) => { stdout?: string; stderr?: string; code?: number; signal?: string } = () => ({});
+  let tocados: string[] = [];
   let freno: Promise<void> | undefined;
   const falta = (p: string) => Promise.reject(new Error('ENOENT: ' + p));
   const fs = {
@@ -51,13 +53,24 @@ export function escritorioFalso(archivos: Record<string, string> = {}) {
   }
   const D = {
     fs,
-    childProcess: { spawn, exec: async () => ({ stdout: '', stderr: '', code: 0, signal: null, truncated: false }) },
+    childProcess: { spawn, exec: async (c: string, o: OpcionesExec = {}) => ({ stdout: '', stderr: '', code: 0, signal: null, truncated: false, ...alEjecutar(c, o) }) },
     proc: { arbol: async () => [] },
-    idx: { sync: async () => 0, rel: async () => [], dirs: async () => [] },
-    notification: { show: async (o: { body: string }) => void avisos.push(o.body) },
+    idx: { sync: async () => 0, rel: async () => [], dirs: async () => [], refs: async () => [], arch: async () => tocados },
+    notification: { show: async (o: { body: string }) => void avisos.push(o.body), alTocar: () => {} },
     tray: { set: async () => true },
     browser: { procs: async () => '' }
   } as unknown as Escritorio;
   Object.assign(globalThis, { window: { claude: { use: async () => D } }, document: { hidden: false } });
-  return { F, llamadas, avisos, procs, /** Las lecturas esperan a que p termine. */ frenarLectura: (p: Promise<void>) => void (freno = p) };
+  return {
+    F,
+    llamadas,
+    avisos,
+    procs,
+    /** Las lecturas esperan a que p termine. */
+    frenarLectura: (p: Promise<void>) => void (freno = p),
+    /** Qué contesta childProcess.exec. */
+    ejecuta: (f: typeof alEjecutar) => void (alEjecutar = f),
+    /** Los archivos que el índice dice que tocó cualquier tarea, como los guarda Go: en minúsculas y con barras invertidas. */
+    toco: (...rutas: string[]) => void (tocados = rutas)
+  };
 }

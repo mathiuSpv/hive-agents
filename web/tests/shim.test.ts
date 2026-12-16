@@ -88,3 +88,13 @@ test('al salir corre lo que registró la página y después avisa, aunque falle'
   await tic();
   assert.equal(llamadas.length, cuantas + 2);
 });
+test('una notificación manda la tarea y el clic vuelve a la página', () => {
+  const v: string[] = [];
+  D.notification.alTocar(id => v.push(id));
+  D.notification.show({ body: 'hola', tareaId: 't1' });
+  assert.deepEqual(ultima().slice(1), ['notify', ['hola', 't1']]);
+  D.notification.show({ body: 'hola' });
+  assert.deepEqual(ultima().slice(1), ['notify', ['hola', '']]);
+  w.__gx.abrirTarea('4e6a0b9e');
+  assert.deepEqual(v, ['4e6a0b9e']);
+});

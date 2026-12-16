@@ -176,11 +176,11 @@ export function puenteSimulado({ estado, archivos, guion, lento }) {
       },
       copyFile: reg('copyFile')
     },
-    childProcess: { exec: reg('exec', c => ({ stdout: git(c), stderr: '', code: 0 })), spawn },
+    childProcess: { exec: reg('exec', c => (window.__guion.sinGit ? { stdout: '', stderr: 'no se reconoce', code: 1 } : { stdout: git(c), stderr: '', code: 0 })), spawn },
     proc: { arbol: async () => [] },
     os: { homedir: async () => 'C:\\Users\\demo' },
     shell: { openPath: reg('openPath'), showItemInFolder: reg('showItem') },
-    notification: { show: reg('notify') },
+    notification: { show: reg('notify'), alTocar: f => (window.__alTocar = f) },
     idx: {
       sync: async () => 0,
       rel: async () => [],

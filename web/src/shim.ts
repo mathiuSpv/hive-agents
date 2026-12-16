@@ -1,5 +1,5 @@
 // Puente de HiveAgents del lado de la página: window.claude.use('desktop') sobre las llamadas a Go.
-// gx_call manda una llamada; Go contesta con __gx.done y avisa con __gx.ev (procesos), __gx.tray (menú de la bandeja) y __gx.salir (la persona eligió Salir).
+// gx_call manda una llamada; Go contesta con __gx.done y avisa con __gx.ev (procesos), __gx.tray (menú de la bandeja), __gx.abrirTarea (clic en una notificación) y __gx.salir (la persona eligió Salir).
 // Se compila aparte y main.go lo inyecta antes de cargar la página.
 import type { Escritorio, Metodos, OpcionesExec, Proceso } from './puente/contrato.ts';
 
@@ -10,6 +10,7 @@ declare global {
       done(id: number, ok: boolean, v: unknown): void;
       ev(id: string, tipo: Salida, d: unknown): void;
       tray(i: number): void;
+      abrirTarea(id: string): void;
       salir(): void;
     };
   }
@@ -21,6 +22,7 @@ const pend = new Map<number, { res(v: any): void; rej(e: Error): void }>();
 const procesos: Record<string, Oyentes> = {};
 const trayClicks: (((e: object) => void) | undefined)[] = [];
 let antesDeSalir: () => Promise<unknown> = async () => {};
+let alTocar: (id: string) => void = () => {};
 let n = 0;
 
 function call<M extends keyof Metodos>(m: M, ...a: Metodos[M][0]): Promise<Metodos[M][1]> {
@@ -60,6 +62,9 @@ window.__gx = {
   },
   tray(i) {
     trayClicks[i]?.({});
+  },
+  abrirTarea(id) {
+    alTocar(id);
   },
   salir() {
     antesDeSalir()
@@ -115,7 +120,7 @@ const D: Escritorio = Object.freeze({
   proc: { arbol: pid => call('arbol', pid) },
   os: { homedir: () => call('homedir') },
   shell: { openPath: p => call('openPath', p), showItemInFolder: p => call('showItem', p) },
-  notification: { show: o => call('notify', String(o?.body ?? '')) },
+  notification: { show: o => call('notify', String(o?.body ?? ''), o?.tareaId || ''), alTocar: f => void (alTocar = f) },
   idx: {
     sync: l => call('idxSync', l),
     rel: q => call('idxRel', q),

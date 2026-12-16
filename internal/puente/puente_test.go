@@ -19,7 +19,7 @@ func (v *ventanaFalsa) Mostrar()                                   {}
 func (v *ventanaFalsa) ChatAparte(string) bool                     { return false }
 func (v *ventanaFalsa) PonerIcono(string) bool                     { return true }
 func (v *ventanaFalsa) PonerBandeja(_, _ string, _ []ventana.Item) {}
-func (v *ventanaFalsa) Avisar(string)                              {}
+func (v *ventanaFalsa) Avisar(string, string)                      {}
 
 func nuevo(t *testing.T) (*Puente, *ventanaFalsa) {
 	v := &ventanaFalsa{make(chan string, 50)}

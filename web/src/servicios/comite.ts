@@ -7,7 +7,7 @@ import { S } from '../dominio/estado.ts';
 import { comSecs } from '../dominio/limites.ts';
 import { promptCom } from '../dominio/prompts.ts';
 import { agente, encolar, proy } from '../dominio/tareas.ts';
-import { salida } from '../puente/git.ts';
+import { esRepo, git, gitOk } from '../puente/git.ts';
 import { avisar } from './avisos.ts';
 import { guardar } from './guardado.ts';
 import { revisar } from './lectura.ts';
@@ -23,12 +23,17 @@ export function revisarOChad(t: Tarea) {
   t.porChad = true;
   setTimeout(() => emitir('triar'), 50);
 }
-async function hayCambios(cwd: string, t: Tarea) {
+/** Por qué no hay nada para revisar, o ''. Si git falla no se sabe: el comité revisa igual y queda anotado. */
+async function sinCambios(cwd: string, t: Tarea) {
   try {
-    if (await salida(`git -C "${cwd}" status --porcelain`)) return true;
-    return !!(await salida(`git -C "${cwd}" log --oneline --since="${new Date(t.creada || 0).toISOString()}"`));
-  } catch {
-    return true;
+    if (!(await esRepo(cwd))) return 'la carpeta no es un repo de git, no hay con qué comparar.';
+    if ((await gitOk(cwd, ['status', '--porcelain'])).trim()) return '';
+    // En un repo sin commits, log falla.
+    const log = await git(cwd, ['log', '--oneline', `--since=${new Date(t.creada || 0).toISOString()}`]);
+    return log.out.trim() ? '' : 'no hay cambios de archivos para revisar.';
+  } catch (e) {
+    feed(t, 'al', `🐝 No pude revisar git: ${(e as Error).message}. El comité revisa igual.`);
+    return '';
   }
 }
 function aRevision(t: Tarea, rechazo = false) {
@@ -55,10 +60,11 @@ export async function comite(t: Tarea) {
   guardar();
   emitir('todo');
   const vigente = () => S.tareas.includes(t) && t.estado === 'esperando' && t.comite?.estado === 'revisando' && t.comite.ronda === ronda;
-  if (!(await hayCambios(cwd, t))) {
+  const nada = await sinCambios(cwd, t);
+  if (nada) {
     if (!vigente()) return;
     c.estado = 'sin cambios';
-    feed(t, 'ok', '🐝 Comité: no hay cambios de archivos para revisar.');
+    feed(t, 'ok', '🐝 Comité: ' + nada);
     aRevision(t);
     guardar();
     emitir('todo');

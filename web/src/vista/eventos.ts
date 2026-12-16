@@ -8,7 +8,7 @@ import { cortarOrq, orq } from '../servicios/orquestador.ts';
 import { planificar } from '../servicios/planificador.ts';
 import { A, LIBRES, type Boton } from './acciones.ts';
 import { guardarAjustes } from './ajustes.ts';
-import { pedirCierre } from './dialogos.ts';
+import { pedirCierre, reintentarHecha } from './dialogos.ts';
 import { $, irFinal, onDoc, revBaj } from './dom.ts';
 import { render } from './pintar.ts';
 import { t0Sug, tabSug } from './sugerencias.ts';
@@ -111,6 +111,7 @@ export function escucharEventos() {
   $('#dlgf').addEventListener('submit', e => {
     e.preventDefault();
     if ($('#dlg').dataset.k === 'hecha') pedirCierre();
+    else if ($('#dlg').dataset.k === 'hechaSinGit') reintentarHecha();
     else if ($('#dlg').dataset.k === 'ajustes') guardarAjustes();
   });
   $('#dwf').addEventListener('submit', e => {
