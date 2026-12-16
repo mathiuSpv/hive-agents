@@ -113,7 +113,7 @@ export const A = {
   },
   oqEjecutar: async id => {
     const m = (S.orqHist || []).find(x => x.id === id);
-    if (m?.estado === 'propuesta') await ejecutarPlan(m);
+    if (m?.estado === 'propuesta') await ejecutarPlan(m, true);
   },
   chatAparte: () => {
     if (ventanaChat()) chatVolver();

@@ -2,6 +2,7 @@ package procesos
 
 import (
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -35,6 +36,18 @@ func TestEjecutar(t *testing.T) {
 	}
 	if _, err := Ejecutar("echo", Opciones{Cwd: d + `\no`}); err == nil {
 		t.Error("con una carpeta que no existe tiene que fallar")
+	}
+}
+
+// Un agente puede crear archivos en el repo sin permiso para correr nada: que se llamen como gh o git no alcanza.
+func TestEjecutarNoCorreProgramasDeLaCarpeta(t *testing.T) {
+	d := t.TempDir()
+	if err := os.WriteFile(filepath.Join(d, "gx-intruso.cmd"), []byte("@echo intruso"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Ejecutar("gx-intruso", Opciones{Cwd: d})
+	if err != nil || r.Code == 0 || strings.Contains(r.Stdout, "intruso") {
+		t.Errorf("%+v %v", r, err)
 	}
 }
 

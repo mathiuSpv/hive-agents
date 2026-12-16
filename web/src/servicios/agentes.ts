@@ -319,6 +319,7 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
     t.cierre = false;
     pendGit(t)
       .then(f => {
+        if (t.estado !== 'revisar') return;
         const falta = faltaDe(f);
         if (!falta) {
           marcarHecha(t);

@@ -87,14 +87,15 @@ func entorno(extra map[string]string) []string {
 	return env
 }
 
-// Ejecutar corre un comando de cmd.exe y espera a que termine. Si pasa el tiempo, lo corta con todos sus hijos.
+// Ejecutar corre un comando de cmd.exe y espera a que termine. Si pasa el tiempo, lo corta con todos sus hijos. Los
+// programas se buscan solo en el PATH: sin eso, cmd.exe correría primero un gh.cmd que esté en la carpeta del repo.
 func Ejecutar(comando string, o Opciones) (*Resultado, error) {
 	c := win32.Oculto(os.Getenv("ComSpec"), `cmd.exe /d /s /c "`+comando+`"`)
 	if c.Path == "" {
 		c = win32.Oculto("cmd.exe", `cmd.exe /d /s /c "`+comando+`"`)
 	}
 	c.Dir = o.Cwd
-	c.Env = entorno(o.Env)
+	c.Env = append(entorno(o.Env), "NoDefaultCurrentDirectoryInExePath=1")
 	if o.Input != "" {
 		c.Stdin = strings.NewReader(o.Input)
 	}

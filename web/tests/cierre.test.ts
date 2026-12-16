@@ -10,9 +10,11 @@ import { base, ponerEstado, procs, S } from '../src/dominio/estado.ts';
 import type { Tarea } from '../src/dominio/tipos.ts';
 import { conectar } from '../src/puente/escritorio.ts';
 import '../src/servicios/arranque.ts';
-import { pendGit } from '../src/servicios/cierre.ts';
+import { encolar } from '../src/dominio/tareas.ts';
+import { cerrar, pendGit } from '../src/servicios/cierre.ts';
 import { comite } from '../src/servicios/comite.ts';
 import { orq, pedirAlOrquestador } from '../src/servicios/orquestador.ts';
+import { planificar } from '../src/servicios/planificador.ts';
 import { escritorioFalso } from './escritorio-falso.ts';
 
 const skip = process.platform === 'win32' && 'necesita sh y git de Linux';
@@ -209,4 +211,25 @@ test('el comité revisa si hay cambios o si git falló; nunca dice "sin cambios"
   writeFileSync(join(r, 'Uno.txt'), '2');
   assert.deepEqual(await revisa(unc(r)), ['revisando', true]);
   assert.deepEqual(await revisa('C:\\demo'), ['revisando', true]);
+});
+test('un mensaje que llega mientras se revisa git no se pierde: la tarea sigue', async () => {
+  d.ejecuta(c => ({ stdout: c.includes('--is-inside-work-tree') ? 'true' : '' }));
+  const t = tarea('C:\\demo', { creada: Date.now() + 60e3 });
+  const revision = cerrar(t);
+  encolar(t, 'Falta algo');
+  await assert.rejects(revision, /volvió a trabajar/);
+  assert.deepEqual([t.estado, t.mensaje], ['encola', 'Falta algo']);
+});
+test('tampoco se pierde si llega cuando el agente terminó de cerrar el trabajo', async () => {
+  d.ejecuta(c => ({ stdout: c.includes('--is-inside-work-tree') ? 'true' : '' }));
+  const t = tarea('C:\\demo', { creada: Date.now() + 60e3, estado: 'encola', cierre: true });
+  S.config.comite = false;
+  planificar();
+  await asentar(60);
+  d.procs[0]!.ev('stdout', JSON.stringify({ type: 'result', result: 'Cerrado' }) + '\n');
+  d.procs[0]!.ev('close', 0);
+  assert.equal(t.estado, 'revisar');
+  encolar(t, 'Falta algo');
+  await asentar(60);
+  assert.deepEqual([t.estado, t.mensaje], ['encola', 'Falta algo']);
 });

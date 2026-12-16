@@ -111,11 +111,13 @@ async function anotoPr(t: Tarea) {
 export const faltaDe = (f: Pendiente | null) => (f?.falla ? `No pude revisar git: ${f.falla}` : f?.items.length ? `Falta ${f.items.join(', ')}: ${f.det.join(', ')}` : '');
 /**
  * Marca hecha la tarea si no falta nada. Si falta algo o no se pudo saber, no la marca: le avisa a la persona con una
- * notificación de Windows, le pregunta en la app y devuelve lo que encontró.
+ * notificación de Windows, le pregunta en la app y devuelve lo que encontró. Falla si mientras tanto volvió a trabajar.
  */
 export async function cerrar(t: Tarea): Promise<Pendiente | null> {
-  const f = await pendGit(t),
+  const antes = t.estado,
+    f = await pendGit(t),
     falta = faltaDe(f);
+  if (t.estado !== antes && (t.estado === 'encola' || t.estado === 'curso')) throw new Error('No la marqué hecha: volvió a trabajar mientras revisaba git.');
   if (!f || !falta) {
     marcarHecha(t);
     return null;

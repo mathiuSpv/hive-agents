@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join } from 'node:path';
-import { chromium, type Page } from 'playwright-core';
+import { chromium, type LaunchOptions, type Page } from 'playwright-core';
 // @ts-expect-error se inyecta tal cual en el navegador, sin tipos
 import { puenteSimulado } from './puente-simulado.js';
 
@@ -14,8 +14,12 @@ const TIPOS: Record<string, string> = {
   '.css': 'text/css; charset=utf-8'
 };
 /** Navegador a usar: CHROME si está definida; si no, el que instala `npx playwright-core install chromium-headless-shell`. */
-export const navegador = process.env.CHROME || chromium.executablePath();
-export const hayNavegador = existsSync(navegador);
+export const navegador: LaunchOptions = { headless: true, ...(process.env.CHROME && { executablePath: process.env.CHROME }) };
+/** Se prueba abriéndolo: chromium.executablePath() da la ruta del Chromium completo, que es otro. Si está pero no abre, los tests fallan. */
+export const hayNavegador = await chromium.launch(navegador).then(
+  b => b.close().then(() => true),
+  e => !/Executable doesn't exist/.test(String(e))
+);
 /** Rasterizado repetible: sin esto, los desenfoques varían unos píxeles entre corridas. */
 const ESTABLE = [
   '--num-raster-threads=1',
@@ -52,7 +56,7 @@ export async function abrir(o: Opciones): Promise<Abierta> {
     r.end(readFileSync(ruta));
   });
   await new Promise<void>(r => sv.listen(0, '127.0.0.1', r));
-  const b = await chromium.launch({ headless: true, executablePath: navegador, args: ESTABLE });
+  const b = await chromium.launch({ ...navegador, args: ESTABLE });
   const ctx = await b.newContext({
     viewport: { width: 1440, height: 900 },
     locale: 'es-AR',

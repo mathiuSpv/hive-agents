@@ -40,6 +40,8 @@ interface Pedido {
   yaHist?: boolean;
   /** Pedido automático: consultas que tiene que resolver y tareas que tiene que revisar. */
   revision?: { consultas: string[]; tareas: string[] };
+  /** Lo escribió HiveAgents, entero o en parte: no puede contestar por la persona. */
+  auto?: boolean;
 }
 /** Turno en curso. La vista lo lee para mostrar qué está haciendo. */
 export const orq = {
@@ -120,7 +122,7 @@ export function cortarOrq() {
   orq.proc.kill().catch(() => {});
   return true;
 }
-export function orquestar(texto: string, { libre, cita, yaHist, revision }: Pedido = {}) {
+export function orquestar(texto: string, { libre, cita, yaHist, revision, auto }: Pedido = {}) {
   if (orq.ocupado) return emitir('mensaje', 'El Orquestador todavía está pensando.');
   const H = S.orqHist || [];
   S.orqHist = (yaHist ? H : [...H, { id: uid(), rol: 'vos' as const, texto, cita: cita?.txt, t: Date.now() }]).slice(-60);
@@ -168,7 +170,7 @@ export function orquestar(texto: string, { libre, cita, yaHist, revision }: Pedi
     const pl =
       m.estado === 'propuesta' &&
       (S.config.orqConfirma === false || acc.every(a => DIRECTAS.has(a.tipo as TipoAccion)) || (revision && acc.every(a => AUTO_OK.has(a.tipo as TipoAccion))))
-        ? ejecutarPlan(m)
+        ? ejecutarPlan(m, !revision && !auto)
         : Promise.resolve();
     if (revision)
       pl.finally(() => {
@@ -239,7 +241,7 @@ export function alOrquestador(txt: string) {
   if (orq.ocupado) {
     (S.orqHist || (S.orqHist = [])).push({ id: uid(), rol: 'vos', texto: txt, auto: true, cola: true, t: Date.now() });
     emitir('todo');
-  } else orquestar(txt, { yaHist: true });
+  } else orquestar(txt, { yaHist: true, auto: true });
 }
 /** Le pasa al Orquestador las consultas y revisiones que puede resolver sin la persona. */
 export function triar() {
@@ -309,5 +311,5 @@ export function drenarCola() {
       ? Q[0]!.texto
       : 'Te mandé varios mensajes seguidos mientras pensabas; tomalos juntos, en orden:\n' +
         Q.map((m, i) => i + 1 + '. ' + (m.cita ? '(sobre «' + m.cita + '») ' : '') + m.texto).join('\n');
-  orquestar(texto, { cita: Q.length === 1 && c ? { txt: c.cita, esc: c.citaEsc } : null, yaHist: true });
+  orquestar(texto, { cita: Q.length === 1 && c ? { txt: c.cita, esc: c.citaEsc } : null, yaHist: true, auto: Q.some(m => m.auto) });
 }

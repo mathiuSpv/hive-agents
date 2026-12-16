@@ -73,7 +73,7 @@ async function sacar(dir: string) {
 }
 
 async function comparar(a: string, b: string) {
-  const br = await chromium.launch({ headless: true, executablePath: navegador }),
+  const br = await chromium.launch(navegador),
     p = await br.newPage();
   const uri = (f: string) => 'data:image/png;base64,' + readFileSync(f).toString('base64');
   const A = readdirSync(a).sort(),

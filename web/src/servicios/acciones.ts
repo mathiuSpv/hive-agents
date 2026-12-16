@@ -14,7 +14,7 @@ import { permLocal } from '../dominio/eventos.ts';
 import { buscarProy, encolar, hijos, nombrar, tarea } from '../dominio/tareas.ts';
 import { D } from '../puente/escritorio.ts';
 import { detener } from './agentes.ts';
-import type { Mensaje, Modelo, Tarea } from '../dominio/tipos.ts';
+import type { Escalacion, Mensaje, Modelo, Tarea } from '../dominio/tipos.ts';
 import { sinManejar, type Recibida } from '../dominio/acciones.ts';
 import { abrirArchivos } from './archivos.ts';
 import { artifactParaChad, leerArtifacts } from './artifacts.ts';
@@ -27,14 +27,17 @@ import { entregarLecturas, leerExterna } from './externas.ts';
 import { guardar } from './guardado.ts';
 import { loginListo, pedirLogin } from './sesiones.ts';
 
+const ES_SUYA = 'Eso lo contesta la persona: en un turno automático no se responde por ella.';
 /** Devuelve 'ok' o el motivo por el que no se pudo, para mostrarlo en el chat. */
-async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[]): Promise<string> {
+async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], persona: boolean): Promise<string> {
   const t = 'tarea' in a && a.tarea ? tarea(a.tarea) : null,
-    e = 'tarea' in a && !t ? efimera(a.tarea) : undefined;
+    e = 'tarea' in a && !t ? efimera(a.tarea) : undefined,
+    ajena = (x: Escalacion) => !persona && x.nivel !== 'chad';
   switch (a.tipo) {
     case 'permiso': {
       const x = escId(a.consulta);
       if (!x || x.estado !== 'abierta' || x.tipo !== 'permiso') return 'Ese permiso ya no está pendiente.';
+      if (ajena(x)) return ES_SUYA;
       if (x.nivel === 'chad') {
         if (a.aprobar && !x.items.every(permLocal)) {
           aPersona(x);
@@ -144,6 +147,7 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[]): P
       if (!t?.sesion) return 'La tarea todavía no arrancó.';
       if (['curso', 'encola'].includes(t.estado)) return 'Está trabajando: probá cuando termine el turno.';
       const x = escDe(t.id);
+      if (x && ajena(x)) return ES_SUYA;
       if (x) cerrarEsc(x, String(a.texto || ''), 'vos');
       encolar(t, String(a.texto || ''));
       return 'ok';
@@ -236,6 +240,7 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[]): P
       const x = escId(a.consulta);
       if (!x || x.estado !== 'abierta') return 'Esa consulta ya no está abierta.';
       if (x.tipo === 'permiso') return 'Para un permiso usá la acción permiso.';
+      if (ajena(x)) return ES_SUYA;
       responderEsc(x, String(a.texto || ''), x.nivel === 'chad' ? 'el Orquestador' : 'la persona');
       return 'ok';
     }
@@ -244,13 +249,14 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[]): P
       return 'Acción desconocida.';
   }
 }
-export async function ejecutarPlan(m: Mensaje) {
+/** persona: el plan sale de un mensaje de la persona o ella lo confirmó. Si no, pudo influirlo algo leído de afuera o de un agente. */
+export async function ejecutarPlan(m: Mensaje, persona: boolean) {
   m.estado = 'ejecutando';
   const r = [],
     lecturas: Promise<string>[] = [];
   for (const a of m.acciones || []) {
     try {
-      r.push(await ejecutar(a as Recibida, m, lecturas));
+      r.push(await ejecutar(a as Recibida, m, lecturas, persona));
     } catch (e) {
       r.push((e as Error).message);
     }

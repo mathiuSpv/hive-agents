@@ -19,11 +19,12 @@ export function puenteSimulado({ estado, archivos, guion, lento }) {
   const fallo = (c, p) => {
     throw new Error(`${c}: ${p}`);
   };
-  Object.assign(window, { __archivos: F, __registro: registro, __guion: guion, __vivos: new Set(), __solapes: 0 });
+  Object.assign(window, { __archivos: F, __registro: registro, __guion: guion, __vivos: new Set(), __sueltos: new Set(), __solapes: 0 });
   let escribiendo = 0;
 
   // En las respuestas del Orquestador, $CONSULTA y $TAREA se completan con los ids que recibió.
-  // Un turno del guion es un texto final o {texto, usa:[{name,input,niega}], error, cuelga}.
+  // Un turno del guion es un texto final o {texto, usa:[{name,input,niega}], error, cuelga, freno}. Con freno, no contesta hasta
+  // que la prueba agregue ese nombre a __sueltos: así el orden entre turnos no depende de lo que tarde cada uno.
   function turno(args, prompt) {
     const G = window.__guion,
       i = args.indexOf('-n'),
@@ -32,9 +33,11 @@ export function puenteSimulado({ estado, archivos, guion, lento }) {
     const ses = args[args.indexOf('--session-id') + 1 || args.indexOf('--resume') + 1];
     if (nombre.startsWith('Orquestador')) G.sesOrq = ses;
     if (ses && ses === G.sesOrq)
-      return (G.orquestador.shift() ?? '{"respuesta":"ok","acciones":[]}')
-        .replace('$CONSULTA', /- id (\S+)/.exec(prompt)?.[1])
-        .replace('$TAREA', /- tarea (\S+)/.exec(prompt)?.[1]);
+    {
+      const t = G.orquestador.shift() ?? '{"respuesta":"ok","acciones":[]}',
+        con = s => s.replace('$CONSULTA', /- id (\S+)/.exec(prompt)?.[1]).replace('$TAREA', /- tarea (\S+)/.exec(prompt)?.[1]);
+      return typeof t === 'string' ? con(t) : { ...t, texto: con(t.texto) };
+    }
     const sector = /sector ([^.]+)\. Revisá/.exec(prompt)?.[1];
     if (sector) return (G.comite[sector] || []).shift() ?? '```veredicto\n{"aprueba":true,"severidad":"baja","hallazgos":[]}\n```';
     if (prompt.includes('Sos parte de un panel')) return G.panel.shift() ?? '';
@@ -62,6 +65,7 @@ export function puenteSimulado({ estado, archivos, guion, lento }) {
       let t = turno(args, entrada);
       if (typeof t === 'string') t = { texto: t };
       await espera(20);
+      while (t.freno && !window.__sueltos.has(t.freno)) await espera(5);
       linea({ type: 'system', subtype: 'init', model: 'claude-simulado' });
       (t.usa || []).forEach((u, i) => {
         linea({

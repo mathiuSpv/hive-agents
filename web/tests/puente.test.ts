@@ -28,6 +28,26 @@ test('leerEstado: sin archivo, con archivo y con un archivo dañado', async () =
     ['{roto']
   );
 });
+test('si state.json existe pero no se puede leer o copiar, no arranca vacío ni lo pisa', async () => {
+  const d = escritorioFalso({ [EST]: '{"tareas":[1]}' });
+  await conectar();
+  const { readFile, copyFile } = D.fs;
+  const enUso = async () => Promise.reject(new Error('EIO: lo está usando otro proceso'));
+  D.fs.readFile = enUso;
+  await assert.rejects(leerEstado(), /lo está usando otro proceso/);
+  await assert.rejects(escribirEstado({ tareas: [] }));
+  assert.equal(d.F[EST], '{"tareas":[1]}');
+  Object.assign(D.fs, { readFile, copyFile: enUso });
+  d.F[EST] = '{roto';
+  await assert.rejects(leerEstado(), /lo está usando otro proceso/);
+  await assert.rejects(escribirEstado({ tareas: [] }));
+  assert.equal(d.F[EST], '{roto');
+  D.fs.copyFile = copyFile;
+  d.F[EST] = '';
+  assert.deepEqual(await leerEstado(), { ilegible: true });
+  await escribirEstado({ tareas: [] });
+  assert.deepEqual(JSON.parse(d.F[EST]!), { tareas: [] });
+});
 test('escribirEstado pasa por un temporal y omite los campos con _', async () => {
   const d = escritorioFalso();
   await conectar();

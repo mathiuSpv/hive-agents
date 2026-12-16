@@ -40,6 +40,8 @@ export const NIVEL: Partial<Record<Nivel, string>> = { vos: 'Vos', chad: 'Orques
 export const FUERA = [
   'git push *',
   'git push',
+  // Con opciones antes: git -C <repo> push.
+  'git -* push*',
   'gh *',
   'az *',
   'ssh *',
@@ -50,13 +52,18 @@ export const FUERA = [
   'kubectl *',
   // Lo mismo desde Windows, en un repo que está en WSL.
   'wsl* git push*',
+  'wsl* git -* push*',
   'wsl* gh *',
   'wsl* az *'
 ].flatMap(c => [`Bash(${c})`, `PowerShell(${c})`]);
 /** Se agregan si el Orquestador corre en WSL: lo mismo, con los programas de Windows. */
-export const FUERA_WSL = ['git.exe push*', 'gh.exe *', 'az.cmd *', 'powershell.exe* git push*', 'powershell.exe* gh *', 'powershell.exe* az *', 'cmd.exe* git push*', 'cmd.exe* gh *', 'cmd.exe* az *'].map(
-  c => `Bash(${c})`
-);
+export const FUERA_WSL = [
+  'git.exe push*',
+  'git.exe -* push*',
+  'gh.exe *',
+  'az.cmd *',
+  ...['powershell.exe', 'cmd.exe'].flatMap(p => ['git push*', 'git -* push*', 'gh *', 'az *'].map(c => `${p}* ${c}`))
+].map(c => `Bash(${c})`);
 export const ROT = { max: 150e3, pausa: 80e3, pausaMs: 30 * 60e3 };
 export const OK_VENCE = 24 * 36e5;
 export const ESTADOS: [EstadoTarea, string, string][] = [
@@ -104,4 +111,4 @@ export const AUTO_OK = new Set<TipoAccion>(['responder', 'permiso', 'a_la_person
 /** Un plan que solo tiene estas se ejecuta aunque la persona haya pedido confirmar los planes: no cambian nada. */
 export const DIRECTAS = new Set<TipoAccion>(['ephemeral', 'leer_ephemeral', 'leer_externo', 'pedir_ok']);
 export const RE_FUERA =
-  /\b(git\s+push|gh|az|ssh|scp|sftp|rsync|docker\s+(push|login)|npm\s+publish|pnpm\s+publish|kubectl|curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|sqlcmd|mysql|psql|mongosh)\b/i;
+  /\b(git\b[\s\S]*?\spush|gh|az|ssh|scp|sftp|rsync|docker\s+(push|login)|npm\s+publish|pnpm\s+publish|kubectl|curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|sqlcmd|mysql|psql|mongosh)\b/i;

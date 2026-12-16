@@ -15,7 +15,7 @@ import { ui } from './ui.ts';
 /** Si falta algo, la pregunta llega por el aviso cierrePendiente. */
 export async function pedirHecha(t: Tarea) {
   toast('Reviso git de "' + t.titulo + '"…');
-  await cerrar(t);
+  await cerrar(t).catch(e => toast((e as Error).message));
 }
 export function dlgHecha(t: Tarea, f: Pendiente) {
   ui.cerrando = t.id;

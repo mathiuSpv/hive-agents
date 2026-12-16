@@ -5,19 +5,31 @@ import { D } from './escritorio.ts';
 
 const ESTADO = `${DIR}/state.json`;
 
-/** Sin archivo no hay datos ni error. Si el archivo no se puede leer, deja una copia .bak y lo avisa. */
+/** Hay un state.json que no se pudo leer ni copiar: guardar ahora lo borraría. */
+let protegido = false;
+/** Sin archivo no hay datos ni error. Si está dañado, deja una copia .bak y lo avisa. Si no se pudo leer o copiar, falla. */
 export async function leerEstado(): Promise<{ datos?: unknown; ilegible?: boolean }> {
+  protegido = true;
+  let s: string | undefined;
   try {
-    return { datos: JSON.parse(await D.fs.readFile(ESTADO, 'utf8')) };
+    s = await D.fs.readFile(ESTADO, 'utf8');
   } catch (e) {
-    if (String((e as Error).message).startsWith('ENOENT')) return {};
-    await D.fs.copyFile(ESTADO, `${ESTADO}.bak-${Date.now()}`).catch(() => {});
-    return { ilegible: true };
+    if (!String((e as Error).message).startsWith('ENOENT')) throw new Error('No pude leer el estado guardado: ' + (e as Error).message);
   }
+  let r: { datos?: unknown; ilegible?: boolean } = {};
+  try {
+    if (s != null) r = { datos: JSON.parse(s) };
+  } catch {
+    await D.fs.copyFile(ESTADO, `${ESTADO}.bak-${Date.now()}`);
+    r = { ilegible: true };
+  }
+  protegido = false;
+  return r;
 }
 let ultimo: object = {};
 // De a uno por vez: dos juntos escribirían sobre el mismo temporal.
 const escribir = deAUna(async () => {
+  if (protegido) throw new Error('primero hay que poder leer el que ya está. Tocá Reintentar.');
   const s = JSON.stringify(ultimo, (k, v) => (k.startsWith('_') ? undefined : v), 1);
   await D.fs.writeFile(`${ESTADO}.tmp`, s, 'utf8');
   await D.fs.rename(`${ESTADO}.tmp`, ESTADO);

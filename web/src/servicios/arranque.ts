@@ -32,7 +32,7 @@ export async function cargarTodo() {
     ponerEstado({ ...base(), ...d, config: { ...base().config, ...d.config } });
   }
   if (g.ilegible) emitir('mensaje', 'El estado guardado no se pudo leer; quedó una copia .bak en ~/.gestos.');
-  await prepararEntornos();
+  // Antes de esperar a WSL: en ese rato la persona ya puede arrancar cosas, y esas no hay que cortarlas.
   for (const t of S.tareas) if (t.estado === 'curso') t.estado = 'interrumpida';
   retomarEfimeras();
   for (const t of S.tareas)
@@ -40,6 +40,7 @@ export async function cargarTodo() {
       t.comite.estado = 'cortado';
       t.estado = 'revisar';
     }
+  await prepararEntornos();
   for (const t of S.tareas) if (!t.nombre && t.estado !== 'hecha') t.nombre = nombrar();
   for (const L of S.logins || []) if (L.estado === 'abierta') vigiaLogin(L);
   setTimeout(() => {

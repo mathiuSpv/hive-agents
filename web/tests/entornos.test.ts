@@ -7,9 +7,10 @@ import type { Config, Estado, Proyecto, Tarea } from '../src/dominio/tipos.ts';
 import { conectar, D } from '../src/puente/escritorio.ts';
 import { git } from '../src/puente/git.ts';
 import { ejecutarPlan } from '../src/servicios/acciones.ts';
-import '../src/servicios/arranque.ts';
+import { cargarTodo } from '../src/servicios/arranque.ts';
 import { abrirArchivos } from '../src/servicios/archivos.ts';
 import { leerArtifacts } from '../src/servicios/artifacts.ts';
+import { crearEfimera } from '../src/servicios/efimeras.ts';
 import { cargarRoles, entornoPara, prepararEntornos } from '../src/servicios/entornos.ts';
 import { orq, pedirAlOrquestador } from '../src/servicios/orquestador.ts';
 import { planificar } from '../src/servicios/planificador.ts';
@@ -51,7 +52,7 @@ function tarea(x: Partial<Tarea> = {}) {
 }
 async function accion(a: object) {
   const m = { id: 'm', rol: 'orq' as const, texto: '', t: 1, acciones: [a as { tipo: string }] };
-  await ejecutarPlan(m);
+  await ejecutarPlan(m, true);
   return (m as { resultados?: string[] }).resultados![0];
 }
 const tras = (a: string[], k: string) => a[a.indexOf(k) + 1];
@@ -220,6 +221,26 @@ test('la terminal se abre en el entorno de la tarea, y no mientras trabaja', asy
   procs.set(a.id, null);
   assert.match(await abrirTerminal(a), /Está trabajando/);
   assert.match(await abrirTerminal(tarea({ estado: 'nueva' })), /no arrancó/);
+});
+test('lo que se arranca mientras se busca claude en WSL no queda como cortado', async t => {
+  t.mock.method(globalThis, 'setInterval', () => 0);
+  d.F['~/.gestos/state.json'] = JSON.stringify({
+    ...base(),
+    proyectos: [{ id: 'p0', nombre: 'demo', path: CASA }],
+    efimeras: [{ id: 'vieja', proyectoId: '', pedido: 'a', estado: 'curso', creada: 1, act: 1 }]
+  });
+  d.hay({ windows: WIN, Ubuntu: UBU });
+  const detectar = D.entorno.detectar;
+  let contesta!: () => void;
+  const espera = new Promise<void>(r => (contesta = r));
+  Object.assign(D, { os: { homedir: async () => 'C:\\Users\\ana' }, entorno: { ...D.entorno, detectar: async (x: string) => (x && (await espera), detectar(x)) } });
+  const carga = cargarTodo();
+  await asentar();
+  crearEfimera({ tipo: 'ephemeral', pedido: 'nueva' });
+  await asentar();
+  contesta();
+  await carga;
+  assert.deepEqual(S.efimeras!.map(e => e.estado), ['interrumpida', 'curso']);
 });
 test('notaEntorno no dice nada en Windows', () => {
   assert.equal(notaEntorno('windows'), '');

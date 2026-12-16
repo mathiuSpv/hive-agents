@@ -38,6 +38,8 @@ const pedir = async (p: Page, s: string) => {
 };
 const S = (f: string) => `(()=>{const S=JSON.parse(__archivos['~/.gestos/state.json']);return ${f}})()`;
 const estadoDe = (p: Page, titulo: string, e: string) => hasta(p, S(`S.tareas.some(t=>t.titulo===${JSON.stringify(titulo)}&&t.estado==='${e}')`));
+/** Deja contestar al turno del guion que tiene ese freno. */
+const soltar = (p: Page, freno: string) => p.evaluate(f => void (window as any).__sueltos.add(f), freno);
 const abrirTarea = (p: Page, titulo: string) => p.click(`#board .card:has(.ct:text-is("${titulo}"))`);
 
 interface Recorrido {
@@ -154,24 +156,34 @@ const recorridos: Record<string, Recorrido> = {
   'ephemeral, pedido de OK, decisión, proyecto y cola del chat': {
     guion: {
       orquestador: [
-        plan(
+        {
+          freno: 'primero',
+          texto: plan(
           'Lo averiguo',
           { tipo: 'ephemeral', proyecto: 'p1', pedido: 'Buscá X' },
           { tipo: 'decision', proyecto: 'p1', texto: 'Usar tabs' },
           { tipo: 'agregar_proyecto', carpeta: 'C:\\proyectos\\nuevo', nombre: 'nuevo' },
           { tipo: 'pedir_ok', que: 'Pushear', como: 'git push' },
           { tipo: 'inventada' }
-        ),
-        plan('Respondo lo encolado'),
+          )
+        },
+        { freno: 'encolado', texto: plan('Respondo lo encolado') },
         plan('Pusheado')
       ],
-      ephemeral: ['X está en **y**']
+      ephemeral: [{ freno: 'ephemeral', texto: 'X está en **y**' }]
     },
     estado: base({ comite: false }),
     pasos: async p => {
       await pedir(p, 'Averiguá X');
       await pedir(p, 'Y otra cosa');
-      await hasta(p, S(`S.orqHist?.some(m=>m.texto==='Respondo lo encolado')&&S.efimeras?.[0]?.estado==='revisar'`));
+      await hasta(p, S(`S.orqHist?.some(m=>m.cola)`));
+      await soltar(p, 'primero');
+      // El segundo turno y la ephemeral corren a la vez; primero termina la ephemeral.
+      await hasta(p, `__vivos.size===2&&__registro.filter(r=>r[0]==='spawn').length===3`);
+      await soltar(p, 'ephemeral');
+      await hasta(p, S(`S.efimeras?.[0]?.estado==='revisar'`));
+      await soltar(p, 'encolado');
+      await hasta(p, S(`S.orqHist?.some(m=>m.texto==='Respondo lo encolado')`));
       await p.click('#notb');
       await p.click('#notl [data-a=okSi]');
       await hasta(p, S(`S.orqHist?.some(m=>m.texto==='Pusheado')`));
