@@ -13,7 +13,7 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
 .tema{min-height:0;width:42px;height:34px;padding:0;border-radius:999px;font-size:18px;line-height:1;background:transparent;border-color:transparent;opacity:.55}
 .tema.on{opacity:1;background:var(--panel);border-color:var(--edge,var(--line));box-shadow:0 2px 8px rgb(0 0 0/.18)}
 #chf,#dwf{position:relative}
-.baj{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:3;min-height:0;padding:4px 12px;border-radius:999px;font-size:12.5px;white-space:nowrap;background:var(--gls,var(--panel));color:var(--ink);border:1px solid var(--edge,var(--line));box-shadow:var(--sh);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer}
+.baj{position:absolute;bottom:calc(100% + 8px);left:50%;translate:-50%;z-index:3;min-height:0;padding:4px 12px;border-radius:999px;font-size:12.5px;white-space:nowrap;background:var(--gls,var(--panel));color:var(--ink);border:1px solid var(--edge,var(--line));box-shadow:var(--sh);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer}
 .baj kbd{font:11px var(--mono,Consolas,monospace);margin-left:6px;padding:1px 5px;border-radius:5px;background:var(--chip);color:var(--mute)}
 .ajts{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:8px}
 .ajt{min-height:0;padding:5px 12px;border-radius:999px;background:transparent;border-color:transparent;color:var(--mute);font-size:13.5px}
