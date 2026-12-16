@@ -1,4 +1,5 @@
 // Tema y diálogo de ajustes.
+import { nomSistema } from '../base/sistema.ts';
 import { esc } from '../base/texto.ts';
 import { fecha } from '../base/tiempo.ts';
 import { CATS, COM_RONDAS, MOD, SECTORES } from '../dominio/constantes.ts';
@@ -18,10 +19,10 @@ import { ventanaChat } from './ui.ts';
 
 const selMod = (id: string, n: string, v: Modelo) =>
   `<label>${n}<select id="${id}">${MOD.map(m => `<option${m === v ? ' selected' : ''}>${m}</option>`).join('')}</select></label>`;
-const TEMAS = [
+const temas = () => [
   ['claro', '☀️', 'Claro'],
   ['oscuro', '🌙', 'Oscuro'],
-  ['sistema', '🖥️', 'Como Windows']
+  ['sistema', '🖥️', 'Como ' + nomSistema()]
 ];
 function temaEf() {
   const t = S.config?.tema || 'oscuro';
@@ -99,7 +100,7 @@ export function modalAjustes() {
   abrirDlg(
     'ajustes',
     `<h2>Ajustes</h2><div class="ajts">${tab('gen', 'General')}${tab('agt', 'Agentes')}${tab('con', 'Consultas')}${tab('com', 'Comité')}${tab('ava', 'Avanzado')}</div>
-  <section class="ajs on" data-s="gen"><div class="temas" role="radiogroup" aria-label="Tema">${TEMAS.map(([k, i, n]) => `<button type="button" class="tema${(S.config.tema || 'oscuro') === k ? ' on' : ''}" data-a="tema" data-id="${k}" role="radio" aria-checked="${(S.config.tema || 'oscuro') === k}" title="${n}" aria-label="${n}">${i}</button>`).join('')}</div><div class="two">${selMod('a-memp', 'Modelo de los agentes', S.config.mEmp)}${selMod('a-mpm', 'Modelo del Orquestador', S.config.mPm)}</div>
+  <section class="ajs on" data-s="gen"><div class="temas" role="radiogroup" aria-label="Tema">${temas().map(([k, i, n]) => `<button type="button" class="tema${(S.config.tema || 'oscuro') === k ? ' on' : ''}" data-a="tema" data-id="${k}" role="radio" aria-checked="${(S.config.tema || 'oscuro') === k}" title="${n}" aria-label="${n}">${i}</button>`).join('')}</div><div class="two">${selMod('a-memp', 'Modelo de los agentes', S.config.mEmp)}${selMod('a-mpm', 'Modelo del Orquestador', S.config.mPm)}</div>
     <label>Agentes en paralelo<input id="a-max" inputmode="numeric" value="${S.config.maxPar || ''}" placeholder="Sin límite"></label>
     ${ck('a-conf', S.config.orqConfirma !== false, 'Confirmar los planes del Orquestador', 'Te muestra el plan y espera tu OK antes de ejecutarlo.')}
     ${ck('a-vig', S.config.vigilar !== false, 'Frenar agentes trabados', '20 min sin señales o repitiendo la misma acción.')}

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strconv"
 	"testing"
 )
@@ -34,7 +35,11 @@ func TestIndiceRelaciona(t *testing.T) {
 	}
 	t.Cleanup(func() { x.db.Close() })
 	arch, _ := x.Archivos("t1")
-	if !reflect.DeepEqual(arch, []string{`c:\repo\a.go`}) {
+	ruta := `c:\repo\a.go`
+	if runtime.GOOS != "windows" {
+		ruta = "C:/Repo/A.go"
+	}
+	if !reflect.DeepEqual(arch, []string{ruta}) {
 		t.Errorf("archivos: %v", arch)
 	}
 	R, err := x.Relacionadas(Consulta{ID: "nueva", ProyectoID: "p", Ticket: "4321", Texto: "seguir"})

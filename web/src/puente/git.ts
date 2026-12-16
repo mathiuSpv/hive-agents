@@ -1,6 +1,7 @@
 // Comandos de git y de las CLI de GitHub y Azure en la carpeta de un repo, con los programas del entorno donde se trabaja.
 // Los repos que están dentro de WSL se atienden siempre en su distro: el git de Windows no los toma como propios.
 import { distroDe, rutaEn, type Lugar } from '../base/rutas.ts';
+import { enLinux, nomSistema } from '../base/sistema.ts';
 import { D } from './escritorio.ts';
 
 export interface Salida {
@@ -14,7 +15,7 @@ interface Pedido {
   /** Carga el perfil de la distro: gh y az suelen estar en ~/.local/bin, que solo se agrega ahí. */
   perfil?: boolean;
 }
-/** La distro y la ruta de Linux, o null si le toca a los programas de Windows. */
+/** La distro y la ruta de Linux, o null si le toca a los programas de este sistema. */
 function enWsl({ ruta, distro }: Lugar) {
   const d = distroDe(ruta) || distro;
   if (!d) return null;
@@ -24,7 +25,8 @@ function enWsl({ ruta, distro }: Lugar) {
   return { distro: d, ruta: r };
 }
 const comillasSh = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
-const comillasCmd = (s: string) => (/^[\w./:=@{}-]+$/.test(s) ? s : `"${s}"`);
+/** Para la consola del sistema: sh o cmd.exe. */
+const comillas = (s: string) => (/^[\w./:=@{}-]+$/.test(s) ? s : enLinux() ? comillasSh(s) : `"${s}"`);
 
 /** Corre un programa en la carpeta. Falla si no llegó a correr o si pasó el tiempo; el código de salida lo mira quien llama. */
 async function correr(lugar: Lugar, programa: string, args: string[], { timeout = 20000, perfil }: Pedido = {}): Promise<Salida> {
@@ -42,8 +44,8 @@ async function correr(lugar: Lugar, programa: string, args: string[], { timeout 
         })
       : // cmd.exe no acepta una carpeta de red como actual; git sí, con -C.
         programa === 'git'
-        ? D.childProcess.exec(`git -C "${carpeta}" ${args.map(comillasCmd).join(' ')}`, { timeout, env })
-        : D.childProcess.exec([programa, ...args].map(comillasCmd).join(' '), { cwd: carpeta, timeout, env })
+        ? D.childProcess.exec(`git -C ${enLinux() ? comillasSh(carpeta) : `"${carpeta}"`} ${args.map(comillas).join(' ')}`, { timeout, env })
+        : D.childProcess.exec([programa, ...args].map(comillas).join(' '), { cwd: carpeta, timeout, env })
   );
   if (r.signal) throw new Error(`${programa} no respondió en ${timeout / 1000} s`);
   return { code: r.code, out: String(r.stdout || ''), err: String(r.stderr || '').trim() };
@@ -58,8 +60,8 @@ export async function gitOk(lugar: Lugar, args: string[], o?: Pedido) {
 async function falla(lugar: Lugar, r: Salida) {
   const w = enWsl(lugar);
   // cmd.exe avisa que no encontró el programa con el mismo código 1 que usa git, y en el idioma de Windows.
-  const falta = w ? r.code === 127 : r.code === 9009 || (r.code === 1 && (await D.childProcess.exec('where git', { timeout: 5000 })).code !== 0);
-  if (falta) return new Error(w ? `git no está instalado en ${w.distro} (WSL)` : 'git no está instalado en Windows o no está en el PATH');
+  const falta = w || enLinux() ? r.code === 127 : r.code === 9009 || (r.code === 1 && (await D.childProcess.exec('where git', { timeout: 5000 })).code !== 0);
+  if (falta) return new Error(w ? `git no está instalado en ${w.distro} (WSL)` : `git no está instalado en ${nomSistema()} o no está en el PATH`);
   if (r.code === 125) return new Error(`no se puede entrar a la carpeta ${lugar.ruta}`);
   return new Error((r.err || r.out).trim().slice(-300) || `git terminó con código ${r.code}`);
 }

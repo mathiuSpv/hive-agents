@@ -191,7 +191,7 @@ export function puenteSimulado({ estado, archivos, guion, lento }) {
       },
       terminal: reg('terminal')
     },
-    os: { homedir: async () => 'C:\\Users\\demo' },
+    os: { homedir: async () => 'C:\\Users\\demo', sistema: async () => 'windows' },
     shell: { openPath: reg('openPath'), showItemInFolder: reg('showItem') },
     notification: { show: reg('notify'), alTocar: f => (window.__alTocar = f) },
     idx: {

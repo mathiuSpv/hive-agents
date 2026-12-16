@@ -1,5 +1,6 @@
 // Procesos de claude: argumentos, lectura de su salida y cierre de los que quedan vivos después de terminar el turno.
 import { isRes, type Evento, type InfoUso } from '../base/eventos.ts';
+import { enLinux } from '../base/sistema.ts';
 import type { InfoProceso, Proceso } from './contrato.ts';
 import { D } from './escritorio.ts';
 import { anotarLinea } from './persistencia.ts';
@@ -142,7 +143,7 @@ export function lanzarClaude({ exe, cwd, distro, a, prompt, log, alUso, onEvent,
       if (salio) return;
       const quedan = L.filter(h => !ruidoProc(h)).map(h => ({ pid: h.pid, nombre: h.nombre, cmd: String(h.cmd || '').slice(0, 400) }));
       nota(
-        `${distro ? 'claude' : 'claude.exe'} (PID ${pid}${distro ? ' de ' + distro : ''}) siguió vivo ${Math.round((RES_GRACIA + SALIDA_GRACIA) / 1000)} s después del result; HiveAgents lo cerró sin tocar sus procesos hijos.${quedan.length ? ' Quedaron corriendo: ' + quedan.map(h => `${h.nombre} PID ${h.pid}: ${h.cmd}`).join(' | ') : ''}`,
+        `${distro || enLinux() ? 'claude' : 'claude.exe'} (PID ${pid}${distro ? ' de ' + distro : ''}) siguió vivo ${Math.round((RES_GRACIA + SALIDA_GRACIA) / 1000)} s después del result; HiveAgents lo cerró sin tocar sus procesos hijos.${quedan.length ? ' Quedaron corriendo: ' + quedan.map(h => `${h.nombre} PID ${h.pid}: ${h.cmd}`).join(' | ') : ''}`,
         { pid, procesos: quedan }
       );
       c.kill().catch(() => {});

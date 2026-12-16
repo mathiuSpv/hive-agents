@@ -16,6 +16,10 @@ type Item struct {
 
 // IniciarBandeja pone el ícono con un menú mínimo hasta que la página mande el suyo.
 func (v *Ventana) IniciarBandeja() {
+	if !hayBandeja() {
+		v.terminarBandeja = func() {}
+		return
+	}
 	var iniciar func()
 	iniciar, v.terminarBandeja = systray.RunWithExternalLoop(v.trayListo, func() {})
 	iniciar()
@@ -25,7 +29,7 @@ func (v *Ventana) trayListo() {
 	if ico, err := os.ReadFile(v.icoPath); err == nil {
 		systray.SetIcon(ico)
 	} else {
-		systray.SetIcon(icoDePNG(v.icono))
+		systray.SetIcon(iconoBandeja(v.icono))
 	}
 	systray.SetTooltip("HiveAgents")
 	systray.SetOnTapped(v.Mostrar)
@@ -35,7 +39,11 @@ func (v *Ventana) trayListo() {
 	v.PonerBandeja("", "HiveAgents", []Item{{Label: "Mostrar HiveAgents", Enabled: true}})
 }
 
+// PonerBandeja cambia el ícono, el texto y el menú.
 func (v *Ventana) PonerBandeja(icono, tip string, items []Item) {
+	if !hayBandeja() {
+		return
+	}
 	clave := fmt.Sprintf("%s|%s|%v", icono, tip, items)
 	v.mu.Lock()
 	if clave == v.trayKey {
@@ -45,7 +53,7 @@ func (v *Ventana) PonerBandeja(icono, tip string, items []Item) {
 	v.trayKey = clave
 	v.mu.Unlock()
 	if b := pngDeDataURL(icono); b != nil {
-		systray.SetIcon(icoDePNG(b))
+		systray.SetIcon(iconoBandeja(b))
 	}
 	systray.SetTooltip(tip)
 	systray.ResetMenu()

@@ -1,9 +1,11 @@
 // Clics, teclado y formularios de la ventana.
 import { decisionDeEsc } from '../dominio/decisiones.ts';
+import { enMarcha } from '../dominio/efimeras.ts';
 import { cerrarEsc, escDe } from '../dominio/escalaciones.ts';
-import { S } from '../dominio/estado.ts';
+import { enLinux } from '../base/sistema.ts';
+import { S, procs } from '../dominio/estado.ts';
 import { encolar, tarea } from '../dominio/tareas.ts';
-import { guardar } from '../servicios/guardado.ts';
+import { alIrse, guardar, sinGuardar } from '../servicios/guardado.ts';
 import { cortarOrq, orq } from '../servicios/orquestador.ts';
 import { planificar } from '../servicios/planificador.ts';
 import { A, LIBRES, type Boton } from './acciones.ts';
@@ -41,7 +43,19 @@ export function escucharDivisor() {
     guardar();
   });
 }
+let saliendo = false;
+/** Después de elegir Salir ya no hay que preguntar. */
+export const noPreguntar = () => void (saliendo = true);
+/** En Linux, cerrar la ventana cierra la app: corta a los agentes y lo que se estaba guardando. El navegador pregunta con su propio texto. */
+export function preguntarAlCerrar(e: BeforeUnloadEvent) {
+  const algo = procs.size || orq.ocupado || S.efimeras?.some(enMarcha) || sinGuardar();
+  if (enLinux() && algo && !saliendo) e.preventDefault();
+}
 export function escucharEventos() {
+  addEventListener('beforeunload', preguntarAlCerrar);
+  addEventListener('pagehide', () => {
+    if (enLinux()) alIrse();
+  });
   onDoc('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();

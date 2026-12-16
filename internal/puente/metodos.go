@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"os/exec"
 	"reflect"
+	"runtime"
 
 	"gestos/internal/archivos"
 	"gestos/internal/lector"
 	"gestos/internal/navegador"
 	"gestos/internal/procesos"
 	"gestos/internal/ventana"
-	"gestos/internal/win32"
 	"gestos/internal/wsl"
 )
 
@@ -29,6 +29,7 @@ func (p *Puente) tabla() map[string]any {
 	return map[string]any{
 		"log":     p.registrar,
 		"homedir": func() string { return p.home },
+		"sistema": func() string { return runtime.GOOS },
 
 		"readFile":   func(r ruta, enc string) (string, error) { return archivos.Leer(string(r), enc) },
 		"writeFile":  func(r ruta, d, enc string) error { return archivos.Escribir(string(r), d, enc, false) },
@@ -86,14 +87,12 @@ func (p *Puente) tabla() map[string]any {
 		"distros":  wsl.Distros,
 		"detectar": p.ent.Detectar,
 
-		"openPath": func(r ruta) error { return win32.Oculto("cmd.exe", `cmd.exe /d /c start "" "`+string(r)+`"`).Start() },
-		"showItem": func(r ruta) error {
-			return win32.Oculto("explorer.exe", `explorer.exe /select,"`+string(r)+`"`).Start()
-		},
+		"openPath": func(r ruta) error { return procesos.Abrir(string(r)) },
+		"showItem": func(r ruta) error { return procesos.Mostrar(string(r)) },
 
 		"launch":       abrirPrograma,
 		"procs":        navegador.ConTexto,
-		"killpid":      win32.MatarArbol,
+		"killpid":      procesos.MatarArbol,
 		"perfilCopia":  navegador.CopiarPerfil,
 		"perfilEstado": navegador.EstadoPerfil,
 		"artifact": func(link, exe, distro string) (string, error) {

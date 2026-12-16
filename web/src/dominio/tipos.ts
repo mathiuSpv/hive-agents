@@ -9,6 +9,7 @@ export type Prioridad = 'alta' | 'normal' | 'baja';
 export type Nivel = 'jefe' | 'panel' | 'chad' | 'vos' | 'gestos';
 export type Categoria = 'prd' | 'datos' | 'credenciales' | 'publicar' | 'alcance' | 'plata' | 'tecnica' | 'dato';
 /** Dónde corren claude y git. */
+/** 'windows' es el sistema donde corre HiveAgents, también si es Linux: es el valor que ya estaba guardado. */
 export type IdEntorno = 'windows' | `wsl:${string}`;
 export type Sector = 'seguridad' | 'calidad' | 'funcional' | 'tests' | 'rendimiento' | 'datos';
 
@@ -152,7 +153,7 @@ export interface Config {
 export interface Proyecto {
   id: string;
   nombre: string;
-  /** En forma de Windows, también si está en WSL. */
+  /** Como la escribe el sistema de HiveAgents, también si está en WSL. */
   path: string;
   /** Falta solo hasta que se lo detecta, al abrir un estado guardado por una versión anterior. */
   entorno?: IdEntorno;
@@ -297,6 +298,8 @@ export interface SesionNav {
   cuenta: string;
   slug: string;
   dir: string;
+  /** Navegador que puede usar esa copia. Vacío: Edge. */
+  exe?: string;
 }
 
 // Actividad de una tarea

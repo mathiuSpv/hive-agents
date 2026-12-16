@@ -1,5 +1,5 @@
 // Package pty abre un proceso dentro de una pseudoconsola de Windows (ConPTY) sin ventana,
-// para manejar programas interactivos por stdin/stdout. Uso: p, err := pty.Start(linea, dir); p.Write(...); p.Kill().
+// para manejar programas interactivos por stdin/stdout. Uso: p, err := pty.Start(programa y argumentos, dir, 160, 50); p.Write(...); p.Close().
 package pty
 
 import (
@@ -20,7 +20,7 @@ type Proc struct {
 	cerrado sync.Once
 }
 
-func Start(linea, dir string, cols, filas int16) (*Proc, error) {
+func Start(args []string, dir string, cols, filas int16) (*Proc, error) {
 	var inR, inW, outR, outW windows.Handle
 	if err := windows.CreatePipe(&inR, &inW, nil, 0); err != nil {
 		return nil, err
@@ -52,7 +52,7 @@ func Start(linea, dir string, cols, filas int16) (*Proc, error) {
 	si := &windows.StartupInfoEx{ProcThreadAttributeList: attr.List()}
 	si.Cb = uint32(unsafe.Sizeof(*si))
 	si.Flags = windows.STARTF_USESTDHANDLES
-	cl, _ := windows.UTF16PtrFromString(linea)
+	cl, _ := windows.UTF16PtrFromString(windows.ComposeCommandLine(args))
 	var d *uint16
 	if dir != "" {
 		d, _ = windows.UTF16PtrFromString(dir)

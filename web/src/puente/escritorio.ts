@@ -1,4 +1,5 @@
-// Único lugar que usa window.claude. D es el puente con Windows; está disponible después de conectar().
+// Único lugar que usa window.claude. D es el puente con el sistema; está disponible después de conectar().
+import { ponerSistema } from '../base/sistema.ts';
 import { esperar } from '../base/tiempo.ts';
 import type { Escritorio } from './contrato.ts';
 
@@ -23,5 +24,6 @@ export async function conectar() {
   const d = await window.claude?.use('desktop').catch(() => null);
   if (!d?.fs) return false;
   D = d;
+  ponerSistema(await d.os.sistema());
   return true;
 }

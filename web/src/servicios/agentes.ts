@@ -1,6 +1,8 @@
 // Turnos de los agentes: arranque, eventos, cierre del turno y vigilancia de los trabados.
 import { emitir } from '../base/bus.ts';
+import { unir } from '../base/rutas.ts';
 import { isRes, bloquesMsg } from '../base/eventos.ts';
+import { enLinux } from '../base/sistema.ts';
 import { uid, lista } from '../base/texto.ts';
 import { bloques, sacarEsc, sinBloques, sugDe } from '../dominio/bloques.ts';
 import { chatSis, feed } from '../dominio/chat.ts';
@@ -84,7 +86,7 @@ async function crearWt(t: Tarea, p: Proyecto) {
     .replace(/^-|-$/g, '')
     .slice(0, 40);
   const rama = `feature/${n}-${slug}`,
-    dir = `${p.path.replace(/[\\/]+$/, '')}.wt\\${n}-${slug}`;
+    dir = unir(p.path.replace(enLinux() ? /\/+$/ : /[\\/]+$/, '') + '.wt', `${n}-${slug}`);
   await nuevoWorktree({ ...lugarProy(p), distro: distroEn(t.entorno || 'windows') }, dir, rama);
   t.worktree = dir;
   t.rama = rama;

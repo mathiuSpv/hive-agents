@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   HiveAgents: tablero de escritorio que reparte tareas entre sesiones de Claude Code ("empleados").
-  Uso: la sirve HiveAgents.exe en su ventana (ver main.go, web.go y src/shim); todo se pide por chat al Orquestador.
+  Uso: la sirve HiveAgents en su ventana (ver main.go, web.go y src/shim); todo se pide por chat al Orquestador.
   Cada tarea corre `claude -p` en la carpeta de su proyecto; su agente es responsable y puede sumar equipo.
   Las consultas suben por los responsables hasta la persona; permisos y pedidos llegan al chat y a notificaciones. Estado y logs en ~/.gestos.
   Si la app se cierra, lo que estaba corriendo queda interrumpido y se reanuda con su sesión.

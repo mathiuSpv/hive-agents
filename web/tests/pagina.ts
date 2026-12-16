@@ -1,7 +1,9 @@
 // Sirve la interfaz compilada igual que web.go y la abre en un navegador sin ventana con el puente simulado.
-import { readFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, existsSync, globSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { homedir } from 'node:os';
 import { extname, join } from 'node:path';
 import { chromium, type LaunchOptions, type Page } from 'playwright-core';
 // @ts-expect-error se inyecta tal cual en el navegador, sin tipos
@@ -20,6 +22,10 @@ export const hayNavegador = await chromium.launch(navegador).then(
   b => b.close().then(() => true),
   e => !/Executable doesn't exist/.test(String(e))
 );
+const CACHE = join(homedir(), '.cache/ms-playwright');
+/** El navegador completo, que hace falta para el modo app: CHROME, o el que instala `npx playwright-core install chromium`. */
+export const chromeCompleto = [process.env.CHROME, ...(existsSync(CACHE) ? globSync('chromium-*/chrome-linux*/chrome', { cwd: CACHE }).map(f => join(CACHE, f)) : [])].find(f => f && existsSync(f));
+export const hayGo = !spawnSync('go', ['version']).error;
 /** Rasterizado repetible: sin esto, los desenfoques varían unos píxeles entre corridas. */
 const ESTABLE = [
   '--num-raster-threads=1',

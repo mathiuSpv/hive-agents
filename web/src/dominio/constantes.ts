@@ -56,7 +56,7 @@ export const FUERA = [
   'wsl* gh *',
   'wsl* az *'
 ].flatMap(c => [`Bash(${c})`, `PowerShell(${c})`]);
-/** Se agregan si el Orquestador corre en WSL: lo mismo, con los programas de Windows. */
+/** Se agregan si el Orquestador corre en WSL, o en Linux, que también puede ser WSL: lo mismo, con los programas de Windows. */
 export const FUERA_WSL = [
   'git.exe push*',
   'git.exe -* push*',

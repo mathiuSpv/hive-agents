@@ -2,9 +2,7 @@ package ventana
 
 import (
 	"bytes"
-	"encoding/base64"
 	"os"
-	"strings"
 	"sync"
 	"unsafe"
 )
@@ -58,18 +56,6 @@ func (v *Ventana) PonerIcono(u string) bool {
 	return true
 }
 
-func pngDeDataURL(u string) []byte {
-	i := strings.Index(u, ",")
-	if !strings.HasPrefix(u, "data:image/png;base64,") || i < 0 {
-		return nil
-	}
-	b, err := base64.StdEncoding.DecodeString(u[i+1:])
-	if err != nil {
-		return nil
-	}
-	return b
-}
-
 // icoDePNG envuelve un PNG en un .ico de una sola imagen (Windows Vista en adelante lo acepta).
 func icoDePNG(png []byte) []byte {
 	var b bytes.Buffer
@@ -81,3 +67,8 @@ func icoDePNG(png []byte) []byte {
 	b.Write(png)
 	return b.Bytes()
 }
+
+// iconoBandeja es el formato que acepta la bandeja de Windows.
+func iconoBandeja(png []byte) []byte { return icoDePNG(png) }
+
+func hayBandeja() bool { return true }

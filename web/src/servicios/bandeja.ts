@@ -1,4 +1,4 @@
-// Íconos de Windows: la bandeja, la barra de tareas y la ventana del chat.
+// Íconos del sistema: la bandeja, la barra de tareas y la ventana del chat.
 import { icono } from '../base/icono.ts';
 import { S, procs } from '../dominio/estado.ts';
 import { D } from '../puente/escritorio.ts';
@@ -20,6 +20,6 @@ export async function tray() {
     });
   } catch {}
 }
-/** Le pone el ícono de la app a la ventana del chat, que Windows abre por su cuenta. */
+/** Le pone el ícono de la app a la ventana del chat, que el navegador abre por su cuenta. */
 export const adoptarVentanaChat = (titulo: string) => D.app.ventanaChat(titulo).catch(() => {});
 export const ponerIconoApp = () => D.app.dock.setIcon(icono(256)).catch(() => {});

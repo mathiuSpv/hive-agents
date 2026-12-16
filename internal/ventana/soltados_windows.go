@@ -5,7 +5,6 @@
 package ventana
 
 import (
-	"encoding/json"
 	"reflect"
 	"strings"
 	"syscall"
@@ -129,5 +128,3 @@ func (v *Ventana) engancharSoltados() {
 	com(wv, 34, uintptr(unsafe.Pointer(drop)), uintptr(unsafe.Pointer(&token)))
 	soltar(wv)
 }
-
-func jsonStr(v any) string { b, _ := json.Marshal(v); return string(b) }

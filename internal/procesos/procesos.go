@@ -11,12 +11,10 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 	"unicode/utf8"
 
 	"gestos/internal/errno"
-	"gestos/internal/win32"
 	"gestos/internal/wsl"
 )
 
@@ -44,27 +42,28 @@ type Lanzado struct {
 
 type proc struct {
 	cmd    *exec.Cmd
+	id     string // la marca que heredan sus hijos (ver el paquete wsl)
 	stdin  io.WriteCloser
 	suelto atomic.Bool
 	fin    chan struct{} // se cierra cuando termina
-	linux  *enLinux      // nil si es un programa de Windows
+	wsl    *enWSL        // nil si corre en este mismo sistema
 }
 
-// enLinux es la parte de WSL de un proceso: cmd es el wsl.exe que lo conecta con Windows.
-type enLinux struct {
-	distro, id string
-	pid        atomic.Int64
-	arranco    chan struct{} // se cierra cuando se sabe el PID
+// enWSL es la parte de WSL de un proceso: cmd es el wsl.exe que lo conecta con Windows.
+type enWSL struct {
+	distro  string
+	pid     atomic.Int64
+	arranco chan struct{} // se cierra cuando se sabe el PID
 }
 
 // esperarPid espera el PID de Linux. Devuelve 0 si el proceso terminó antes o si tarda demasiado.
 func (p *proc) esperarPid(limite time.Duration) int {
 	select {
-	case <-p.linux.arranco:
+	case <-p.wsl.arranco:
 	case <-p.fin:
 	case <-time.After(limite):
 	}
-	return int(p.linux.pid.Load())
+	return int(p.wsl.pid.Load())
 }
 
 // Gestor guarda los procesos con salida en vivo por el id que les puso la página. Avisa lo que pasa con emitir:
@@ -87,15 +86,12 @@ func entorno(extra map[string]string) []string {
 	return env
 }
 
-// Ejecutar corre un comando de cmd.exe y espera a que termine. Si pasa el tiempo, lo corta con todos sus hijos. Los
-// programas se buscan solo en el PATH: sin eso, cmd.exe correría primero un gh.cmd que esté en la carpeta del repo.
+// Ejecutar corre un comando de la consola del sistema (cmd.exe o sh) y espera a que termine. Si pasa el tiempo, lo corta
+// con todos sus hijos. Los programas se buscan solo en el PATH, nunca en la carpeta del repo.
 func Ejecutar(comando string, o Opciones) (*Resultado, error) {
-	c := win32.Oculto(os.Getenv("ComSpec"), `cmd.exe /d /s /c "`+comando+`"`)
-	if c.Path == "" {
-		c = win32.Oculto("cmd.exe", `cmd.exe /d /s /c "`+comando+`"`)
-	}
+	id := wsl.NuevoID()
+	c := consola(comando, entorno(o.Env), id)
 	c.Dir = o.Cwd
-	c.Env = append(entorno(o.Env), "NoDefaultCurrentDirectoryInExePath=1")
 	if o.Input != "" {
 		c.Stdin = strings.NewReader(o.Input)
 	}
@@ -112,7 +108,7 @@ func Ejecutar(comando string, o Opciones) (*Resultado, error) {
 		select {
 		case err = <-listo:
 		case <-time.After(time.Duration(o.Timeout) * time.Millisecond):
-			win32.MatarArbol(c.Process.Pid)
+			_ = matar(c.Process, id, false)
 			err = <-listo
 			s := "SIGTERM"
 			senal = &s
@@ -133,21 +129,21 @@ func Ejecutar(comando string, o Opciones) (*Resultado, error) {
 // Lanzar arranca un programa y sigue su salida. o.Cwd tiene que venir resuelta. En una distro de WSL espera a que el
 // programa arranque, porque la distro puede estar apagada, y devuelve su PID de Linux.
 func (g *Gestor) Lanzar(id, comando string, args []string, o Opciones) (*Lanzado, error) {
-	p := &proc{fin: make(chan struct{})}
+	p := &proc{fin: make(chan struct{}), id: wsl.NuevoID()}
 	c := exec.Command(comando, args...)
 	if o.Distro == "" {
 		c.Dir = o.Cwd
 		c.Env = entorno(o.Env)
 	} else {
-		p.linux = &enLinux{distro: o.Distro, id: wsl.NuevoID(), arranco: make(chan struct{})}
-		L, err := wsl.Programa{Distro: o.Distro, Cwd: o.Cwd, Env: o.Env, Exe: comando, Args: args, ID: p.linux.id}.Linea()
+		p.wsl = &enWSL{distro: o.Distro, arranco: make(chan struct{})}
+		L, err := wsl.Programa{Distro: o.Distro, Cwd: o.Cwd, Env: o.Env, Exe: comando, Args: args, ID: p.id}.Linea()
 		if err != nil {
 			return nil, err
 		}
 		c = exec.Command(L[0], L[1:]...)
 		c.Env = entorno(map[string]string{"WSL_UTF8": "1"})
 	}
-	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: win32.SinVentana}
+	preparar(c, p.id)
 	p.cmd = c
 	in, err := c.StdinPipe()
 	if err != nil {
@@ -184,7 +180,7 @@ func (g *Gestor) Lanzar(id, comando string, args []string, o Opciones) (*Lanzado
 		buf := make([]byte, 32*1024)
 		var resto []byte
 		// La primera línea de stderr de un programa de WSL es su PID: hasta que llega no se emite nada.
-		faltaPid := p.linux != nil && tipo == "stderr"
+		faltaPid := p.wsl != nil && tipo == "stderr"
 		for {
 			n, err := r.Read(buf)
 			if n > 0 && !cerrado.Load() {
@@ -196,8 +192,8 @@ func (g *Gestor) Lanzar(id, comando string, args []string, o Opciones) (*Lanzado
 						continue
 					}
 					faltaPid = false
-					p.linux.pid.Store(int64(pid))
-					close(p.linux.arranco)
+					p.wsl.pid.Store(int64(pid))
+					close(p.wsl.arranco)
 					d = sin
 				}
 				corte := finValido(d)
@@ -242,7 +238,7 @@ func (g *Gestor) Lanzar(id, comando string, args []string, o Opciones) (*Lanzado
 		g.emitir(id, "exit", []any{code, nil})
 		g.emitir(id, "close", []any{code, nil})
 	}()
-	if p.linux != nil {
+	if p.wsl != nil {
 		return &Lanzado{p.esperarPid(time.Minute)}, nil
 	}
 	return &Lanzado{c.Process.Pid}, nil
@@ -295,10 +291,10 @@ func (g *Gestor) Matar(id string) error {
 		return nil
 	}
 	var err error
-	if p.linux != nil {
+	if p.wsl != nil {
 		// Cerrar wsl.exe no alcanza: el programa puede seguir hasta el final de su turno.
 		pid := p.esperarPid(10 * time.Second)
-		if err = wsl.Matar(p.linux.distro, p.linux.id, pid, p.suelto.Load()); err == nil {
+		if err = wsl.Matar(p.wsl.distro, p.id, pid, p.suelto.Load()); err == nil {
 			// Sin el programa, wsl.exe se cierra solo y entrega lo último que salió.
 			select {
 			case <-p.fin:
@@ -307,10 +303,8 @@ func (g *Gestor) Matar(id string) error {
 			}
 		}
 	}
-	if p.suelto.Load() {
-		_ = p.cmd.Process.Kill()
-	} else {
-		win32.MatarArbol(p.cmd.Process.Pid)
+	if e := matar(p.cmd.Process, p.id, p.suelto.Load()); err == nil {
+		err = e
 	}
 	return err
 }

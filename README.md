@@ -2,7 +2,7 @@
 
 # HiveAgents
 
-Windows desktop app that splits work across Claude Code sessions. You talk to an orchestrator over chat, and it creates tasks, assigns them to agents and brings you only what needs your decision.
+Desktop app for Windows and Linux (experimental) that splits work across Claude Code sessions. You talk to an orchestrator over chat, and it creates tasks, assigns them to agents and brings you only what needs your decision.
 
 ## How it works
 
@@ -17,13 +17,13 @@ Each agent is a `claude -p` process running in its project's folder.
 
 ## Requirements
 
-- Windows 10 or 11 with the Microsoft Edge WebView2 runtime
-- [Claude Code](https://docs.anthropic.com/claude-code) installed and signed in, on Windows or in a WSL distro
+- Windows 10 or 11 with the Microsoft Edge WebView2 runtime, or a Linux desktop with Google Chrome, Chromium or Microsoft Edge
+- [Claude Code](https://docs.anthropic.com/claude-code) installed and signed in. On Windows it can also be in a WSL distro
 - git, and `gh` or `az` to check for pull requests, in the same place as Claude Code
 - Go (only to build from source)
 - Node 24 or later (only to change the interface: type checking and tests)
 
-`HiveAgents.exe` is self-contained: the interface and the icon are embedded, so it runs on its own without the source code.
+The program is a single self-contained file: the interface and the icon are embedded, so it runs on its own without the source code.
 
 ## Windows or WSL
 
@@ -36,14 +36,39 @@ The Orchestrator has its own environment, chosen the same way. You can change an
 
 In WSL, Claude Code is looked up with the `PATH` of your interactive shell, so installs through nvm or `~/.local/bin` work. Two limits: the saved browser sessions are encrypted by Windows, so agents in WSL don't get them, and Windows drives must be mounted under `/mnt` (the default).
 
+## Linux
+
+**Experimental:** it has automated tests, but it has not been tried on a real GNOME or KDE desktop yet.
+
+The window is Chrome, Chromium or Edge in app mode, with its own profile in `~/.gestos/ventana`. What changes compared to Windows:
+
+- **Closing the window closes the app.** The page runs the agents, and Chrome can't hide it in the tray. If an agent is working or something is still being saved, it asks first. Interrupted tasks can be resumed the next time. Minimizing is fine.
+- The tray icon needs a desktop that shows them: KDE, XFCE and Cinnamon do; GNOME needs the AppIndicator extension.
+- Claude Code, git, `gh` and `az` are looked up with the `PATH` of your interactive shell, so installs through nvm or `~/.local/bin` work even if you open HiveAgents from the menu.
+- Opening files needs `xdg-open` (package `xdg-utils`), and following a session by hand needs a terminal such as gnome-terminal, konsole or xterm.
+- Saved browser sessions are kept in `~/.gestos/sesiones` without the keyring, so that the agents' headless browser can read them: anyone who can read your files can use them. They don't work with Chromium from snap, which can't write to hidden folders. The HiveAgents window does.
+
+The page talks to the program through a WebSocket that can run commands, so it only listens on `127.0.0.1`, only accepts processes of your own user, and requires the exact origin and a random key that changes every time the app starts.
+
+On startup it adds HiveAgents to your applications menu (`~/.local/share/applications/hiveagents.desktop`).
+
 ## Build
+
+On Windows:
 
 ```
 go generate ./web
 go build -trimpath -ldflags "-H windowsgui -s -w" -o HiveAgents.exe .
 ```
 
-To build it from Linux, macOS or WSL, set the target first:
+On Linux:
+
+```
+go generate ./web
+CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o hiveagents .
+```
+
+Neither needs cgo, so each one can be built from any system. To build the Windows version from Linux, macOS or WSL, set the target first (for the Linux version, `GOOS=linux`):
 
 ```
 go generate ./web
@@ -61,6 +86,15 @@ npx playwright-core install chromium-headless-shell
 npm test
 ```
 
+On Linux, `npm test` also builds the app and tests it as a whole, in a temporary home folder and with no visible window. That needs two more things:
+
+- `go` in your `PATH`. If `go version` fails, add it first: `export PATH="$PATH:/usr/local/go/bin"` (or wherever Go is)
+- The full browser: `npx playwright-core install chromium`
+
+Tests that lack something are skipped, and then `npm test` fails and says what is missing. The summary must end with `skipped 0`. To run only the ones you can, use `SALTEAR=1 npm test`.
+
+The Go tests run with `go test ./...`. From WSL, `GOOS=windows go test ./...` runs the Windows ones on Windows.
+
 The executable's icon comes from `rsrc_windows_amd64.syso`. If you change `assets/icon.png`, regenerate it with:
 
 ```
@@ -69,28 +103,28 @@ go run github.com/tc-hib/go-winres@latest simply --icon assets/icon.png --manife
 
 ## Data
 
-Everything stays on your machine, in `~/.gestos`: state (`state.json`), logs for each task, settings and the history index (`indice.db`). The interface is served only on `127.0.0.1`. On startup the app registers the `hiveagents:` link type for your Windows user, so that clicking a notification opens its task.
+Everything stays on your machine, in `~/.gestos`: state (`state.json`), logs for each task, settings and the history index (`indice.db`). The interface is served only on `127.0.0.1`. On Windows, the app registers the `hiveagents:` link type for your user on startup, so that clicking a notification opens its task.
 
 ## Structure
 
-`main.go` puts the pieces together. The Windows side is in `internal/`:
+`main.go` puts the pieces together. The system side is in `internal/`. What differs between systems is in files ending in `_windows.go` and `_linux.go`:
 
-- `ventana`: WebView2 window, single instance, system tray, icons, notifications and real paths of dropped files
+- `ventana`: window (WebView2 or Chrome), single instance, system tray, icons, notifications and real paths of dropped files. `servidor_linux.go` is the WebSocket
 - `puente`: the methods the page can call. Its test compares them with `web/src/puente/contrato.ts`
 - `procesos`: commands, long-running processes and terminals
 - `wsl`: starting, listing and closing programs inside a WSL distro
-- `entorno`: finding claude and git on Windows and in each distro
+- `entorno`: finding claude and git on this system and in each WSL distro
 - `archivos`: file operations
 - `indice`: local history index (SQLite with full-text search) used to relate tasks and projects
 - `navegador`: browser sessions shared with the agents (local copy of the profile)
 - `lector`, `pty`: reading claude.ai artifacts through a hidden interactive Claude Code session
-- `win32`, `errno`: helpers shared by the rest
+- `win32`, `errno`: helpers shared by the rest (`win32` is only for Windows)
 
 The interface is in `web/`: `index.html`, `css/` and `src/`. Each layer only imports the ones listed before it, which a test checks:
 
 - `src/base`: text, dates, Markdown and the event bus
 - `src/dominio`: types, state and rules, with no access to the page or the disk
-- `src/puente`: typed calls to Go. `src/shim.ts` is the script that connects them to the window
+- `src/puente`: typed calls to Go. `src/shim.ts` is the script that connects them to the window and, on Linux, `src/enlace.ts` the one that opens the WebSocket
 - `src/servicios`: agents, queue, orchestrator, saving and history
 - `src/vista`: rendering and user events
 

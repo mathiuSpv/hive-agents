@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { claveRuta, distroDe, relativa, rutaEn } from '../src/base/rutas.ts';
+import { claveCarpeta, claveRuta, distroDe, nombreDe, normP, relativa, rutaEn, rutaLocal, unir } from '../src/base/rutas.ts';
+import { ponerSistema } from '../src/base/sistema.ts';
 
 test('rutaEn convierte entre las tres formas, ida y vuelta', () => {
   for (const [win, linux] of [
@@ -41,4 +42,26 @@ test('distroDe, claveRuta y relativa', () => {
   assert.equal(relativa('/home/ana/demo/Src/a.ts', '\\\\wsl.localhost\\U\\home\\ana\\demo'), 'Src/a.ts');
   assert.equal(relativa('C:\\demo2\\a.ts', 'C:\\demo'), 'C:\\demo2\\a.ts');
   assert.equal(relativa('a.ts', ''), 'a.ts');
+});
+test('rutaLocal, unir, nombreDe y claveCarpeta en Windows', () => {
+  assert.equal(rutaLocal('/home/ana/x', 'Ubuntu'), '\\\\wsl.localhost\\Ubuntu\\home\\ana\\x');
+  assert.equal(rutaLocal('c:/demo/'), 'C:\\demo');
+  assert.equal(unir('C:\\demo\\', 'a', 'b.txt'), 'C:\\demo\\a\\b.txt');
+  assert.deepEqual(['C:\\x\\demo', 'C:/x/demo/'].map(nombreDe), ['demo', 'demo']);
+  assert.equal(claveCarpeta('C:\\Demo'), claveCarpeta('/mnt/c/demo'));
+  assert.notEqual(claveCarpeta('\\\\wsl.localhost\\A\\x'), claveCarpeta('\\\\wsl.localhost\\B\\x'), 'cada distro tiene su disco');
+});
+test('en Linux hay una sola forma, con mayúsculas y barras invertidas como cualquier otro signo', t => {
+  ponerSistema('linux');
+  t.after(() => ponerSistema('windows'));
+  assert.deepEqual(['/a//b/', '/', '/a\\b', 'a/b', '~/a', 'C:\\a', ''].map(r => rutaLocal(r)), ['/a/b', '/', '/a\\b', null, null, null, null]);
+  assert.equal(unir('/home/ana/', '.gestos', 'x'), '/home/ana/.gestos/x');
+  assert.deepEqual(['/a/Mi\\Repo/', '/'].map(nombreDe), ['Mi\\Repo', '']);
+  assert.deepEqual([' /a/b// ', '/'].map(normP), ['/a/b', '/']);
+  assert.notEqual(claveRuta('/a/B'), claveRuta('/a/b'));
+  assert.notEqual(claveCarpeta('/a/B'), claveCarpeta('/a/b'));
+  assert.equal(claveCarpeta('/a/B/'), claveCarpeta('/a/B'));
+  assert.equal(relativa('/a/B/c.ts', '/a/B'), 'c.ts');
+  assert.equal(relativa('/a/b/c.ts', '/a/B'), '/a/b/c.ts');
+  assert.equal(relativa('/x/c.ts', ''), '/x/c.ts');
 });

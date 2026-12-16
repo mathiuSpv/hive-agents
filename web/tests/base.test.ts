@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { md } from '../src/base/markdown.ts';
-import { esc, normP, slugC } from '../src/base/texto.ts';
+import { normP } from '../src/base/rutas.ts';
+import { esc, slugC } from '../src/base/texto.ts';
 import { dur, rel } from '../src/base/tiempo.ts';
 
 test('md escapa el HTML en todos los bloques', () => {

@@ -14,7 +14,7 @@ import { aplicarTema, escucharTema } from './vista/ajustes.ts';
 import { escucharCita, escucharFormChat, renderChat } from './vista/chat.ts';
 import { dlgHecha } from './vista/dialogos.ts';
 import { $, toast } from './vista/dom.ts';
-import { escucharDivisor, escucharEventos } from './vista/eventos.ts';
+import { escucharDivisor, escucharEventos, noPreguntar } from './vista/eventos.ts';
 import { escucharGlobos } from './vista/globos.ts';
 import { pedirBoard, pedirLog, render } from './vista/pintar.ts';
 import { ui } from './vista/ui.ts';
@@ -46,8 +46,11 @@ async function arrancar0() {
 async function boot() {
   $('#logo').src = icono(64);
   render();
-  if (!(await conectar())) return fatal('No encontré el puente con Windows.');
-  alSalir(guardarPendiente);
+  if (!(await conectar())) return fatal('No encontré el puente con el sistema.');
+  alSalir(() => {
+    noPreguntar();
+    return guardarPendiente();
+  });
   alTocarAviso(id => {
     const t = [...S.tareas, ...(S.efimeras || [])].find(t => t.id.startsWith(id));
     if (!t) return;

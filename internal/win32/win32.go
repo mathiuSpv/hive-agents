@@ -1,3 +1,5 @@
+//go:build windows
+
 // Package win32 reúne lo que varios paquetes necesitan de Windows: textos UTF-16, procesos sin ventana de
 // consola y PowerShell.
 package win32

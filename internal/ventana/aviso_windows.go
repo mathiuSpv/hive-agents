@@ -24,9 +24,7 @@ const mostrarAviso = `[Windows.UI.Notifications.ToastNotificationManager]::Creat
 
 // Avisar muestra una notificación de Windows con hasta 300 caracteres. Con una tarea, el clic la abre.
 func (v *Ventana) Avisar(msg, tarea string) {
-	if len([]rune(msg)) > 300 {
-		msg = string([]rune(msg)[:300])
-	}
+	msg = recortado(msg)
 	url := ""
 	if tarea != "" {
 		url = esquemaURL + ":tarea/" + tarea

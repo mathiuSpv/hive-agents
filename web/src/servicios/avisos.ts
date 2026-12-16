@@ -1,4 +1,4 @@
-// Notificaciones de Windows.
+// Notificaciones del sistema.
 import { D } from '../puente/escritorio.ts';
 
 /** Con tareaId, al hacer clic en la notificación se abre esa tarea. */

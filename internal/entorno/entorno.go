@@ -1,11 +1,8 @@
-// Package entorno averigua qué hay para trabajar en Windows y en cada distro de WSL: claude, git y la carpeta personal.
+// Package entorno averigua qué hay para trabajar en este sistema y en cada distro de WSL: claude, git y la carpeta personal.
 package entorno
 
 import (
 	"fmt"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -17,7 +14,7 @@ import (
 type Deteccion struct {
 	Claude string `json:"claude"`
 	Git    string `json:"git"`
-	// Home es la carpeta personal en ese entorno y Casa, la misma vista desde Windows.
+	// Home es la carpeta personal en ese entorno y Casa, la misma vista desde HiveAgents.
 	Home string `json:"home"`
 	Casa string `json:"casa"`
 	// Path es el PATH de una terminal de la persona: el de wsl.exe no tiene lo que agrega el perfil (nvm, ~/.local/bin).
@@ -40,13 +37,13 @@ type guardada struct {
 
 const vigencia = 10 * time.Minute
 
-// Nuevo recibe la carpeta personal de Windows.
+// Nuevo recibe la carpeta personal de este sistema.
 func Nuevo(home string) *Entornos { return &Entornos{home: home, dets: map[string]guardada{}} }
 
-// Detectar mira de nuevo. Sin distro, mira Windows.
+// Detectar mira de nuevo. Sin distro, mira este sistema.
 func (e *Entornos) Detectar(distro string) Deteccion {
 	if distro == "" {
-		return enWindows(e.home)
+		return local(e.home)
 	}
 	d := enDistro(distro)
 	e.mu.Lock()
@@ -77,26 +74,6 @@ func (e *Entornos) Claude(distro string) (Deteccion, error) {
 	return d, nil
 }
 
-func enWindows(home string) Deteccion {
-	d := Deteccion{Home: home, Casa: home}
-	L := []string{filepath.Join(home, ".local", "bin", "claude.exe")}
-	if p, err := exec.LookPath("claude.exe"); err == nil {
-		L = append(L, p)
-	}
-	// npm deja en el PATH un claude.cmd, que no recibe bien argumentos de varias líneas: se usa el .exe que hay adentro.
-	L = append(L, filepath.Join(os.Getenv("APPDATA"), "npm", "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe"))
-	for _, p := range L {
-		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
-			d.Claude = p
-			break
-		}
-	}
-	if p, err := exec.LookPath("git"); err == nil {
-		d.Git = p
-	}
-	return d
-}
-
 // scriptDetectar busca claude con el PATH de una terminal interactiva, que es donde lo ponen nvm y otros. Lo que está en
 // /mnt es de Windows: no sirve. git se busca con el PATH común, que es con el que corre la app.
 const scriptDetectar = `busca() (
@@ -117,11 +94,12 @@ if [ -z "$c" ]; then
     if [ -f "$f" ] && [ -x "$f" ]; then c=$f; p=${f%/*}:$p; fi
   done
 fi
-dato claude "$c"; dato path "$p"; dato home "$HOME"; dato casa "$(wslpath -w "$HOME")"`
+dato claude "$c"; dato path "$p"; dato home "$HOME"
+`
 
 func enDistro(distro string) Deteccion {
 	// Con la distro apagada, el primer comando espera a que arranque.
-	out, err := wsl.Script(60*time.Second, distro, scriptDetectar)
+	out, err := wsl.Script(60*time.Second, distro, scriptDetectar+`dato casa "$(wslpath -w "$HOME")"`)
 	if err != nil {
 		return Deteccion{Falla: err.Error()}
 	}

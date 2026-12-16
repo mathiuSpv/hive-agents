@@ -51,4 +51,9 @@ export const volcarRegistros = deAUna(async () => {
     await D.fs.appendFile(`${DIR}/logs/${n}.jsonl`, s, 'utf8').catch(() => {});
   }
 });
+/** Con la página yéndose no se puede esperar cada respuesta: los manda todos juntos. */
+export function volcarYa() {
+  for (const [n, s] of pendientes) D.fs.appendFile(`${DIR}/logs/${n}.jsonl`, s, 'utf8').catch(() => {});
+  pendientes.clear();
+}
 export const leerRegistro = (nombre: string) => D.fs.readFile(`${DIR}/logs/${nombre}.jsonl`, 'utf8');

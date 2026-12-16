@@ -76,7 +76,7 @@ func Mensaje(tit, texto string) {
 
 // UnicaInstancia devuelve false si la app ya está abierta; en ese caso le pide a la otra que se muestre y, si se
 // llegó por el clic en un aviso, que abra su tarea.
-func UnicaInstancia() bool {
+func UnicaInstancia(string) bool {
 	_, _, err := pCreateMutex.Call(0, 0, uintptr(unsafe.Pointer(win32.U16(`Local\GestOS.unica`))))
 	if errno, ok := err.(syscall.Errno); ok && errno == 183 {
 		pAllowSetForeground.Call(^uintptr(0))

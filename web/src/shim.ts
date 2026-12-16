@@ -1,6 +1,6 @@
 // Puente de HiveAgents del lado de la página: window.claude.use('desktop') sobre las llamadas a Go.
 // gx_call manda una llamada; Go contesta con __gx.done y avisa con __gx.ev (procesos), __gx.tray (menú de la bandeja), __gx.abrirTarea (clic en una notificación) y __gx.salir (la persona eligió Salir).
-// Se compila aparte y main.go lo inyecta antes de cargar la página.
+// Se compila aparte y se carga antes que la página. gx_call la pone WebView2 en Windows y enlace.ts en Linux.
 import type { Escritorio, Metodos, OpcionesExec, Proceso } from './puente/contrato.ts';
 
 declare global {
@@ -23,7 +23,8 @@ const procesos: Record<string, Oyentes> = {};
 const trayClicks: (((e: object) => void) | undefined)[] = [];
 let antesDeSalir: () => Promise<unknown> = async () => {};
 let alTocar: (id: string) => void = () => {};
-let n = 0;
+// Arranca en la hora: después de recargar puede llegar una respuesta que había pedido la página anterior, y no tiene que coincidir.
+let n = Date.now();
 
 function call<M extends keyof Metodos>(m: M, ...a: Metodos[M][0]): Promise<Metodos[M][1]> {
   return new Promise((res, rej) => {
@@ -119,7 +120,7 @@ const D: Escritorio = Object.freeze({
   },
   childProcess: { exec: (c, o) => call('exec', c, o || {}), spawn },
   entorno: { distros: () => call('distros'), detectar: d => call('detectar', d), terminal: (exe, args, cwd, distro) => call('terminal', exe, args, cwd, distro) },
-  os: { homedir: () => call('homedir') },
+  os: { homedir: () => call('homedir'), sistema: () => call('sistema') },
   shell: { openPath: p => call('openPath', p), showItemInFolder: p => call('showItem', p) },
   notification: { show: o => call('notify', String(o?.body ?? ''), o?.tareaId || ''), alTocar: f => void (alTocar = f) },
   idx: {

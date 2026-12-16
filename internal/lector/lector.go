@@ -17,23 +17,21 @@ import (
 	"sync"
 	"time"
 
+	"gestos/internal/procesos"
 	"gestos/internal/pty"
-	"gestos/internal/win32"
 	"gestos/internal/wsl"
-
-	"golang.org/x/sys/windows"
 )
 
-// Claude es el claude que abre la sesión. Distro y Path van vacíos si es el de Windows.
+// Claude es el claude que abre la sesión. Distro y Path van vacíos si no es el de una distro de WSL.
 type Claude struct {
 	Exe string
-	// Casa es la carpeta personal donde guarda sus sesiones, vista desde Windows.
+	// Casa es la carpeta personal donde guarda sus sesiones, vista desde HiveAgents.
 	Casa, Distro, Path string
 }
 
 // abrir arranca la sesión y devuelve cómo cerrarla con todos sus procesos.
 func (c Claude) abrir(dir string, args []string) (*pty.Proc, func(), error) {
-	linea, cerrarWsl := windows.ComposeCommandLine(append([]string{c.Exe}, args...)), func() {}
+	linea, cerrarWsl := append([]string{c.Exe}, args...), func() {}
 	if c.Distro != "" {
 		// Lo que hay que confiar es una carpeta de Linux: se usa la personal de la distro, no la de Windows.
 		if _, err := wsl.Script(time.Minute, c.Distro, `mkdir -p "$HOME/.gestos/lector"`); err != nil {
@@ -45,13 +43,13 @@ func (c Claude) abrir(dir string, args []string) (*pty.Proc, func(), error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		linea, cerrarWsl = windows.ComposeCommandLine(L), func() { _ = wsl.Matar(c.Distro, id, 0, false) }
+		linea, cerrarWsl = L, func() { _ = wsl.Matar(c.Distro, id, 0, false) }
 	}
 	p, err := pty.Start(linea, dir, 160, 50)
 	if err != nil {
 		return nil, nil, err
 	}
-	return p, func() { cerrarWsl(); win32.MatarArbol(p.Pid); p.Close() }, nil
+	return p, func() { cerrarWsl(); procesos.MatarArbol(p.Pid); p.Close() }, nil
 }
 
 var (

@@ -1,5 +1,6 @@
 // Repos y ramas donde trabajó cada tarea, con 30 segundos de memoria.
 import { emitir } from '../base/bus.ts';
+import { claveCarpeta, nombreDe, normP } from '../base/rutas.ts';
 import { lugarDe } from '../dominio/entornos.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { D } from '../puente/escritorio.ts';
@@ -34,8 +35,8 @@ async function cargarRepos(t: Tarea) {
     vistos = new Set();
   for (const r of rutas) {
     try {
-      const top = (await g(r, 'rev-parse', '--show-toplevel')).replace(/\//g, '\\'),
-        k = top.toLowerCase();
+      const top = normP(await g(r, 'rev-parse', '--show-toplevel')),
+        k = claveCarpeta(top);
       if (!top || vistos.has(k)) continue;
       vistos.add(k);
       const rama =
@@ -43,10 +44,7 @@ async function cargarRepos(t: Tarea) {
         (await g(r, 'rev-parse', '--short', 'HEAD')) ||
         '?';
       L.push({
-        repo: top
-          .replace(/[\\]+$/, '')
-          .split('\\')
-          .pop()!,
+        repo: nombreDe(top),
         rama
       });
     } catch {}

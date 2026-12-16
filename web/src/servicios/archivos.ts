@@ -1,7 +1,8 @@
 // Archivos que se abren, se muestran o se adjuntan.
 import { type Tarea } from '../dominio/tipos.ts';
 import { emitir } from '../base/bus.ts';
-import { rutaEn, type Lugar } from '../base/rutas.ts';
+import { rutaLocal, unir, type Lugar } from '../base/rutas.ts';
+import { enLinux } from '../base/sistema.ts';
 import { DIR } from '../base/constantes.ts';
 import { chatSis, feed } from '../dominio/chat.ts';
 import { EXT_VER } from '../dominio/constantes.ts';
@@ -19,8 +20,9 @@ export async function abrirArchivos(R: unknown[], t: Tarea | null) {
     mal: string[] = [];
   for (const r0 of R.slice(0, 6)) {
     const s = String(r0 || '').trim(),
-      r = rutaEn('windows', s, distro);
-    if (!r || /["%^&|<>\r\n]/.test(r)) {
+      r = rutaLocal(s, distro);
+    // cmd.exe se expande o se corta con varios de estos signos; en Linux la ruta no pasa por sh.
+    if (!r || (enLinux() ? /[\x00-\x1f]/ : /["%^&|<>\r\n]/).test(r)) {
       mal.push(s + ' (ruta no válida)');
       continue;
     }
@@ -66,12 +68,25 @@ async function copiaAdjunto(f: File) {
   const n = `${Date.now()}-${(f.name || 'pegado.' + ((f.type.split('/')[1] || 'bin').replace(/\W/g, '') || 'bin')).replace(/[\\/:*?"<>|\s]+/g, '_')}`;
   await D.fs.mkdir(`${DIR}/adjuntos`, { recursive: true }).catch(() => {});
   await D.fs.writeFile(`${DIR}/adjuntos/${n}`, btoa(s), 'base64');
-  return `${home}\\.gestos\\adjuntos\\${n}`;
+  return unir(home, '.gestos', 'adjuntos', n);
 }
 /** Las carpetas de los archivos que nombra el texto y que están fuera del lugar de trabajo, como las ve ese entorno. */
 export async function dirsAdjuntos(s: string, { ruta: base, distro }: Lugar) {
-  const R = new Set<string>(),
-    b = String(base || '')
+  const R = new Set<string>();
+  if (enLinux()) {
+    // Con un solo tramo, como /home o /api, es más fácil que sea otra cosa. Lo que contiene a la carpeta personal es demasiado.
+    for (const m of String(s || '').matchAll(/"(\/[^"/\r\n]+\/[^"\r\n]+)"|(?:^|[\s(])(\/[^\s"'()<>|/]+\/[^\s"'()<>|]+)/g)) {
+      if (R.size >= 8) break;
+      const r = rutaLocal((m[1] || m[2])!.replace(/[.,;:]+$/, ''))!,
+        st = await D.fs.stat(r).catch(() => null);
+      if (!st) continue;
+      const d = st.isDirectory ? r : r.slice(0, r.lastIndexOf('/')) || '/';
+      const adentro = (x: string, de: string) => (x + '/').startsWith(de.replace(/\/+$/, '') + '/');
+      if (!adentro(d, base) && (d === home || !adentro(home, d))) R.add(d);
+    }
+    return [...R];
+  }
+  const b = String(base || '')
       .replace(/\//g, '\\')
       .replace(/\\?$/, '\\')
       .toLowerCase();

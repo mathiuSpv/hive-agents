@@ -41,11 +41,11 @@ export interface InfoProceso {
   cmd: string;
   t: number;
 }
-/** Lo que hay en Windows o en una distro. claude y git son rutas, vacías si no están. */
+/** Lo que hay en este sistema o en una distro. claude y git son rutas, vacías si no están. */
 export interface Deteccion {
   claude: string;
   git: string;
-  /** La carpeta personal en ese entorno, y la misma vista desde Windows. */
+  /** La carpeta personal en ese entorno, y la misma vista desde HiveAgents. */
   home: string;
   casa: string;
   path: string;
@@ -103,6 +103,7 @@ interface ItemBandeja {
 export interface Metodos {
   log: [[texto: string], null];
   homedir: [[], string];
+  sistema: [[], 'windows' | 'linux'];
   readFile: [[ruta: string, enc: Codificacion], string];
   writeFile: [[ruta: string, datos: string, enc: Codificacion], null];
   appendFile: [[ruta: string, datos: string, enc: Codificacion], null];
@@ -192,12 +193,12 @@ export interface Escritorio {
   entorno: {
     /** Las distros de WSL instaladas, con la predeterminada primero. No arranca ninguna. */
     distros(): Promise<string[]>;
-    /** Sin distro, Windows. Si la distro está apagada, la arranca. */
+    /** Sin distro, este sistema. Si la distro está apagada, la arranca. */
     detectar(distro: string): Promise<Deteccion>;
     /** Abre claude en una ventana de consola. Con distro, es el de ahí (exe no se usa) y cwd es de Linux. */
     terminal(exe: string, args: string[], cwd: string, distro: string): Promise<null>;
   };
-  os: { homedir(): Promise<string> };
+  os: { homedir(): Promise<string>; sistema(): Promise<'windows' | 'linux'> };
   shell: { openPath(ruta: string): Promise<null>; showItemInFolder(ruta: string): Promise<null> };
   notification: {
     /** Con tareaId, el clic trae la ventana al frente y avisa por alTocar. */

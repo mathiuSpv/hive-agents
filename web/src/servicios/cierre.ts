@@ -49,6 +49,8 @@ async function cambios(t: Tarea, lugar: Lugar) {
   const rutaDe = (l: string) => {
     let r = l.slice(3).replace(/^"|"$/g, '');
     if (r.includes(' -> ')) r = r.split(' -> ').pop()!.replace(/^"/, '');
+    // Entre comillas, git escapa las que tenga el nombre y las barras invertidas. En Windows no puede tenerlas.
+    if (l.endsWith('"')) r = r.replace(/\\(["\\])/g, '$1');
     return claveRuta(top + '/' + r);
   };
   const L = (await gitOk(lugar, ['-c', 'core.quotepath=off', 'status', '--porcelain', ...(mias ? ['-uall'] : [])])).split(/\r?\n/).filter(Boolean);
@@ -111,7 +113,7 @@ async function anotoPr(t: Tarea) {
 export const faltaDe = (f: Pendiente | null) => (f?.falla ? `No pude revisar git: ${f.falla}` : f?.items.length ? `Falta ${f.items.join(', ')}: ${f.det.join(', ')}` : '');
 /**
  * Marca hecha la tarea si no falta nada. Si falta algo o no se pudo saber, no la marca: le avisa a la persona con una
- * notificación de Windows, le pregunta en la app y devuelve lo que encontró. Falla si mientras tanto volvió a trabajar.
+ * notificación, le pregunta en la app y devuelve lo que encontró. Falla si mientras tanto volvió a trabajar.
  */
 export async function cerrar(t: Tarea): Promise<Pendiente | null> {
   const antes = t.estado,

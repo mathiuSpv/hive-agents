@@ -1,5 +1,6 @@
 // Guardado diferido del estado, actividad de cada tarea e índice del historial.
 import { emitir } from '../base/bus.ts';
+import { enLinux } from '../base/sistema.ts';
 import { S, vivos } from '../dominio/estado.ts';
 import { entradas } from '../dominio/eventos.ts';
 import { docEfi, docIdx } from '../dominio/indice.ts';
@@ -7,7 +8,7 @@ import type { Contexto, Entrada, Tarea } from '../dominio/tipos.ts';
 import type { InfoUso, Marca } from '../base/eventos.ts';
 import type { DocIndice } from '../puente/contrato.ts';
 import { D } from '../puente/escritorio.ts';
-import { anotarLinea, escribirEstado, leerRegistro, volcarRegistros } from '../puente/persistencia.ts';
+import { anotarLinea, escribirEstado, leerRegistro, volcarRegistros, volcarYa } from '../puente/persistencia.ts';
 
 const cargados = new Set<string>();
 const idxVisto = new Map<string, string | number>();
@@ -30,22 +31,30 @@ export function idxSync(todo: boolean) {
   if (L.length) D.idx.sync(L).catch(() => {});
 }
 let gt: ReturnType<typeof setTimeout> | undefined;
-let guardando = Promise.resolve();
+let guardando = Promise.resolve(),
+  escribiendo = 0;
 async function guardarAhora() {
   gt = undefined;
+  escribiendo++;
   try {
     await escribirEstado(S);
   } catch (e) {
     emitir('mensaje', 'No pude guardar el estado: ' + (e as Error).message);
+  } finally {
+    escribiendo--;
   }
 }
 export function guardar() {
   clearTimeout(idxT);
   idxT = setTimeout(() => idxSync(false), 4000);
   clearTimeout(gt);
-  gt = setTimeout(() => {
-    guardando = guardarAhora();
-  }, 300);
+  // En Linux cerrar la ventana corta todo: lo que espera su turno se perdería.
+  gt = setTimeout(
+    () => {
+      guardando = guardarAhora();
+    },
+    enLinux() ? 0 : 300
+  );
 }
 /** Antes de salir: escribe lo que estaba esperando su turno. Sin nada pendiente no toca state.json. */
 export async function guardarPendiente() {
@@ -55,6 +64,10 @@ export async function guardarPendiente() {
   }
   await Promise.all([guardando, volcarRegistros()]);
 }
+/** Con la página yéndose: lo último que dijeron los agentes. */
+export const alIrse = volcarYa;
+/** Hay cambios que todavía no están en el disco. */
+export const sinGuardar = () => !!gt || escribiendo > 0;
 export function push(id: string, e: Entrada) {
   let v = vivos.get(id);
   if (!v) vivos.set(id, (v = []));

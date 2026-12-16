@@ -98,3 +98,16 @@ test('una notificación manda la tarea y el clic vuelve a la página', () => {
   w.__gx.abrirTarea('4e6a0b9e');
   assert.deepEqual(v, ['4e6a0b9e']);
 });
+test('después de recargar no toma las respuestas que había pedido la página anterior', async () => {
+  const antes = llamadas.map(l => l[0]);
+  await new Promise(r => setTimeout(r, 5));
+  await import('../src/shim.ts?recargada' as string);
+  const E = (await w.claude!.use('desktop')) as Escritorio;
+  let listo = false;
+  const a = E.fs.readFile('nuevo').then(s => ((listo = true), s));
+  for (const id of antes) w.__gx.done(id, true, 'de la anterior');
+  await tic();
+  assert.equal(listo, false);
+  w.__gx.done(ultima()[0], true, 'nuevo');
+  assert.equal(await a, 'nuevo');
+});

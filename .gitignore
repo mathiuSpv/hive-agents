@@ -1,5 +1,6 @@
 *.exe
 *.exe~
+/hiveagents
 rsrc_windows_386.syso
 *.db
 *.db-shm

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -103,7 +104,11 @@ func (x *Indice) abrir() (*sql.DB, error) {
 	return x.db, x.err
 }
 
+// normRuta deja igual dos formas de escribir una ruta. Linux distingue mayúsculas y usa solo barras comunes.
 func normRuta(p string) string {
+	if runtime.GOOS != "windows" {
+		return filepath.Clean(p)
+	}
 	return strings.ToLower(filepath.Clean(strings.ReplaceAll(p, "/", `\`)))
 }
 

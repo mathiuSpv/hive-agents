@@ -1,8 +1,9 @@
 // Sesiones de navegador: la persona inicia sesión una vez y cada agente recibe una copia del perfil.
 import { emitir } from '../base/bus.ts';
 import { DIR } from '../base/constantes.ts';
-import { rutaEn } from '../base/rutas.ts';
-import { normP, slugC, uid } from '../base/texto.ts';
+import { claveCarpeta, normP, rutaLocal, unir } from '../base/rutas.ts';
+import { enLinux } from '../base/sistema.ts';
+import { slugC, uid } from '../base/texto.ts';
 import { chatSis } from '../dominio/chat.ts';
 import { MSURL } from '../dominio/constantes.ts';
 import { efimera, enMarcha } from '../dominio/efimeras.ts';
@@ -16,18 +17,19 @@ import { automata, navExe, procsPerfil } from '../puente/navegador.ts';
 import { avisar } from './avisos.ts';
 import { guardar } from './guardado.ts';
 
-const dirSes = (sl: string) => home + '\\.gestos\\sesiones\\' + sl;
+const dirSes = (sl: string) => unir(home, '.gestos', 'sesiones', sl);
 const cuentasOk = () => (S.cuentas || []).filter(c => c.estado === 'ok');
 /** En WSL no se copian: las cookies están cifradas por Windows y un navegador de Linux no las puede leer. */
 export async function prepSesiones(t: Pick<Tarea, 'id' | 'proyectoId'>, ent: IdEntorno) {
   const C = ent === 'windows' ? cuentasOk() : [];
   if (!C.length) return [];
-  const R: SesionNav[] = [];
+  const R: SesionNav[] = [],
+    exe = enLinux() ? (await navExe()) || undefined : undefined;
   for (const c of C) {
-    const d = home + '\\.gestos\\pw\\' + t.id + '\\' + c.slug;
+    const d = unir(home, '.gestos', 'pw', t.id, c.slug);
     try {
       await D.browser.copiarPerfil(dirSes(c.slug), d);
-      R.push({ cuenta: c.cuenta, slug: c.slug, dir: d });
+      R.push({ cuenta: c.cuenta, slug: c.slug, dir: d, ...(exe && { exe }) });
     } catch {}
   }
   if (R.length) {
@@ -45,7 +47,7 @@ export function limpiarPw() {
       Q.push(x);
       continue;
     }
-    D.fs.rm(home + '\\.gestos\\pw\\' + x.t, { recursive: true, force: true }).catch(() => {});
+    D.fs.rm(unir(home, '.gestos', 'pw', x.t), { recursive: true, force: true }).catch(() => {});
     D.fs.rm(DIR + '/mcp-' + x.p + '-' + x.t + '.json', { force: true }).catch(() => {});
   }
   S.pwDirs = Q;
@@ -54,14 +56,14 @@ export function pedirLogin(o: PedidoLogin, t: Tarea | null) {
   const cu = String(o.cuenta || '').trim(),
     sl = cu && !o.propio ? slugC(cu) : '';
   const pedido = String(o.perfil || '').trim(),
-    perfil = sl ? dirSes(sl) : normP(rutaEn('windows', pedido, distroEn(t ? entDe(t) : entGeneral())) || pedido);
+    perfil = sl ? dirSes(sl) : normP(rutaLocal(pedido, distroEn(t ? entDe(t) : entGeneral())) || pedido);
   if (!perfil) return null;
   S.logins = S.logins || [];
   const urls = (Array.isArray(o.urls) ? o.urls : [o.urls])
     .map(String)
     .filter(u => /^https?:\/\//.test(u))
     .slice(0, 8);
-  let L = S.logins.find(l => l.estado === 'abierta' && l.perfil.toLowerCase() === perfil.toLowerCase());
+  let L = S.logins.find(l => l.estado === 'abierta' && claveCarpeta(l.perfil) === claveCarpeta(perfil));
   if (L) {
     if (t && !L.tareas.includes(t.id)) L.tareas.push(t.id);
     for (const u of urls) if (!L.urls.includes(u)) L.urls.push(u);
@@ -72,7 +74,8 @@ export function pedirLogin(o: PedidoLogin, t: Tarea | null) {
     perfil,
     urls,
     cuenta: String(o.cuenta || '').slice(0, 120),
-    nav: sl || o.navegador === 'msedge' ? 'msedge' : 'chrome',
+    // La copia que reciben los agentes la tiene que abrir el mismo navegador: Edge en Windows, el que haya en Linux.
+    nav: (sl && !enLinux()) || o.navegador === 'msedge' ? 'msedge' : 'chrome',
     sesion: sl || undefined,
     tareas: t ? [t.id] : [],
     estado: 'abierta',
@@ -85,7 +88,7 @@ export function pedirLogin(o: PedidoLogin, t: Tarea | null) {
   }
   if (S.logins.length > 30) S.logins = S.logins.filter(l => l.estado === 'abierta').concat(S.logins.filter(l => l.estado !== 'abierta').slice(-20));
   chatSis(
-    `🔐 **${t ? agente(t) : 'Un agente'}** necesita que inicies sesión${L.cuenta ? ' con **' + L.cuenta + '**' : ''}. Te abro ${L.nav === 'msedge' ? 'Edge' : 'Chrome'} con su perfil${L.urls.length ? ' en:\n' + L.urls.map(u => '- ' + u).join('\n') : ''}.${L.sesion ? '\n\nTildá **Mantener la sesión iniciada**: la sesión queda guardada para todos los agentes.' : ''}\n\nCuando termines, **cerrá esa ventana** y le aviso que siga (o tocá *Listo*).`,
+    `🔐 **${t ? agente(t) : 'Un agente'}** necesita que inicies sesión${L.cuenta ? ' con **' + L.cuenta + '**' : ''}. Te abro ${enLinux() ? 'el navegador' : L.nav === 'msedge' ? 'Edge' : 'Chrome'} con su perfil${L.urls.length ? ' en:\n' + L.urls.map(u => '- ' + u).join('\n') : ''}.${L.sesion ? '\n\nTildá **Mantener la sesión iniciada**: la sesión queda guardada para todos los agentes.' : ''}\n\nCuando termines, **cerrá esa ventana** y le aviso que siga (o tocá *Listo*).`,
     { login: L.id }
   );
   avisar('Iniciá sesión en la ventana que te abro' + (L.cuenta ? ' (' + L.cuenta + ')' : ''));
@@ -95,7 +98,7 @@ export function pedirLogin(o: PedidoLogin, t: Tarea | null) {
 export async function abrirLogin(L: Login) {
   const exe = await navExe(L.nav);
   if (!exe) {
-    chatSis('No encontré Chrome ni Edge instalados para abrir el login.');
+    chatSis(`No encontré Chrome${enLinux() ? ', Chromium' : ''} ni Edge instalados para abrir el login.`);
     emitir('todo');
     return;
   }
@@ -106,6 +109,8 @@ export async function abrirLogin(L: Login) {
       '--new-window',
       '--no-first-run',
       '--no-default-browser-check',
+      // Sin esto las cookies quedan cifradas con el llavero del escritorio, y el navegador sin ventana de un agente no lo usa.
+      ...(enLinux() ? ['--password-store=basic'] : []),
       ...(L.urls.length ? L.urls : ['about:blank'])
     ]);
   } catch (e) {

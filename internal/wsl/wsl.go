@@ -13,56 +13,17 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
-
-	"golang.org/x/sys/windows/registry"
-
-	"gestos/internal/win32"
 )
 
 const (
-	lxss  = `Software\Microsoft\Windows\CurrentVersion\Lxss`
-	marca = "HIVEAGENTS_ID="
+	// Marca es la variable de entorno que lleva cada programa, con su id.
+	Marca = "HIVEAGENTS_ID="
 	// sep separa lo que escriben los scripts de lo que agregue el perfil de la distro.
 	sep = "\x1e"
 )
 
-var (
-	reDistro = regexp.MustCompile(`^[\w.-]+$`)
-	// Distros internas de otros programas: no son para trabajar.
-	reAjena = regexp.MustCompile(`(?i)^(docker-desktop|rancher-desktop|podman-)`)
-)
-
-// Distros devuelve las distros instaladas, con la predeterminada primero. Sale del registro: no arranca ninguna, y sin
-// WSL da una lista vacía.
-func Distros() []string {
-	r := []string{}
-	k, err := registry.OpenKey(registry.CURRENT_USER, lxss, registry.READ)
-	if err != nil {
-		return r
-	}
-	defer k.Close()
-	def, _, _ := k.GetStringValue("DefaultDistribution")
-	ids, _ := k.ReadSubKeyNames(-1)
-	for _, id := range ids {
-		s, err := registry.OpenKey(k, id, registry.READ)
-		if err != nil {
-			continue
-		}
-		n, _, err := s.GetStringValue("DistributionName")
-		s.Close()
-		if err != nil || !reDistro.MatchString(n) || reAjena.MatchString(n) {
-			continue
-		}
-		if strings.EqualFold(id, def) {
-			r = append([]string{n}, r...)
-		} else {
-			r = append(r, n)
-		}
-	}
-	return r
-}
+var reDistro = regexp.MustCompile(`^[\w.-]+$`)
 
 // Programa es lo que hay que correr en una distro.
 type Programa struct {
@@ -94,7 +55,7 @@ func (p Programa) Linea() ([]string, error) {
 	}
 	script, env := scriptLanzar, []string{}
 	if p.ID != "" {
-		script, env = avisarPid+script, append(env, marca+p.ID)
+		script, env = avisarPid+script, append(env, Marca+p.ID)
 	}
 	L := append([]string{"wsl.exe", "-d", p.Distro, "--exec", "sh", "-c", script, "hiveagents", p.Cwd}, env...)
 	for k, v := range p.Env {
@@ -129,7 +90,7 @@ func Script(limite time.Duration, distro, script string, args ...string) (string
 	ctx, fin := context.WithTimeout(context.Background(), limite)
 	defer fin()
 	c := exec.CommandContext(ctx, "wsl.exe", append([]string{"-d", distro, "--exec", "sh", "-c", script, "hiveagents"}, args...)...)
-	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: win32.SinVentana}
+	sinVentana(c)
 	// Los mensajes de wsl.exe salen en UTF-16 si no se pide otra cosa.
 	c.Env = append(os.Environ(), "WSL_UTF8=1")
 	c.WaitDelay = time.Second
@@ -183,7 +144,7 @@ func Matar(distro, id string, pid int, solo bool) error {
 	if solo {
 		modo = "solo"
 	}
-	_, err := Script(20*time.Second, distro, scriptMatar, marca+id, strconv.Itoa(pid), modo)
+	_, err := Script(20*time.Second, distro, scriptMatar, Marca+id, strconv.Itoa(pid), modo)
 	return err
 }
 
@@ -212,20 +173,28 @@ func leerProcesos(s string) []Proceso {
 	r := []Proceso{}
 	for _, l := range strings.Split(s, sep)[1:] {
 		stat, cmd, _ := strings.Cut(l, "\x1f")
-		// El nombre va entre paréntesis y puede tener espacios y paréntesis.
-		a, b := strings.IndexByte(stat, '('), strings.LastIndexByte(stat, ')')
-		if a < 0 || b < a {
-			continue
+		if p, _, ok := LeerStat(stat); ok {
+			p.Cmd = strings.TrimSpace(cmd)
+			r = append(r, p)
 		}
-		C := strings.Fields(stat[b+1:])
-		if len(C) < 20 {
-			continue
-		}
-		p := Proceso{Nombre: stat[a+1 : b], Cmd: strings.TrimSpace(cmd)}
-		p.Pid, _ = strconv.Atoi(strings.TrimSpace(stat[:a]))
-		p.Ppid, _ = strconv.Atoi(C[1])
-		p.T, _ = strconv.ParseInt(C[19], 10, 64)
-		r = append(r, p)
 	}
 	return r
+}
+
+// LeerStat lee el contenido de /proc/<pid>/stat. El estado es una letra: R, S, Z...
+func LeerStat(stat string) (p Proceso, estado string, ok bool) {
+	// El nombre va entre paréntesis y puede tener espacios y paréntesis.
+	a, b := strings.IndexByte(stat, '('), strings.LastIndexByte(stat, ')')
+	if a < 0 || b < a {
+		return p, "", false
+	}
+	C := strings.Fields(stat[b+1:])
+	if len(C) < 20 {
+		return p, "", false
+	}
+	p.Nombre = stat[a+1 : b]
+	p.Pid, _ = strconv.Atoi(strings.TrimSpace(stat[:a]))
+	p.Ppid, _ = strconv.Atoi(C[1])
+	p.T, _ = strconv.ParseInt(C[19], 10, 64)
+	return p, C[0], true
 }

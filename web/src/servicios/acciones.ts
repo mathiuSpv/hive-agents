@@ -1,6 +1,7 @@
 // Ejecuta las acciones que propone el Orquestador.
 import { emitir } from '../base/bus.ts';
-import { rutaEn } from '../base/rutas.ts';
+import { claveCarpeta, nombreDe, rutaLocal } from '../base/rutas.ts';
+import { nomSistema } from '../base/sistema.ts';
 import { uid, lista } from '../base/texto.ts';
 import { MOD, esPrio } from '../dominio/constantes.ts';
 import { chatSis } from '../dominio/chat.ts';
@@ -85,14 +86,14 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
       const carpeta = String(a.carpeta || '').trim();
       if (!carpeta) return 'Falta la carpeta.';
       const pedido = a.entorno ? leerEnt(a.entorno) : undefined;
-      if (a.entorno && !pedido) return `No existe ese entorno. Hay: ${['windows', ...distros.map(d => 'wsl:' + d)].join(', ')}.`;
-      const path = rutaEn('windows', carpeta, distroEn(pedido || entGeneral()) || distros[0]);
+      if (a.entorno && !pedido) return `No existe ese entorno. Hay: ${[nomSistema().toLowerCase(), ...distros.map(d => 'wsl:' + d)].join(', ')}.`;
+      const path = rutaLocal(carpeta, distroEn(pedido || entGeneral()) || distros[0]);
       if (!path) return 'La carpeta tiene que ser una ruta absoluta.';
       if (!(await D.fs.exists(path))) return 'No existe esa carpeta.';
-      if (S.proyectos.some(p => (rutaEn('windows', p.path) || p.path).toLowerCase() === path.toLowerCase())) return 'Ese proyecto ya está.';
+      if (S.proyectos.some(p => claveCarpeta(p.path) === claveCarpeta(path))) return 'Ese proyecto ya está.';
       if (pedido && !sirve(pedido, path)) return `Desde ${nomEnt(pedido)} no se ve esa carpeta.`;
       const entorno = pedido || (await entornoPara(path)),
-        nombre = String(a.nombre || '').trim() || path.split('\\').filter(Boolean).pop()!;
+        nombre = String(a.nombre || '').trim() || nombreDe(path);
       S.proyectos.push({ id: uid(), nombre, path, entorno });
       if (entorno !== 'windows') {
         chatSis(`**${nombre}** usa el Claude Code y el git de **${nomEnt(entorno)}**. Lo podés cambiar en Ajustes → Avanzado.`);

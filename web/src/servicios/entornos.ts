@@ -1,4 +1,4 @@
-// Detección de claude y git en Windows y en las distros de WSL, y qué entorno le toca a cada proyecto.
+// Detección de claude y git en este sistema y en las distros de WSL, y qué entorno le toca a cada proyecto.
 import { emitir } from '../base/bus.ts';
 import { distroDe } from '../base/rutas.ts';
 import { chatSis } from '../dominio/chat.ts';

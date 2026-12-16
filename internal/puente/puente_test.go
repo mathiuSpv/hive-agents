@@ -3,12 +3,22 @@ package puente
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"gestos/internal/ventana"
 )
+
+// Cómo se escribe lo mismo en la consola de cada sistema.
+var sep, nl, consola, carpeta = "&", `\r\n`, `"cmd.exe",["/c"`, "cd"
+
+func init() {
+	if runtime.GOOS != "windows" {
+		sep, nl, consola, carpeta = ";", `\n`, `"sh",["-c"`, "pwd"
+	}
+}
 
 // ventanaFalsa junta el JavaScript que el puente manda a la página.
 type ventanaFalsa struct{ js chan string }
@@ -44,7 +54,7 @@ func TestRespuestas(t *testing.T) {
 		{"readFile", `["a.txt","utf8"]`, `__gx.done(7,true,"hola \"vos\"")`},
 		{"exists", `["no"]`, `__gx.done(7,true,false)`},
 		{"setIcon", `["data:,"]`, `__gx.done(7,true,{"written":true})`},
-		{"exec", `["echo hola& exit 3",{}]`, `__gx.done(7,true,{"stdout":"hola\r\n","stderr":"","code":3,"signal":null,"truncated":false})`},
+		{"exec", `["echo hola` + sep + ` exit 3",{}]`, `__gx.done(7,true,{"stdout":"hola` + nl + `","stderr":"","code":3,"signal":null,"truncated":false})`},
 		{"stdin", `["nadie","x",false]`, `__gx.done(7,false,"ESRCH: el proceso ya terminó")`},
 		{"arbol", `["nadie"]`, `__gx.done(7,false,"ESRCH: el proceso ya terminó")`},
 		{"noexiste", `[]`, `__gx.done(7,false,"ENOSYS: noexiste")`},
@@ -83,13 +93,13 @@ func TestLaLlamadaCeroNoContesta(t *testing.T) {
 
 func TestProcesoConSalidaEnVivo(t *testing.T) {
 	p, v := nuevo(t)
-	p.Llamar(1, "spawn", `["p1","cmd.exe",["/c","echo hola"],{}]`)
+	p.Llamar(1, "spawn", `["p1",`+consola+`,"echo hola"],{}]`)
 	var L []string
 	for len(L) < 4 {
 		L = append(L, v.esperar(t))
 	}
 	s := strings.Join(L, "\n")
-	for _, e := range []string{`__gx.done(1,true,{"pid":`, `__gx.ev("p1","stdout","hola\r\n")`, "__gx.ev(\"p1\",\"exit\",[0,null])\n"} {
+	for _, e := range []string{`__gx.done(1,true,{"pid":`, `__gx.ev("p1","stdout","hola` + nl + `")`, "__gx.ev(\"p1\",\"exit\",[0,null])\n"} {
 		if !strings.Contains(s+"\n", e) {
 			t.Errorf("falta %s en\n%s", e, s)
 		}
@@ -113,7 +123,7 @@ func TestArgumentosMalFormados(t *testing.T) {
 	if _, err := os.Stat(f); err != nil {
 		t.Fatal("se borró la carpeta personal")
 	}
-	if r, err := p.atender("exec", `["cd",{}]`); err != nil || !strings.Contains(js(r), filepath.Base(p.home)) {
+	if r, err := p.atender("exec", `["`+carpeta+`",{}]`); err != nil || !strings.Contains(js(r), filepath.Base(p.home)) {
 		t.Errorf("sin cwd se usa la carpeta personal: %v %v", js(r), err)
 	}
 }

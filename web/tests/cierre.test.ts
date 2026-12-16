@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, beforeEach, test } from 'node:test';
 import { oir } from '../src/base/bus.ts';
+import { ponerSistema } from '../src/base/sistema.ts';
 import { base, ponerEstado, procs, S } from '../src/dominio/estado.ts';
 import type { Tarea } from '../src/dominio/tipos.ts';
 import { conectar } from '../src/puente/escritorio.ts';
@@ -133,6 +134,19 @@ test('los archivos tocados coinciden aunque vengan como \\\\wsl.localhost, \\\\w
       d.toco(ruta + tocado(join(r, 'Uno.txt')));
       assert.match((await pendGit(tarea(unc(r, raiz))))?.det[0] || '', /^1 archivo sin commitear/, raiz + ' ' + ruta);
     }
+});
+test('en Linux, un archivo con comillas, barras, espacios y acentos en el nombre también cuenta', { skip }, async t0 => {
+  const r = repo(),
+    nombre = 'año "x" \\ d\'ana.txt';
+  writeFileSync(join(r, nombre), 'x');
+  ponerSistema('linux');
+  t0.after(() => ponerSistema('windows'));
+  d.ejecuta(c => {
+    const x = spawnSync('/bin/sh', ['-c', c], { env: ENV, cwd: '/' });
+    return { code: x.status ?? -1, stdout: x.stdout.toString(), stderr: x.stderr.toString() };
+  });
+  d.toco(join(r, nombre));
+  assert.match((await pendGit(tarea(r)))?.det[0] || '', /^1 archivo sin commitear$/);
 });
 test('sin archivos registrados (editó por Bash) los cambios del repo se avisan igual', { skip }, async () => {
   const r = repo();

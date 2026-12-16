@@ -1,5 +1,5 @@
 // Resumen de una tarea: cadena de consulta, métricas, archivos, consultas y datos.
-import { rutaEn } from '../base/rutas.ts';
+import { rutaLocal } from '../base/rutas.ts';
 import { md } from '../base/markdown.ts';
 import { esc } from '../base/texto.ts';
 import { dur, fecha, hora, num, rel } from '../base/tiempo.ts';
@@ -85,9 +85,9 @@ export function tablaArch(t: Tarea) {
   const L = archivos(t);
   if (!L.length) return '<p class="vac">Todavía no leyó ni editó archivos.</p>';
   const distro = distroEn(entDe(t)),
-    enWin = (f: string) => (distro && rutaEn('windows', f, distro)) || f;
+    enHive = (f: string) => (distro && rutaLocal(f, distro)) || f;
   const mx = Math.max(1, ...L.map(a => a.e));
-  return `<div class="ftab"><table><thead><tr><th>Archivo</th><th>Ediciones</th><th class="n">Lecturas</th><th class="n">Último</th><th></th></tr></thead><tbody>${L.map(a => `<tr><td class="mono">${esc(relp(a.f, t))}</td><td><span class="bar"><i style="width:${Math.round((a.e / mx) * 90)}px"></i>${a.e}</span></td><td class="n">${a.l}</td><td class="n">${hora(a.u)}</td><td><button data-a="mostrar" data-id="${esc(enWin(a.f))}">Mostrar</button></td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="ftab"><table><thead><tr><th>Archivo</th><th>Ediciones</th><th class="n">Lecturas</th><th class="n">Último</th><th></th></tr></thead><tbody>${L.map(a => `<tr><td class="mono">${esc(relp(a.f, t))}</td><td><span class="bar"><i style="width:${Math.round((a.e / mx) * 90)}px"></i>${a.e}</span></td><td class="n">${a.l}</td><td class="n">${hora(a.u)}</td><td><button data-a="mostrar" data-id="${esc(enHive(a.f))}">Mostrar</button></td></tr>`).join('')}</tbody></table></div>`;
 }
 function pasosEsc(x: Escalacion) {
   const L = [`<li><b>Empleado</b><span>${x.tipo === 'permiso' ? 'pidió permiso' : 'preguntó'} ${rel(x.creada)}</span></li>`];

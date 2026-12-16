@@ -1,5 +1,7 @@
 // El estado de la app y lo que solo existe mientras corre. S se reemplaza entero al arrancar, con ponerEstado().
 
+import { enLinux } from '../base/sistema.ts';
+import { unir } from '../base/rutas.ts';
 import type { Estado, Entrada, IdEntorno, Rol } from './tipos.ts';
 
 /** Proceso de un agente, visto desde acá: solo hace falta saber que está y poder cortarlo. */
@@ -31,10 +33,10 @@ export const rolesDe = (e: IdEntorno) => roles.filter(r => r.ent === e);
 export const procs = new Map<string, Detenible | null>();
 /** Actividad de cada tarea (las últimas 600 entradas). */
 export const vivos = new Map<string, Entrada[]>();
-/** El claude de Windows que encontró la app. */
+/** El claude de este sistema que encontró la app. */
 let claudeWin = '';
 export const ponerClaudeWin = (ruta: string) => void (claudeWin = ruta);
-export const claudeExe = () => S.config.claude || claudeWin || `${home}\\.local\\bin\\claude.exe`;
+export const claudeExe = () => S.config.claude || claudeWin || unir(home, '.local', 'bin', enLinux() ? 'claude' : 'claude.exe');
 export const permBase = () =>
   S.config.permisos
     .split('\n')

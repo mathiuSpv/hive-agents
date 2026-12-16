@@ -10,7 +10,7 @@ export interface ProcFalso {
   /** Dispara un evento del proceso: 'stdout', 'stderr', 'close' o 'error'. */
   ev(t: string, d: unknown): void;
 }
-export function escritorioFalso(archivos: Record<string, string> = {}) {
+export function escritorioFalso(archivos: Record<string, string> = {}, sistema: 'windows' | 'linux' = 'windows') {
   const F: Record<string, string> = { ...archivos };
   const llamadas: string[] = [];
   const avisos: string[] = [];
@@ -37,6 +37,7 @@ export function escritorioFalso(archivos: Record<string, string> = {}) {
     },
     copyFile: async (a: string, b: string) => void (F[b] = F[a]!),
     exists: async (p: string) => p in F,
+    stat: falta,
     mkdir: async () => null,
     rm: async (p: string) => void (llamadas.push('rm ' + p), delete F[p])
   };
@@ -58,6 +59,7 @@ export function escritorioFalso(archivos: Record<string, string> = {}) {
   }
   const D = {
     fs,
+    os: { homedir: async () => '', sistema: async () => sistema },
     childProcess: { spawn, exec: async (c: string, o: OpcionesExec = {}) => ({ stdout: '', stderr: '', code: 0, signal: null, truncated: false, ...alEjecutar(c, o) }) },
     entorno: {
       distros: async () => Object.keys(detecta).filter(d => d !== 'windows'),

@@ -6,10 +6,12 @@ import (
 	"embed"
 	"net/http"
 	"path"
+	"runtime"
 )
 
 //go:generate go tool esbuild app=src/main.ts css/app.css --bundle --format=esm --target=es2023 --charset=utf8 --entry-names=[name] --outdir=dist --log-level=warning
 //go:generate go tool esbuild src/shim.ts --bundle --format=iife --target=es2023 --charset=utf8 --outfile=dist/shim.js --log-level=warning
+//go:generate go tool esbuild src/enlace.ts --bundle --format=iife --target=es2023 --charset=utf8 --outfile=dist/enlace.js --log-level=warning
 
 //go:embed index.html dist
 var archivos embed.FS
@@ -22,9 +24,17 @@ var tipos = map[string]string{
 	".css":  "text/css; charset=utf-8",
 }
 
-// Shim es el lado de la página del puente con Windows. Hay que ejecutarlo antes de cargar la interfaz.
+// Shim es el lado de la página del puente. Hay que ejecutarlo antes de cargar la interfaz. En Windows gx_call la pone
+// WebView2; en Linux la arma enlace.ts.
 func Shim() string {
-	b, err := archivos.ReadFile("dist/shim.js")
+	if runtime.GOOS == "windows" {
+		return leer("dist/shim.js")
+	}
+	return leer("dist/enlace.js") + leer("dist/shim.js")
+}
+
+func leer(nombre string) string {
+	b, err := archivos.ReadFile(nombre)
 	if err != nil {
 		panic(err) // está embebido: solo falta si cambió el nombre en go:generate
 	}

@@ -29,7 +29,7 @@ test('cada capa importa solo lo que le corresponde', () => {
   assert.deepEqual(mal, []);
   assert.deepEqual(
     archivos.filter(f => !capa(f)),
-    ['main.ts', 'shim.ts'],
+    ['enlace.ts', 'main.ts', 'shim.ts'],
     'en la raíz solo van los puntos de entrada'
   );
 });

@@ -1,5 +1,5 @@
 // Package navegador maneja las sesiones de navegador compartidas: copia liviana de un perfil ya logueado para cada agente
-// (cookies y almacenamiento local, que siguen cifrados con la cuenta de Windows) y chequeo de
+// (cookies y almacenamiento local, que en Windows siguen cifrados con la cuenta de la persona) y chequeo de
 // que el login haya dejado una sesión persistente.
 package navegador
 
@@ -9,8 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"gestos/internal/win32"
 )
 
 var esencialesPerfil = []string{
@@ -18,6 +16,9 @@ var esencialesPerfil = []string{
 	filepath.Join("Default", "Preferences"),
 	filepath.Join("Default", "Network", "Cookies"),
 	filepath.Join("Default", "Network", "Cookies-journal"),
+	// En Linux no están en Network.
+	filepath.Join("Default", "Cookies"),
+	filepath.Join("Default", "Cookies-journal"),
 	filepath.Join("Default", "Local Storage"),
 	filepath.Join("Default", "Session Storage"),
 }
@@ -79,17 +80,11 @@ type Estado struct {
 func EstadoPerfil(dir string) Estado {
 	b, err := os.ReadFile(filepath.Join(dir, "Default", "Network", "Cookies"))
 	if err != nil {
+		b, err = os.ReadFile(filepath.Join(dir, "Default", "Cookies"))
+	}
+	if err != nil {
 		return Estado{}
 	}
 	ms := bytes.Contains(b, []byte("ESTSAUTHPERSISTENT")) || bytes.Contains(b, []byte("FedAuth")) && strings.Contains(string(b), "sharepoint")
 	return Estado{Existe: true, Microsoft: ms}
-}
-
-const scriptProcs = `$f = $env:GX_F.ToLower().Replace('/', '')
-@(Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Replace('/', '').Contains($f) } | ForEach-Object { [pscustomobject]@{ pid = $_.ProcessId; cmd = $_.CommandLine } }) | ConvertTo-Json -Compress`
-
-// ConTexto busca los Chrome y Edge abiertos cuya línea de comando contiene filtro. Devuelve el JSON de PowerShell.
-func ConTexto(filtro string) (string, error) {
-	out, err := win32.PowerShell(scriptProcs, "GX_F="+filtro).Output()
-	return strings.TrimSpace(string(out)), err
 }

@@ -1,5 +1,6 @@
 // El Orquestador: un turno por vez, con cola de mensajes y decisión automática de consultas y revisiones.
 import { emitir } from '../base/bus.ts';
+import { enLinux } from '../base/sistema.ts';
 import { isRes } from '../base/eventos.ts';
 import { uid } from '../base/texto.ts';
 import { parseOrq } from '../dominio/bloques.ts';
@@ -200,7 +201,7 @@ export function orquestar(texto: string, { libre, cita, yaHist, revision, auto }
         sistema: sisOrq(),
         nombre: 'Orquestador (HiveAgents)',
         modo: 'skip',
-        denegar: libre ? null : entGeneral() === 'windows' ? FUERA : [...FUERA, ...FUERA_WSL],
+        denegar: libre ? null : entGeneral() === 'windows' && !enLinux() ? FUERA : [...FUERA, ...FUERA_WSL],
         mcp: orq.mcp
       }),
       prompt: `Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo en "siguiente"; lo que lleve más de 2 o 3 comandos cortos, delegalo en una tarea. Nunca abras un navegador visible (Playwright siempre headless); si la persona tiene que iniciar sesión, usá abrir_login. ${notaTurno(!!libre)}${previo}
