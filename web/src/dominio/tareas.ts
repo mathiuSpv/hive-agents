@@ -79,9 +79,11 @@ export function equipoDe(t: Tarea) {
 export function aBandeja(j: Tarea, k: Aviso['k'], s: string) {
   (j.bandeja || (j.bandeja = [])).push({ k, s, t: Date.now() });
 }
-/** Si está trabajando lo recibe al terminar el turno; si no, sigue ahora con ese mensaje. */
+/** La detuvieron o la sacaron de la cola: las fallas dejan error. */
+const cancelada = (t: Tarea) => t.estado === 'interrumpida' && !t.error;
+/** Un aviso automático. Si está trabajando lo recibe al terminar el turno; si no, sigue ahora con ese mensaje, salvo que arrastre algo que se canceló. */
 export function entregar(t: Tarea, msg: string) {
-  if (procs.has(t.id) || ['curso', 'encola'].includes(t.estado)) aBandeja(t, 'msg', msg);
+  if (procs.has(t.id) || ['curso', 'encola'].includes(t.estado) || (cancelada(t) && (t.mensaje || t.permisosTurno?.length))) aBandeja(t, 'msg', msg);
   else encolar(t, msg);
 }
 export function crearHijo(j: Tarea, h: PedidoEquipo | null | undefined) {
@@ -126,11 +128,56 @@ export const porNombre = (L: Tarea[], n: unknown) => {
     .toLowerCase();
   return L.find(h => (h.nombre || '').toLowerCase() === q) || L.find(h => (h.alias || '').toLowerCase() === q);
 };
+/** Deja el mensaje para el próximo turno, después de los que ya esperaban. Sin sesión, ese turno es el pedido inicial: va al detalle. */
+export function sumarMensaje(t: Tarea, msg: string) {
+  if (t.sesion) t.mensaje = t.mensaje ? t.mensaje + '\n\n' + msg : msg;
+  else t.detalle = (t.detalle ? t.detalle + '\n\n' : '') + 'Agregado antes de arrancar:\n\n' + msg;
+  t.act = Date.now();
+}
 export function encolar(t: Tarea | null | undefined, msg?: string) {
   if (!t) return;
-  if (msg) t.mensaje = msg;
+  // Con el proceso vivo, al terminar el turno se pisaría el estado y el mensaje no saldría nunca.
+  if (procs.get(t.id)) {
+    if (msg) aBandeja(t, 'msg', msg);
+    return;
+  }
+  if (msg) sumarMensaje(t, msg);
   t.estado = 'encola';
   t.colaT = Date.now();
   t.error = null;
   t.act = Date.now();
+}
+/** Un mensaje de la persona o del Orquestador. Reemplaza lo que se canceló. */
+export function escribirle(t: Tarea, msg: string) {
+  if (cancelada(t)) {
+    t.mensaje = null;
+    t.permisosTurno = [];
+    t.cierre = false;
+    // Las novedades del equipo no las canceló nadie: le llegan después.
+    if (t.novedades) t.bandeja = [...t.novedades, ...(t.bandeja || [])];
+    delete t.novedades;
+  }
+  encolar(t, msg);
+}
+/** El arranque se cortó antes de abrir la sesión: nadie leyó lo que se mandó, y queda para el próximo. Devuelve si había algo. */
+export function devolver(t: Tarea) {
+  const x = t.sinLeer;
+  if (!x) return false;
+  delete t.sinLeer;
+  if (x.nueva) t.sesion = null;
+  else t.mensaje = x.mensaje;
+  if (x.novedades) t.novedades = x.novedades;
+  t.permisosTurno = x.permisosTurno || [];
+  return true;
+}
+/** Al abrir la app: lo que estaba trabajando se cortó al cerrarla. */
+export function retomarTareas() {
+  for (const t of S.tareas) {
+    if (t.estado === 'curso') t.estado = 'interrumpida';
+    // También si figura esperando: le estaban leyendo un artifact, y eso se cortó.
+    if (devolver(t)) {
+      t.estado = 'interrumpida';
+      t.error = 'HiveAgents se cerró antes de que empezara.';
+    }
+  }
 }

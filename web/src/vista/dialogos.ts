@@ -3,7 +3,7 @@ import { esc } from '../base/texto.ts';
 import { feed } from '../dominio/chat.ts';
 import { entDe } from '../dominio/entornos.ts';
 import { rolesDe } from '../dominio/estado.ts';
-import { agente, encolar, tarea } from '../dominio/tareas.ts';
+import { agente, escribirle, tarea } from '../dominio/tareas.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { cerrar, type Pendiente } from '../servicios/cierre.ts';
 import { guardar } from '../servicios/guardado.ts';
@@ -59,13 +59,13 @@ export function pedirCierre() {
   const t = tarea(ui.cerrando);
   cerrarDlg();
   if (!t) return;
-  t.cierre = true;
   t.sugerencia = null;
   t.comite = null;
-  encolar(
+  escribirle(
     t,
     'La persona quiere cerrar este trabajo: commiteá los cambios con un mensaje claro, pusheá la rama y armá el PR hacia la rama base del repo, siguiendo las convenciones del proyecto. Si estás en la rama base, solo commit y push. Al terminar, pasá el link del PR.'
   );
+  t.cierre = true;
   feed(t, 'on', 'Cerrando: commit, push y PR.');
   guardar();
   render();

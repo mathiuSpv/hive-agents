@@ -3,7 +3,7 @@ import { emitir, oir } from '../base/bus.ts';
 import { DIR } from '../base/constantes.ts';
 import { retomarEfimeras } from '../dominio/efimeras.ts';
 import { S, base, ponerEstado, ponerHome, roles, vivos } from '../dominio/estado.ts';
-import { nombrar } from '../dominio/tareas.ts';
+import { nombrar, retomarTareas } from '../dominio/tareas.ts';
 import type { InfoUso } from '../base/eventos.ts';
 import type { Consulta, Estado } from '../dominio/tipos.ts';
 import { D } from '../puente/escritorio.ts';
@@ -33,7 +33,7 @@ export async function cargarTodo() {
   }
   if (g.ilegible) emitir('mensaje', 'El estado guardado no se pudo leer; quedó una copia .bak en ~/.gestos.');
   // Antes de esperar a WSL: en ese rato la persona ya puede arrancar cosas, y esas no hay que cortarlas.
-  for (const t of S.tareas) if (t.estado === 'curso') t.estado = 'interrumpida';
+  retomarTareas();
   retomarEfimeras();
   for (const t of S.tareas)
     if (t.comite?.estado === 'revisando') {

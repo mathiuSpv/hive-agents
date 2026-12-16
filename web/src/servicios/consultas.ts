@@ -206,7 +206,7 @@ export function permiso(x: Permiso | undefined, ok: boolean, motivo?: string, qu
   );
   const lista = x.items.map(descItem).join('\n');
   if (ok) {
-    t.permisosTurno = x.items.map(regla);
+    t.permisosTurno = [...(t.permisosTurno || []), ...x.items.map(regla)];
     encolar(t, `${yo ? 'La persona' : 'El Orquestador'} aprobó estas acciones para este turno:\n${lista}\nEjecutalas ahora y seguí con la tarea.`);
   } else
     encolar(

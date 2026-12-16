@@ -4,7 +4,7 @@ import { enMarcha } from '../dominio/efimeras.ts';
 import { cerrarEsc, escDe } from '../dominio/escalaciones.ts';
 import { enLinux } from '../base/sistema.ts';
 import { S, procs } from '../dominio/estado.ts';
-import { encolar, tarea } from '../dominio/tareas.ts';
+import { escribirle, tarea } from '../dominio/tareas.ts';
 import { alIrse, guardar, sinGuardar } from '../servicios/guardado.ts';
 import { cortarOrq, orq } from '../servicios/orquestador.ts';
 import { planificar } from '../servicios/planificador.ts';
@@ -140,7 +140,7 @@ export function escucharEventos() {
     }
     t.sugerencia = null;
     t.comite = null;
-    encolar(t, s);
+    escribirle(t, s);
     $('#msg').value = '';
     guardar();
     render();

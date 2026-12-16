@@ -42,7 +42,12 @@ export interface Tarea {
   sugerencia?: string | null;
   error?: string | null;
   final?: string;
+  /** Permisos aprobados para el próximo turno. */
   permisosTurno?: string[];
+  /** Las novedades que ya están en mensaje. */
+  novedades?: Aviso[];
+  /** Lo que se mandó en un arranque, hasta que claude abre la sesión. */
+  sinLeer?: Pick<Tarea, 'mensaje' | 'permisosTurno' | 'novedades'> & { nueva: boolean };
   turnos?: number;
   met?: Metricas;
   comite?: Comite | null;

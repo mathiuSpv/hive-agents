@@ -33,7 +33,7 @@ Acciones disponibles:
 - {"tipo": "finalizar_ephemeral", "tarea": "<id>"}  (la borra del tablero con su resultado, y si está trabajando la corta; solo cuando la persona lo pida)
 - {"tipo": "iniciar", "tarea": "<id>"}  (también reintenta una ephemeral que quedó sin terminar)
 - {"tipo": "detener", "tarea": "<id>"}  (también una ephemeral)
-- {"tipo": "mensaje", "tarea": "<id>", "texto": "..."}
+- {"tipo": "mensaje", "tarea": "<id>", "texto": "..."}  (si todavía no arrancó, se suma a su pedido y no la arranca: para eso usá iniciar; si está en curso no se puede)
 - {"tipo": "responder", "consulta": "<id>", "texto": "..."}
 - {"tipo": "permiso", "consulta": "<id>", "aprobar": true o false, "motivo": "si rechaza, por qué"}
 - {"tipo": "a_la_persona", "consulta": "<id>"}  (solo para consultas con esta_con "chad": se la mostrás a la persona; o {"tipo": "a_la_persona", "tarea": "<id>"} para dejarle a ella la revisión de una tarea)
@@ -72,6 +72,7 @@ export function snapshot() {
       titulo: t.titulo,
       rol: t.rol,
       estado: t.estado,
+      sin_arrancar: (t.estado === 'interrumpida' && !t.sesion) || undefined,
       prioridad: t.prio && t.prio !== 'normal' ? t.prio : undefined,
       comite: t.comite
         ? {

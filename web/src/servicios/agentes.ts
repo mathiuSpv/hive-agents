@@ -13,7 +13,7 @@ import { S, permBase, procs, rolesDe } from '../dominio/estado.ts';
 import { descItem, entradas, resTool } from '../dominio/eventos.ts';
 import { usaComite } from '../dominio/limites.ts';
 import { SIG_EMP, notaEquipo, notaSes, promptTarea, sisEmp } from '../dominio/prompts.ts';
-import { aBandeja, agente, equipoDe, crearHijo, entregar, hijos, jefeDe, linaje, porNombre, proy, tarea } from '../dominio/tareas.ts';
+import { aBandeja, agente, devolver, equipoDe, crearHijo, entregar, hijos, jefeDe, linaje, porNombre, proy, tarea } from '../dominio/tareas.ts';
 import { args, liberarSesion } from '../puente/claude.ts';
 import { nuevoWorktree } from '../puente/git.ts';
 import { avisarFaltantes } from './entornos.ts';
@@ -37,8 +37,6 @@ interface Turno extends Contexto {
   den: Item[];
   final: string | null;
   err?: boolean;
-  init: boolean;
-  nueva: boolean;
   t0: number;
   /** Última señal de vida y hora del result, si ya llegó. */
   ult: number;
@@ -94,7 +92,7 @@ async function crearWt(t: Tarea, p: Proyecto) {
 /** Prepara el arranque (worktree, sesiones de navegador, MCP) y lanza claude. Mientras prepara, procs tiene null. */
 export async function iniciar(t: Tarea) {
   procs.set(t.id, null);
-  const mensaje = t.mensaje;
+  const { mensaje, detalle } = t;
   const p = proy(t.proyectoId);
   const nueva = !t.sesion,
     ent = (t.entorno = entDe(t));
@@ -118,8 +116,8 @@ export async function iniciar(t: Tarea) {
     prompt = pedidoVis + notaSes(ses, sm),
     rel = nueva ? await notaRelacionadas(t, equipoDe(t)) : '';
   const dirs = await dirsAdjuntos(prompt, lugarDe(t));
-  // Mientras preparaba pudieron quitarla, sacarla de la cola, detenerla o volver a encolarla con otro mensaje.
-  if (!S.tareas.includes(t) || t.estado !== 'encola' || t.mensaje !== mensaje) {
+  // Mientras preparaba pudieron quitarla, sacarla de la cola, detenerla o sumarle un mensaje.
+  if (!S.tareas.includes(t) || t.estado !== 'encola' || t.mensaje !== mensaje || t.detalle !== detalle) {
     procs.delete(t.id);
     emitir('tablero');
     emitir('planificar');
@@ -129,12 +127,15 @@ export async function iniciar(t: Tarea) {
   marca(t, 'yo', pedidoVis);
   feed(t, 'on', nueva ? 'Empezó a trabajar.' : mensaje ? 'Retomó con tu mensaje.' : 'Retomó la tarea.');
   const permisos = [...permBase(), ...(t.permisosTurno || [])];
+  t.sinLeer = { nueva, mensaje, permisosTurno: t.permisosTurno, novedades: t.novedades };
+  t.permisosTurno = [];
+  delete t.novedades;
   t.mensaje = null;
   t.sugerencia = null;
   t.estado = 'curso';
   t.error = null;
   t.act = Date.now();
-  const ctx: Turno = { tools: {}, by: {}, den: [], final: null, init: false, nueva, t0: Date.now(), ult: Date.now(), sigs: [] };
+  const ctx: Turno = { tools: {}, by: {}, den: [], final: null, t0: Date.now(), ult: Date.now(), sigs: [] };
   turnos.set(t.id, ctx);
   try {
     procs.set(
@@ -176,8 +177,12 @@ function evEmp(t: Tarea, o: Evento, ctx: Turno) {
         if (ctx.sigs.length > 30) ctx.sigs.shift();
       }
   if (o.type === 'system' && o.subtype === 'init') {
-    ctx.init = true;
     if (o.model) t.modeloReal = o.model;
+  }
+  // La sesión está abierta: lo que se mandó ya no se repite. Si ya contestó, también, aunque no haya llegado el aviso.
+  if (t.sinLeer && ((o.type === 'system' && o.subtype === 'init') || o.type === 'assistant')) {
+    delete t.sinLeer;
+    guardar();
   }
   if (o.type === 'assistant' && !o.parent_tool_use_id && o.message?.model && o.message.model !== t.modeloReal) {
     t.modeloReal = o.message.model;
@@ -211,7 +216,13 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
     emitir('planificar');
     return;
   }
-  t.permisosTurno = [];
+  if (ctx.final == null || ctx.err) {
+    // Un permiso aprobado durante un turno que falló no queda suelto para otro pedido: lo vuelve a pedir.
+    t.permisosTurno = [];
+    devolver(t);
+  }
+  delete t.sinLeer;
+  if (t._det) t.permisosTurno = [];
   t.act = Date.now();
   t.turnos = (t.turnos || 0) + 1;
   if (t._trabada) {
@@ -238,7 +249,6 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
   } else if (ctx.final == null || ctx.err) {
     t.estado = 'interrumpida';
     t.error = (ctx.err && ctx.final) || (r.err || '').trim().slice(-400) || `El proceso terminó con código ${r.code}.`;
-    if (ctx.nueva && !ctx.init) t.sesion = null;
     feed(t, 'al', 'Se cortó: ' + t.error);
     const j = jefeDe(t);
     if (j) aBandeja(j, 'fin', `${agente(t)} se cortó ("${t.titulo}"): ${t.error}`);

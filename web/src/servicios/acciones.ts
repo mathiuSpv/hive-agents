@@ -12,7 +12,7 @@ import { distroEn, distros, entGeneral, entProy, leerEnt, nomEnt, sirve } from '
 import { S, rolesDe } from '../dominio/estado.ts';
 import { lecturaExterna } from '../dominio/externas.ts';
 import { permLocal } from '../dominio/eventos.ts';
-import { buscarProy, encolar, hijos, nombrar, tarea } from '../dominio/tareas.ts';
+import { buscarProy, encolar, escribirle, hijos, nombrar, sumarMensaje, tarea } from '../dominio/tareas.ts';
 import { D } from '../puente/escritorio.ts';
 import { detener } from './agentes.ts';
 import type { Escalacion, Mensaje, Modelo, Tarea } from '../dominio/tipos.ts';
@@ -139,18 +139,26 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
     case 'iniciar':
       if (e) return reintentarEfimera(e) ? 'ok' : 'Esa Ephemeral task no está para reintentar.';
       if (!t) return 'No existe la tarea.';
-      if (!['nueva', 'interrumpida'].includes(t.estado)) return 'No está para iniciar.';
+      // Un mensaje del mismo plan pudo ponerla en la cola antes.
+      if (t.estado === 'encola') return 'ok';
+      // Sin sesión y esperando: se cerró la app mientras leía un artifact.
+      if (!['nueva', 'interrumpida'].includes(t.estado) && (t.sesion || t.estado !== 'esperando')) return 'No está para iniciar.';
       encolar(t);
       return 'ok';
     case 'detener':
       return (e ? detenerEfimera(e) : detener(t)) ? 'ok' : 'No está trabajando.';
     case 'mensaje': {
-      if (!t?.sesion) return 'La tarea todavía no arrancó.';
-      if (['curso', 'encola'].includes(t.estado)) return 'Está trabajando: probá cuando termine el turno.';
+      if (e) return 'Es una Ephemeral task: no recibe mensajes.';
+      if (!t) return 'No existe la tarea.';
+      const texto = String(a.texto || '').trim();
+      if (!texto) return 'Falta el texto.';
+      if (t.estado === 'curso') return 'Está trabajando: probá cuando termine el turno.';
+      if (!t.sesion && ['revisar', 'hecha'].includes(t.estado)) return 'La tarea nunca arrancó y ya no está para iniciar.';
       const x = escDe(t.id);
       if (x && ajena(x)) return ES_SUYA;
-      if (x) cerrarEsc(x, String(a.texto || ''), 'vos');
-      encolar(t, String(a.texto || ''));
+      if (x) cerrarEsc(x, texto, 'vos');
+      if (t.sesion && t.estado !== 'encola') escribirle(t, texto);
+      else sumarMensaje(t, texto);
       return 'ok';
     }
     case 'hecha': {

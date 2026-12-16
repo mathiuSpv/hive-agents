@@ -15,6 +15,7 @@ export function planificar() {
     if (hijos(j).some(h => ['curso', 'encola'].includes(h.estado)) && !j.bandeja.some(b => b.k !== 'fin')) continue;
     const B = j.bandeja;
     j.bandeja = [];
+    j.novedades = B;
     encolar(
       j,
       'Novedades:\n\n' +
