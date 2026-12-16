@@ -13,7 +13,8 @@ import { detenerEfimera, finalizarEfimera, reintentarEfimera } from '../servicio
 import { cargarLog, guardar } from '../servicios/guardado.ts';
 import { resolverOk } from '../servicios/orquestador.ts';
 import { abrirLogin, loginListo, olvidarSesion } from '../servicios/sesiones.ts';
-import { aplicarTema, modalAjustes } from './ajustes.ts';
+import { abrirTerminal } from '../servicios/terminal.ts';
+import { aplicarTema, buscarEntornos, modalAjustes } from './ajustes.ts';
 import { pintarCita } from './chat.ts';
 import { cerrarDlg, modalCred, pedirHecha } from './dialogos.ts';
 import { $, irFinal, toast } from './dom.ts';
@@ -181,8 +182,14 @@ export const A = {
     const t = tarea(id);
     if (t) abrirRuta(t.worktree || proy(t.proyectoId).path).catch(e => toast(e.message));
   },
+  terminal: async id => {
+    const t = tarea(id),
+      mal = t && (await abrirTerminal(t));
+    if (mal) toast(mal);
+  },
   mostrar: f => mostrarRuta(f).catch(e => toast(e.message)),
   ajustes: modalAjustes,
+  entornos: buscarEntornos,
   cerrarDlg,
   opcion: (id, b) => {
     const x = escId(id);
@@ -252,6 +259,8 @@ export const LIBRES = new Set<Boton>([
   'irFinal',
   'tema',
   'ajTab',
+  'entornos',
+  'terminal',
   'chatAparte',
   'abrirArch',
   'abrir',

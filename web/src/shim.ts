@@ -97,7 +97,8 @@ function spawn(cmd: string, args: string[] = [], o: OpcionesExec = {}): Proceso 
     stdin: { write: d => st.then(() => call('stdin', id, d, false)), end: () => st.then(() => call('stdin', id, '', true)) },
     on: (e: Salida, f: (...a: any[]) => void) => on(e, f),
     kill: () => st.then(() => call('kill', id)),
-    soltar: () => st.then(() => call('soltar', id))
+    soltar: () => st.then(() => call('soltar', id)),
+    arbol: () => st.then(() => call('arbol', id))
   };
 }
 
@@ -117,7 +118,7 @@ const D: Escritorio = Object.freeze({
     copyFile: (a, b) => call('copyFile', a, b)
   },
   childProcess: { exec: (c, o) => call('exec', c, o || {}), spawn },
-  proc: { arbol: pid => call('arbol', pid) },
+  entorno: { distros: () => call('distros'), detectar: d => call('detectar', d), terminal: (exe, args, cwd, distro) => call('terminal', exe, args, cwd, distro) },
   os: { homedir: () => call('homedir') },
   shell: { openPath: p => call('openPath', p), showItemInFolder: p => call('showItem', p) },
   notification: { show: o => call('notify', String(o?.body ?? ''), o?.tareaId || ''), alTocar: f => void (alTocar = f) },
@@ -129,7 +130,7 @@ const D: Escritorio = Object.freeze({
     arch: id => call('idxArch', id),
     uso: () => call('ultimoUso')
   },
-  artifact: { leer: (link, exe) => call('artifact', link, exe) },
+  artifact: { leer: (link, exe, distro) => call('artifact', link, exe, distro) },
   browser: {
     launch: (exe, args) => call('launch', exe, args || []),
     procs: f => call('procs', f),

@@ -1,9 +1,10 @@
 // Puente falso en memoria para probar servicios sin navegador.
-import type { Escritorio, OpcionesExec } from '../src/puente/contrato.ts';
+import type { Deteccion, Escritorio, OpcionesExec } from '../src/puente/contrato.ts';
 
 export interface ProcFalso {
   exe: string;
   args: string[];
+  o: OpcionesExec;
   entrada: string;
   muertes: number;
   /** Dispara un evento del proceso: 'stdout', 'stderr', 'close' o 'error'. */
@@ -16,6 +17,9 @@ export function escritorioFalso(archivos: Record<string, string> = {}) {
   const procs: ProcFalso[] = [];
   let alEjecutar: (c: string, o: OpcionesExec) => { stdout?: string; stderr?: string; code?: number; signal?: string } = () => ({});
   let tocados: string[] = [];
+  let detecta: Record<string, Partial<Deteccion>> = {};
+  const miradas: string[] = [];
+  const terminales: unknown[][] = [];
   let freno: Promise<void> | undefined;
   const falta = (p: string) => Promise.reject(new Error('ENOENT: ' + p));
   const fs = {
@@ -36,10 +40,10 @@ export function escritorioFalso(archivos: Record<string, string> = {}) {
     mkdir: async () => null,
     rm: async (p: string) => void (llamadas.push('rm ' + p), delete F[p])
   };
-  function spawn(exe: string, args: string[]) {
+  function spawn(exe: string, args: string[], o: OpcionesExec = {}) {
     const L: Record<string, ((d: unknown) => void)[]> = {};
     const on = (t: string) => (e: string, f: (d: unknown) => void) => void (L[t || e] ||= []).push(f);
-    const p: ProcFalso = { exe, args, entrada: '', muertes: 0, ev: (t, d) => (L[t] || []).forEach(f => f(d)) };
+    const p: ProcFalso = { exe, args, o, entrada: '', muertes: 0, ev: (t, d) => (L[t] || []).forEach(f => f(d)) };
     procs.push(p);
     return {
       pid: Promise.resolve(100 + procs.length),
@@ -48,13 +52,21 @@ export function escritorioFalso(archivos: Record<string, string> = {}) {
       stdin: { write: async (s: string) => void (p.entrada += s), end: async () => {} },
       on: on(''),
       kill: async () => void p.muertes++,
-      soltar: async () => {}
+      soltar: async () => {},
+      arbol: async () => []
     };
   }
   const D = {
     fs,
     childProcess: { spawn, exec: async (c: string, o: OpcionesExec = {}) => ({ stdout: '', stderr: '', code: 0, signal: null, truncated: false, ...alEjecutar(c, o) }) },
-    proc: { arbol: async () => [] },
+    entorno: {
+      distros: async () => Object.keys(detecta).filter(d => d !== 'windows'),
+      detectar: async (d: string) => {
+        miradas.push(d);
+        return { claude: '', git: '', home: '', casa: '', path: '', falla: '', ...(detecta[d || 'windows'] || { falla: 'no hay' }) };
+      },
+      terminal: async (...a: unknown[]) => void terminales.push(a)
+    },
     idx: { sync: async () => 0, rel: async () => [], dirs: async () => [], refs: async () => [], arch: async () => tocados },
     notification: { show: async (o: { body: string }) => void avisos.push(o.body), alTocar: () => {} },
     tray: { set: async () => true },
@@ -68,6 +80,11 @@ export function escritorioFalso(archivos: Record<string, string> = {}) {
     procs,
     /** Las lecturas esperan a que p termine. */
     frenarLectura: (p: Promise<void>) => void (freno = p),
+    /** Las distros por las que se preguntó ('' es Windows) y las terminales que se abrieron. */
+    miradas,
+    terminales,
+    /** Qué hay en 'windows' y en cada distro. Lo que no se nombra no se puede mirar. */
+    hay: (x: typeof detecta) => void (detecta = x),
     /** Qué contesta childProcess.exec. */
     ejecuta: (f: typeof alEjecutar) => void (alEjecutar = f),
     /** Los archivos que el índice dice que tocó cualquier tarea, como los guarda Go: en minúsculas y con barras invertidas. */

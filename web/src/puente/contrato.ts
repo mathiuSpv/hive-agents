@@ -8,6 +8,8 @@ export interface OpcionesExec {
   /** En milisegundos; sin él, espera hasta que el comando termine. */
   timeout?: number;
   input?: string;
+  /** Solo para spawn: el programa corre en esa distro de WSL. cwd es de Linux ("~" es la carpeta personal) y exe puede ser "claude". */
+  distro?: string;
 }
 interface ResultadoExec {
   stdout: string;
@@ -38,6 +40,17 @@ export interface InfoProceso {
   nombre: string;
   cmd: string;
   t: number;
+}
+/** Lo que hay en Windows o en una distro. claude y git son rutas, vacías si no están. */
+export interface Deteccion {
+  claude: string;
+  git: string;
+  /** La carpeta personal en ese entorno, y la misma vista desde Windows. */
+  home: string;
+  casa: string;
+  path: string;
+  /** Por qué no se pudo mirar. */
+  falla: string;
 }
 export interface DocIndice {
   id: string;
@@ -102,17 +115,20 @@ export interface Metodos {
   copyFile: [[de: string, a: string], null];
   exec: [[comando: string, o: OpcionesExec], ResultadoExec];
   spawn: [[id: string, exe: string, args: string[], o: OpcionesExec], { pid: number }];
+  terminal: [[exe: string, args: string[], cwd: string, distro: string], null];
   stdin: [[id: string, datos: string, cerrar: boolean], null];
   kill: [[id: string], null];
   soltar: [[id: string], null];
-  arbol: [[pid: number], InfoProceso[]];
+  arbol: [[id: string], InfoProceso[]];
+  distros: [[], string[]];
+  detectar: [[distro: string], Deteccion];
   openPath: [[ruta: string], null];
   showItem: [[ruta: string], null];
   notify: [[texto: string, tareaId: string], null];
   launch: [[exe: string, args: string[]], null];
   procs: [[filtro: string], string];
   killpid: [[pid: number], null];
-  artifact: [[link: string, exe: string], string];
+  artifact: [[link: string, exe: string, distro: string], string];
   perfilCopia: [[origen: string, destino: string], null];
   perfilEstado: [[carpeta: string], EstadoPerfil];
   idxSync: [[docs: DocIndice[]], number];
@@ -131,6 +147,7 @@ export interface Metodos {
 
 /** Proceso lanzado con spawn, con su salida en vivo. */
 export interface Proceso {
+  /** En WSL, el de Linux. */
   pid: Promise<number | null>;
   stdout: { on(e: 'data', f: (s: string) => void): void };
   stderr: { on(e: 'data', f: (s: string) => void): void };
@@ -141,6 +158,8 @@ export interface Proceso {
   kill(): Promise<unknown>;
   /** Desde acá, kill() termina solo el proceso y deja a sus hijos. */
   soltar(): Promise<unknown>;
+  /** Sus hijos, nietos, etc. */
+  arbol(): Promise<InfoProceso[]>;
 }
 interface ItemMenu {
   label?: string;
@@ -170,7 +189,14 @@ export interface Escritorio {
     copyFile(de: string, a: string): Promise<null>;
   };
   childProcess: { exec(comando: string, o?: OpcionesExec): Promise<ResultadoExec>; spawn(exe: string, args?: string[], o?: OpcionesExec): Proceso };
-  proc: { arbol(pid: number): Promise<InfoProceso[]> };
+  entorno: {
+    /** Las distros de WSL instaladas, con la predeterminada primero. No arranca ninguna. */
+    distros(): Promise<string[]>;
+    /** Sin distro, Windows. Si la distro está apagada, la arranca. */
+    detectar(distro: string): Promise<Deteccion>;
+    /** Abre claude en una ventana de consola. Con distro, es el de ahí (exe no se usa) y cwd es de Linux. */
+    terminal(exe: string, args: string[], cwd: string, distro: string): Promise<null>;
+  };
   os: { homedir(): Promise<string> };
   shell: { openPath(ruta: string): Promise<null>; showItemInFolder(ruta: string): Promise<null> };
   notification: {
@@ -187,7 +213,7 @@ export interface Escritorio {
     arch(tareaId: string): Promise<string[]>;
     uso(): Promise<unknown>;
   };
-  artifact: { leer(link: string, exe: string): Promise<string> };
+  artifact: { leer(link: string, exe: string, distro: string): Promise<string> };
   browser: {
     launch(exe: string, args?: string[]): Promise<null>;
     procs(filtro: string): Promise<string>;

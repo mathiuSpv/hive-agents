@@ -1,6 +1,6 @@
 // Repos y ramas donde trabajó cada tarea, con 30 segundos de memoria.
 import { emitir } from '../base/bus.ts';
-import { proy } from '../dominio/tareas.ts';
+import { lugarDe } from '../dominio/entornos.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { D } from '../puente/escritorio.ts';
 import { git } from '../puente/git.ts';
@@ -19,11 +19,11 @@ export function reposDe(t: Tarea) {
 async function cargarRepos(t: Tarea) {
   REPOS.set(t.id, { t: Date.now(), L: REPOS.get(t.id)?.L || [] });
   const g = async (r: string, ...a: string[]) => {
-    const x = await git(r, a, { timeout: 15000 });
+    const x = await git({ ruta: r, distro }, a, { timeout: 15000 });
     return x.code === 0 ? x.out.trim() : '';
   };
-  const p = proy(t.proyectoId),
-    base = [t.worktree || p?.path].filter(Boolean);
+  const { ruta, distro } = lugarDe(t),
+    base = [ruta].filter(Boolean);
   let ed: string[] = [];
   try {
     ed = (await D.idx?.dirs?.(t.id)) || [];

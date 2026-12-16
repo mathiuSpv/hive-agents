@@ -8,6 +8,8 @@ export type Columna = 'porhacer' | 'trabajando' | 'revisar' | 'hecha';
 export type Prioridad = 'alta' | 'normal' | 'baja';
 export type Nivel = 'jefe' | 'panel' | 'chad' | 'vos' | 'gestos';
 export type Categoria = 'prd' | 'datos' | 'credenciales' | 'publicar' | 'alcance' | 'plata' | 'tecnica' | 'dato';
+/** Dónde corren claude y git. */
+export type IdEntorno = 'windows' | `wsl:${string}`;
 export type Sector = 'seguridad' | 'calidad' | 'funcional' | 'tests' | 'rendimiento' | 'datos';
 
 export interface Tarea {
@@ -31,6 +33,8 @@ export interface Tarea {
   worktree?: string | null;
   rama?: string | null;
   sesion?: string | null;
+  /** Dónde está la sesión. Falta si arrancó antes de que los proyectos tuvieran entorno. */
+  entorno?: IdEntorno;
   modeloReal?: string;
   cuenta?: string;
   mensaje?: string | null;
@@ -121,7 +125,10 @@ export interface VotoPanel {
 }
 
 export interface Config {
+  /** El claude de Windows. Vacío: el que encuentra la app. */
   claude: string;
+  /** Entorno del Orquestador y de lo que no es de un proyecto. Vacío: Windows. */
+  entorno?: IdEntorno;
   mEmp: Modelo;
   mPm: Modelo;
   modo: 'default' | 'acceptEdits' | 'auto' | 'plan' | 'skip';
@@ -145,7 +152,10 @@ export interface Config {
 export interface Proyecto {
   id: string;
   nombre: string;
+  /** En forma de Windows, también si está en WSL. */
   path: string;
+  /** Falta solo hasta que se lo detecta, al abrir un estado guardado por una versión anterior. */
+  entorno?: IdEntorno;
 }
 /** Uso del plan: fracción consumida de las ventanas de 5 horas y 7 días, y cuándo se reinician. */
 interface Uso {
@@ -258,6 +268,8 @@ export interface Estado {
   uso: Uso | null;
   /** Sesión, contexto usado y cantidad de rotaciones del Orquestador. */
   orq?: string | null;
+  /** Dónde está la sesión del Orquestador. */
+  orqEnt?: string;
   orqCtx?: number;
   orqRot?: number;
   orqSug?: string | null;
@@ -276,6 +288,7 @@ export interface Estado {
 }
 /** Agente instalado en ~/.claude/agents: nombre y descripción. */
 export interface Rol {
+  ent: IdEntorno;
   n: string;
   d: string;
 }

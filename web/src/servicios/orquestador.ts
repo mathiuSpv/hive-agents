@@ -4,9 +4,10 @@ import { isRes } from '../base/eventos.ts';
 import { uid } from '../base/texto.ts';
 import { parseOrq } from '../dominio/bloques.ts';
 import { chatSis } from '../dominio/chat.ts';
-import { AUTO_OK, DIRECTAS, FUERA, OK_VENCE, ROT } from '../dominio/constantes.ts';
+import { AUTO_OK, DIRECTAS, FUERA, FUERA_WSL, OK_VENCE, ROT } from '../dominio/constantes.ts';
 import { escId } from '../dominio/escalaciones.ts';
-import { S, home } from '../dominio/estado.ts';
+import { entGeneral, lugarGeneral } from '../dominio/entornos.ts';
+import { S } from '../dominio/estado.ts';
 import { resTool, textoRes } from '../dominio/eventos.ts';
 import { contesta, vigente } from '../dominio/pedidos-ok.ts';
 import { notaTurno, promptRevision, sisOrq, snapshot } from '../dominio/prompts.ts';
@@ -24,6 +25,7 @@ import { correr } from './claude.ts';
 import { aPersona } from './consultas.ts';
 import { cadena } from './externas.ts';
 import { guardar } from './guardado.ts';
+import { mcpEmp } from './mcp.ts';
 
 interface Cita {
   id?: string;
@@ -48,6 +50,10 @@ export const orq = {
   t0: 0,
   mcp: null as string | null
 };
+/** Arma la configuración de MCP del Orquestador. Hay que repetirlo si cambia su entorno. */
+export async function prepararOrq() {
+  orq.mcp = await mcpEmp({ id: 'chad' }, entGeneral()).catch(() => null);
+}
 export function vencerOks() {
   const now = Date.now(),
     O = (S.okOrq || []).filter(o => o.estado === 'abierta' && now - (o.t || 0) > OK_VENCE),
@@ -63,7 +69,7 @@ export function vencerOks() {
   guardar();
   emitir('todo');
 }
-/** Si la sesión creció mucho empieza otra y devuelve lo último que hablaron, para el primer mensaje. */
+/** Si la sesión creció mucho, o quedó en otro entorno, empieza otra y devuelve lo último que hablaron, para el primer mensaje. */
 function rotarOrq() {
   if (!S.orq) return '';
   const H = (S.orqHist || []).filter(m => !m.cola);
@@ -71,7 +77,8 @@ function rotarOrq() {
   const ctx = S.orqCtx || 0;
   const pend = H.some(m => m.estado === 'propuesta') || (S.okOrq || []).some(o => o.estado === 'abierta');
   const pausa = Date.now() - ult > ROT.pausaMs;
-  if (pend || !(ctx > ROT.max || (ctx > ROT.pausa && pausa))) return '';
+  const mudado = (S.orqEnt || 'windows') !== entGeneral();
+  if (!mudado && (pend || !(ctx > ROT.max || (ctx > ROT.pausa && pausa)))) return '';
   S.orq = null;
   S.orqCtx = 0;
   S.orqRot = (S.orqRot || 0) + 1;
@@ -85,7 +92,7 @@ function rotarOrq() {
             .slice(0, 350)
       )
       .join(NL);
-  return conv ? NL + NL + 'Arrancás una sesión nueva (la anterior era muy larga). Lo último que hablaron:' + NL + conv : '';
+  return conv ? `${NL}${NL}Arrancás una sesión nueva (la anterior ${mudado ? 'quedó en otro entorno' : 'era muy larga'}). Lo último que hablaron:${NL}${conv}` : '';
 }
 function oqEvento(o: Evento) {
   if (o.type === 'assistant' && !o.parent_tool_use_id && o.message?.usage) {
@@ -125,6 +132,7 @@ export function orquestar(texto: string, { libre, cita, yaHist, revision }: Pedi
   const nueva = !S.orq,
     sid = S.orq || uid();
   S.orq = sid;
+  S.orqEnt = entGeneral();
   const ctx: { final: string | null; err?: boolean; init: boolean } = { final: null, init: false };
   const fin = (r: Pick<FinClaude, 'err'>) => {
     orq.ocupado = false;
@@ -182,7 +190,7 @@ export function orquestar(texto: string, { libre, cita, yaHist, revision }: Pedi
   };
   try {
     orq.proc = correr({
-      cwd: home,
+      lugar: lugarGeneral(),
       a: args({
         nueva,
         sesion: sid,
@@ -190,7 +198,7 @@ export function orquestar(texto: string, { libre, cita, yaHist, revision }: Pedi
         sistema: sisOrq(),
         nombre: 'Orquestador (HiveAgents)',
         modo: 'skip',
-        denegar: libre ? null : FUERA,
+        denegar: libre ? null : entGeneral() === 'windows' ? FUERA : [...FUERA, ...FUERA_WSL],
         mcp: orq.mcp
       }),
       prompt: `Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo en "siguiente"; lo que lleve más de 2 o 3 comandos cortos, delegalo en una tarea. Nunca abras un navegador visible (Playwright siempre headless); si la persona tiene que iniciar sesión, usá abrir_login. ${notaTurno(!!libre)}${previo}

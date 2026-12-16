@@ -19,7 +19,7 @@ export function describir(a: Recibida) {
     case 'leer_externo':
       return `Leer con ${a.comando}`;
     case 'agregar_proyecto':
-      return `Agregar el proyecto ${a.nombre || ''} (${a.carpeta})`;
+      return `Agregar el proyecto ${a.nombre || ''} (${a.carpeta}${a.entorno ? ', en ' + a.entorno : ''})`;
     case 'quitar_proyecto':
       return `Quitar el proyecto ${buscarProy(a.proyecto)?.nombre || a.proyecto}`;
     case 'iniciar':

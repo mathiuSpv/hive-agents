@@ -126,7 +126,8 @@ export function puenteSimulado({ estado, archivos, guion, lento }) {
         anota('kill');
         cierra(-1);
       },
-      soltar: async () => anota('soltar')
+      soltar: async () => anota('soltar'),
+      arbol: async () => []
     };
   }
   const git = c => {
@@ -177,7 +178,15 @@ export function puenteSimulado({ estado, archivos, guion, lento }) {
       copyFile: reg('copyFile')
     },
     childProcess: { exec: reg('exec', c => (window.__guion.sinGit ? { stdout: '', stderr: 'no se reconoce', code: 1 } : { stdout: git(c), stderr: '', code: 0 })), spawn },
-    proc: { arbol: async () => [] },
+    entorno: {
+      distros: async () => guion.distros || [],
+      detectar: async d => {
+        if (d) anota('detectar', d);
+        const x = { falla: '', path: '/bin', ...(d ? { claude: `/home/ana/.local/bin/claude`, git: '/usr/bin/git', home: '/home/ana', casa: `\\\\wsl.localhost\\${d}\\home\\ana` } : { claude: 'C:\\Users\\demo\\.local\\bin\\claude.exe', git: 'C:\\git.exe', home: 'C:\\Users\\demo', casa: 'C:\\Users\\demo' }) };
+        return { ...x, ...(guion.detecta?.[d || 'windows'] || {}) };
+      },
+      terminal: reg('terminal')
+    },
     os: { homedir: async () => 'C:\\Users\\demo' },
     shell: { openPath: reg('openPath'), showItemInFolder: reg('showItem') },
     notification: { show: reg('notify'), alTocar: f => (window.__alTocar = f) },

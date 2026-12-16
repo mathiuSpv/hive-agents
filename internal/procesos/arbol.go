@@ -7,9 +7,10 @@ import (
 
 	"gestos/internal/errno"
 	"gestos/internal/win32"
+	"gestos/internal/wsl"
 )
 
-// Info es un proceso de Windows. T es cuándo se creó, en FILETIME.
+// Info es un proceso. T es cuándo se creó: FILETIME en Windows, ticks en WSL.
 type Info struct {
 	Pid    int    `json:"pid"`
 	Ppid   int    `json:"ppid"`
@@ -19,6 +20,26 @@ type Info struct {
 }
 
 const scriptArbol = `@(Get-CimInstance Win32_Process | ForEach-Object { [pscustomobject]@{ pid = [int]$_.ProcessId; ppid = [int]$_.ParentProcessId; nombre = $_.Name; cmd = $_.CommandLine; t = $(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { 0 }) } }) | ConvertTo-Json -Compress`
+
+// Arbol devuelve los descendientes de un proceso lanzado, en Windows o en su distro.
+func (g *Gestor) Arbol(id string) ([]Info, error) {
+	p := g.buscar(id)
+	if p == nil {
+		return nil, fmt.Errorf("ESRCH: el proceso ya terminó")
+	}
+	if p.linux == nil {
+		return Arbol(p.cmd.Process.Pid)
+	}
+	L, err := wsl.Procesos(p.linux.distro)
+	if err != nil {
+		return nil, errno.De(err)
+	}
+	todos := make([]Info, 0, len(L))
+	for _, x := range L {
+		todos = append(todos, Info{x.Pid, x.Ppid, x.Nombre, x.Cmd, x.T})
+	}
+	return descendientes(todos, int(p.linux.pid.Load())), nil
+}
 
 // Arbol devuelve los hijos, nietos, etc. del proceso raiz.
 func Arbol(raiz int) ([]Info, error) {

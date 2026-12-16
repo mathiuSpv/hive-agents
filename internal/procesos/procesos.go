@@ -17,14 +17,17 @@ import (
 
 	"gestos/internal/errno"
 	"gestos/internal/win32"
+	"gestos/internal/wsl"
 )
 
-// Opciones de un comando. Timeout va en milisegundos (0 es sin límite) y solo lo usa Ejecutar, igual que Input.
+// Opciones de un comando. Timeout va en milisegundos (0 es sin límite) y solo lo usa Ejecutar, igual que Input. Distro
+// solo la usa Lanzar: el programa corre en esa distro de WSL, y Cwd y Env son de Linux.
 type Opciones struct {
 	Cwd     string            `json:"cwd"`
 	Env     map[string]string `json:"env"`
 	Timeout int               `json:"timeout"`
 	Input   string            `json:"input"`
+	Distro  string            `json:"distro"`
 }
 
 type Resultado struct {
@@ -43,6 +46,25 @@ type proc struct {
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
 	suelto atomic.Bool
+	fin    chan struct{} // se cierra cuando termina
+	linux  *enLinux      // nil si es un programa de Windows
+}
+
+// enLinux es la parte de WSL de un proceso: cmd es el wsl.exe que lo conecta con Windows.
+type enLinux struct {
+	distro, id string
+	pid        atomic.Int64
+	arranco    chan struct{} // se cierra cuando se sabe el PID
+}
+
+// esperarPid espera el PID de Linux. Devuelve 0 si el proceso terminó antes o si tarda demasiado.
+func (p *proc) esperarPid(limite time.Duration) int {
+	select {
+	case <-p.linux.arranco:
+	case <-p.fin:
+	case <-time.After(limite):
+	}
+	return int(p.linux.pid.Load())
 }
 
 // Gestor guarda los procesos con salida en vivo por el id que les puso la página. Avisa lo que pasa con emitir:
@@ -107,12 +129,25 @@ func Ejecutar(comando string, o Opciones) (*Resultado, error) {
 	return &Resultado{Stdout: out.String(), Stderr: errb.String(), Code: code, Signal: senal}, nil
 }
 
-// Lanzar arranca un programa y sigue su salida. o.Cwd tiene que venir resuelta.
+// Lanzar arranca un programa y sigue su salida. o.Cwd tiene que venir resuelta. En una distro de WSL espera a que el
+// programa arranque, porque la distro puede estar apagada, y devuelve su PID de Linux.
 func (g *Gestor) Lanzar(id, comando string, args []string, o Opciones) (*Lanzado, error) {
+	p := &proc{fin: make(chan struct{})}
 	c := exec.Command(comando, args...)
+	if o.Distro == "" {
+		c.Dir = o.Cwd
+		c.Env = entorno(o.Env)
+	} else {
+		p.linux = &enLinux{distro: o.Distro, id: wsl.NuevoID(), arranco: make(chan struct{})}
+		L, err := wsl.Programa{Distro: o.Distro, Cwd: o.Cwd, Env: o.Env, Exe: comando, Args: args, ID: p.linux.id}.Linea()
+		if err != nil {
+			return nil, err
+		}
+		c = exec.Command(L[0], L[1:]...)
+		c.Env = entorno(map[string]string{"WSL_UTF8": "1"})
+	}
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: win32.SinVentana}
-	c.Dir = o.Cwd
-	c.Env = entorno(o.Env)
+	p.cmd = c
 	in, err := c.StdinPipe()
 	if err != nil {
 		return nil, errno.De(err)
@@ -137,8 +172,9 @@ func (g *Gestor) Lanzar(id, comando string, args []string, o Opciones) (*Lanzado
 	}
 	wOut.Close()
 	wErr.Close()
+	p.stdin = in
 	g.mu.Lock()
-	g.procs[id] = &proc{cmd: c, stdin: in}
+	g.procs[id] = p
 	g.mu.Unlock()
 	fin := make(chan struct{}, 2)
 	var cerrado atomic.Bool
@@ -146,10 +182,23 @@ func (g *Gestor) Lanzar(id, comando string, args []string, o Opciones) (*Lanzado
 		defer r.Close()
 		buf := make([]byte, 32*1024)
 		var resto []byte
+		// La primera línea de stderr de un programa de WSL es su PID: hasta que llega no se emite nada.
+		faltaPid := p.linux != nil && tipo == "stderr"
 		for {
 			n, err := r.Read(buf)
 			if n > 0 && !cerrado.Load() {
 				d := append(resto, buf[:n]...)
+				if faltaPid {
+					pid, sin := wsl.SacarPid(d)
+					if pid == 0 {
+						resto = append([]byte(nil), d...)
+						continue
+					}
+					faltaPid = false
+					p.linux.pid.Store(int64(pid))
+					close(p.linux.arranco)
+					d = sin
+				}
 				corte := finValido(d)
 				resto = append([]byte(nil), d[corte:]...)
 				if corte > 0 {
@@ -188,9 +237,13 @@ func (g *Gestor) Lanzar(id, comando string, args []string, o Opciones) (*Lanzado
 		g.mu.Lock()
 		delete(g.procs, id)
 		g.mu.Unlock()
+		close(p.fin)
 		g.emitir(id, "exit", []any{code, nil})
 		g.emitir(id, "close", []any{code, nil})
 	}()
+	if p.linux != nil {
+		return &Lanzado{p.esperarPid(time.Minute)}, nil
+	}
 	return &Lanzado{c.Process.Pid}, nil
 }
 
@@ -213,9 +266,7 @@ func finValido(d []byte) int {
 
 // Escribir manda d a la entrada del proceso y, si cerrar es true, la cierra.
 func (g *Gestor) Escribir(id, d string, cerrar bool) error {
-	g.mu.Lock()
-	p := g.procs[id]
-	g.mu.Unlock()
+	p := g.buscar(id)
 	if p == nil {
 		return fmt.Errorf("ESRCH: el proceso ya terminó")
 	}
@@ -230,31 +281,47 @@ func (g *Gestor) Escribir(id, d string, cerrar bool) error {
 	return nil
 }
 
-// Matar termina el proceso y sus hijos, o solo el proceso si antes se lo soltó.
-func (g *Gestor) Matar(id string) {
+func (g *Gestor) buscar(id string) *proc {
 	g.mu.Lock()
-	p := g.procs[id]
-	g.mu.Unlock()
+	defer g.mu.Unlock()
+	return g.procs[id]
+}
+
+// Matar termina el proceso y sus hijos, o solo el proceso si antes se lo soltó. Si ya terminó no hace nada.
+func (g *Gestor) Matar(id string) error {
+	p := g.buscar(id)
 	if p == nil || p.cmd.Process == nil {
-		return
+		return nil
+	}
+	var err error
+	if p.linux != nil {
+		// Cerrar wsl.exe no alcanza: el programa puede seguir hasta el final de su turno.
+		pid := p.esperarPid(10 * time.Second)
+		if err = wsl.Matar(p.linux.distro, p.linux.id, pid, p.suelto.Load()); err == nil {
+			// Sin el programa, wsl.exe se cierra solo y entrega lo último que salió.
+			select {
+			case <-p.fin:
+				return nil
+			case <-time.After(2 * time.Second):
+			}
+		}
 	}
 	if p.suelto.Load() {
 		_ = p.cmd.Process.Kill()
-		return
+	} else {
+		win32.MatarArbol(p.cmd.Process.Pid)
 	}
-	win32.MatarArbol(p.cmd.Process.Pid)
+	return err
 }
 
 // Soltar hace que Matar deje vivos a los hijos del proceso.
 func (g *Gestor) Soltar(id string) {
-	g.mu.Lock()
-	p := g.procs[id]
-	g.mu.Unlock()
-	if p != nil {
+	if p := g.buscar(id); p != nil {
 		p.suelto.Store(true)
 	}
 }
 
+// MatarTodo termina los que quedan, todos a la vez: en WSL cada uno puede tardar unos segundos.
 func (g *Gestor) MatarTodo() {
 	g.mu.Lock()
 	ids := make([]string, 0, len(g.procs))
@@ -262,7 +329,9 @@ func (g *Gestor) MatarTodo() {
 		ids = append(ids, id)
 	}
 	g.mu.Unlock()
+	var wg sync.WaitGroup
 	for _, id := range ids {
-		g.Matar(id)
+		wg.Go(func() { _ = g.Matar(id) })
 	}
+	wg.Wait()
 }

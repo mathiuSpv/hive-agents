@@ -5,7 +5,8 @@ import { uid } from '../base/texto.ts';
 import { chatSis } from '../dominio/chat.ts';
 import { MOD } from '../dominio/constantes.ts';
 import { tituloEfi } from '../dominio/efimeras.ts';
-import { S, home, permBase, vivos } from '../dominio/estado.ts';
+import { entGeneral, entProy, lugarGeneral, lugarProy } from '../dominio/entornos.ts';
+import { S, permBase, vivos } from '../dominio/estado.ts';
 import { entradas } from '../dominio/eventos.ts';
 import { notaSes, sisEfi } from '../dominio/prompts.ts';
 import { buscarProy } from '../dominio/tareas.ts';
@@ -50,9 +51,11 @@ async function lanzar(e: Efimera) {
   emitir('todo');
   const p = e.proyectoId ? buscarProy(e.proyectoId) : null;
   if (e.proyectoId && !p) return terminar(e, yo, { error: 'Su proyecto ya no está en HiveAgents.' });
-  const ses = await prepSesiones({ id: e.id, proyectoId: p ? p.id : 'home' }).catch(() => []),
+  const ent = p ? entProy(p) : entGeneral(),
+    lugar = p ? lugarProy(p) : lugarGeneral();
+  const ses = await prepSesiones({ id: e.id, proyectoId: p ? p.id : 'home' }, ent).catch(() => []),
     sm = ses.find(x => x.slug === S.config.cuentaDef) || ses[0],
-    mcp = await mcpEmp(p || { id: 'home', path: home }, { id: e.id }, sm).catch(() => null),
+    mcp = await mcpEmp(p || { id: 'home' }, ent, { id: e.id }, sm).catch(() => null),
     rel = await notaRelacionadas({ id: e.id, proyectoId: e.proyectoId, titulo: e.pedido, detalle: '' });
   // Mientras preparaba pudieron detenerla, borrarla o reintentarla.
   if (corridas.get(e.id) !== yo) return limpiarPw();
@@ -76,7 +79,7 @@ async function lanzar(e: Efimera) {
   e.act = t0;
   try {
     yo.proc = correr({
-      cwd: p?.path || home,
+      lugar,
       a,
       prompt: e.pedido + rel + notaSes(ses, sm),
       onEvent: o => {

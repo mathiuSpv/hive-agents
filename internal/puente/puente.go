@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"gestos/internal/entorno"
 	"gestos/internal/indice"
 	"gestos/internal/procesos"
 	"gestos/internal/ventana"
@@ -29,12 +30,13 @@ type Puente struct {
 	v          Ventana
 	procs      *procesos.Gestor
 	idx        *indice.Indice
+	ent        *entorno.Entornos
 	metodos    map[string]any
 }
 
 // Nuevo arma el puente. home es la carpeta personal y data, ~/.gestos.
 func Nuevo(home, data string, v Ventana) *Puente {
-	p := &Puente{home: home, data: data, v: v, idx: indice.Nuevo(data)}
+	p := &Puente{home: home, data: data, v: v, idx: indice.Nuevo(data), ent: entorno.Nuevo(home)}
 	p.procs = procesos.Nuevo(p.emitir)
 	p.metodos = p.tabla()
 	return p

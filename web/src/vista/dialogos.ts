@@ -1,7 +1,8 @@
 // Diálogos de cierre de una tarea y de datos del agente.
 import { esc } from '../base/texto.ts';
 import { feed } from '../dominio/chat.ts';
-import { roles } from '../dominio/estado.ts';
+import { entDe } from '../dominio/entornos.ts';
+import { rolesDe } from '../dominio/estado.ts';
 import { agente, encolar, tarea } from '../dominio/tareas.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { cerrar, type Pendiente } from '../servicios/cierre.ts';
@@ -41,7 +42,7 @@ export function reintentarHecha() {
   if (t) pedirHecha(t);
 }
 export function modalCred(t: Tarea) {
-  const ag = roles.find(r => r.n === t.rol);
+  const ag = rolesDe(entDe(t)).find(r => r.n === t.rol);
   abrirDlg(
     'cred',
     `<h2>🪪 ${esc(agente(t))}</h2><p class="credd">${esc(ag?.d || 'Agente de ~/.claude/agents, sin descripción.')}</p>

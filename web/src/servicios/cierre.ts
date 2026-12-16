@@ -1,12 +1,13 @@
 // Cierre de una tarea: qué falta en git (commit, push, PR) y marcarla hecha.
 import { emitir } from '../base/bus.ts';
+import { claveRuta, type Lugar } from '../base/rutas.ts';
 import { feed } from '../dominio/chat.ts';
 import { RAMA_BASE } from '../dominio/constantes.ts';
+import { lugarDe } from '../dominio/entornos.ts';
 import { docIdx } from '../dominio/indice.ts';
-import { proy } from '../dominio/tareas.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { D } from '../puente/escritorio.ts';
-import { claveRuta, contarPr, esRepo, git, gitOk } from '../puente/git.ts';
+import { contarPr, esRepo, git, gitOk } from '../puente/git.ts';
 import { avisar } from './avisos.ts';
 import { guardar } from './guardado.ts';
 
@@ -21,10 +22,10 @@ export interface Pendiente {
 /** null si no corresponde mirar git: es parte de un equipo, no tiene carpeta o la carpeta no es un repo. */
 export async function pendGit(t: Tarea): Promise<Pendiente | null> {
   if (!t || t.jefeId) return null;
-  const cwd = t.worktree || proy(t.proyectoId)?.path;
-  if (!cwd) return null;
+  const lugar = lugarDe(t);
+  if (!lugar.ruta) return null;
   try {
-    return (await esRepo(cwd)) ? await revisarRepo(t, cwd) : null;
+    return (await esRepo(lugar)) ? await revisarRepo(t, lugar) : null;
   } catch (e) {
     return { items: [], det: [], rama: '', falla: (e as Error).message };
   }
@@ -40,17 +41,17 @@ async function tocados(t: Tarea) {
 }
 const plural = (n: number, s: string) => `${n} ${s}${n > 1 ? 's' : ''}`;
 /** Sin worktree, la carpeta se comparte: cuenta los archivos que tocó la tarea o, si no se sabe cuáles son, todos. */
-async function cambios(t: Tarea, cwd: string) {
+async function cambios(t: Tarea, lugar: Lugar) {
   const mias = t.worktree ? null : await tocados(t);
   // Una tarea que nunca arrancó no pudo cambiar nada.
   if (mias && !mias.size && !t.sesion) return { n: 0, det: '' };
-  const top = mias?.size ? (await gitOk(cwd, ['rev-parse', '--show-toplevel'])).trim() : '';
+  const top = mias?.size ? (await gitOk(lugar, ['rev-parse', '--show-toplevel'])).trim() : '';
   const rutaDe = (l: string) => {
     let r = l.slice(3).replace(/^"|"$/g, '');
     if (r.includes(' -> ')) r = r.split(' -> ').pop()!.replace(/^"/, '');
     return claveRuta(top + '/' + r);
   };
-  const L = (await gitOk(cwd, ['-c', 'core.quotepath=off', 'status', '--porcelain', ...(mias ? ['-uall'] : [])])).split(/\r?\n/).filter(Boolean);
+  const L = (await gitOk(lugar, ['-c', 'core.quotepath=off', 'status', '--porcelain', ...(mias ? ['-uall'] : [])])).split(/\r?\n/).filter(Boolean);
   const n = mias?.size ? L.filter(l => mias.has(rutaDe(l))).length : L.length,
     otros = L.length - n;
   return {
@@ -61,17 +62,17 @@ async function cambios(t: Tarea, cwd: string) {
       (mias && !mias.size ? ' en el repo (no sé cuáles son de esta tarea)' : otros ? ` (y ${otros} más en el repo que no figuran como de esta tarea)` : '')
   };
 }
-async function revisarRepo(t: Tarea, cwd: string): Promise<Pendiente> {
+async function revisarRepo(t: Tarea, lugar: Lugar): Promise<Pendiente> {
   const items: string[] = [],
     det: string[] = [];
   // Estos fallan sin que sea un problema: un repo sin commits, sin origin o con la rama sin publicar.
   const opcional = async (...a: string[]) => {
-    const r = await git(cwd, a);
+    const r = await git(lugar, a);
     return r.code === 0 ? r.out.trim() : '';
   };
   const rama = await opcional('rev-parse', '--abbrev-ref', 'HEAD'),
     remoto = await opcional('remote', 'get-url', 'origin'),
-    sucios = await cambios(t, cwd);
+    sucios = await cambios(t, lugar);
   if (sucios.n) {
     items.push('commitear');
     det.push(sucios.det);
@@ -89,7 +90,7 @@ async function revisarRepo(t: Tarea, cwd: string): Promise<Pendiente> {
     items.push('pushear');
   }
   if (!RAMA_BASE.test(rama) && (propios || sucios.n)) {
-    const pr = await contarPr(cwd, remoto, rama);
+    const pr = await contarPr(lugar, remoto, rama);
     if (!pr && !(pr == null && (await anotoPr(t)))) {
       items.push('armar el PR');
       det.push(pr == null ? `no pude ver si hay PR desde ${rama}` : `sin PR desde ${rama}`);

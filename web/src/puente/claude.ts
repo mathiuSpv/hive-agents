@@ -28,6 +28,8 @@ export interface FinClaude {
 export interface Corrida {
   exe: string;
   cwd: string;
+  /** Corre en esa distro de WSL: exe y cwd son de ahí. */
+  distro?: string;
   a: string[];
   prompt: string;
   /** Nombre del registro donde se guarda la salida. */
@@ -84,7 +86,7 @@ export async function liberarSesion(sid?: string | null) {
   await Promise.race([c.cerrado, new Promise(r => setTimeout(r, 8000))]);
   if (sueltos.get(sid) === c) sueltos.delete(sid);
 }
-export function lanzarClaude({ exe, cwd, a, prompt, log, alUso, onEvent, onFin }: Corrida) {
+export function lanzarClaude({ exe, cwd, distro, a, prompt, log, alUso, onEvent, onFin }: Corrida) {
   const sid = sesDe(a);
   if (sid && sueltos.has(sid)) {
     sueltos
@@ -94,7 +96,7 @@ export function lanzarClaude({ exe, cwd, a, prompt, log, alUso, onEvent, onFin }
     sueltos.delete(sid);
   }
   let listo!: (code: number) => void;
-  const c: ProcClaude = Object.assign(D.childProcess.spawn(exe, a, { cwd }), { cerrado: new Promise<number>(r => (listo = r)) });
+  const c: ProcClaude = Object.assign(D.childProcess.spawn(exe, a, distro ? { cwd, distro } : { cwd }), { cerrado: new Promise<number>(r => (listo = r)) });
   let buf = '',
     err = '',
     fin = false,
@@ -135,12 +137,12 @@ export function lanzarClaude({ exe, cwd, a, prompt, log, alUso, onEvent, onFin }
       const pid = await c.pid;
       let L: InfoProceso[] = [];
       try {
-        if (pid) L = (await D.proc.arbol(pid)) || [];
+        if (pid) L = (await c.arbol()) || [];
       } catch {}
       if (salio) return;
       const quedan = L.filter(h => !ruidoProc(h)).map(h => ({ pid: h.pid, nombre: h.nombre, cmd: String(h.cmd || '').slice(0, 400) }));
       nota(
-        `claude.exe (PID ${pid}) siguió vivo ${Math.round((RES_GRACIA + SALIDA_GRACIA) / 1000)} s después del result; HiveAgents lo cerró sin tocar sus procesos hijos.${quedan.length ? ' Quedaron corriendo: ' + quedan.map(h => `${h.nombre} PID ${h.pid}: ${h.cmd}`).join(' | ') : ''}`,
+        `${distro ? 'claude' : 'claude.exe'} (PID ${pid}${distro ? ' de ' + distro : ''}) siguió vivo ${Math.round((RES_GRACIA + SALIDA_GRACIA) / 1000)} s después del result; HiveAgents lo cerró sin tocar sus procesos hijos.${quedan.length ? ' Quedaron corriendo: ' + quedan.map(h => `${h.nombre} PID ${h.pid}: ${h.cmd}`).join(' | ') : ''}`,
         { pid, procesos: quedan }
       );
       c.kill().catch(() => {});

@@ -46,6 +46,7 @@ func TestRespuestas(t *testing.T) {
 		{"setIcon", `["data:,"]`, `__gx.done(7,true,{"written":true})`},
 		{"exec", `["echo hola& exit 3",{}]`, `__gx.done(7,true,{"stdout":"hola\r\n","stderr":"","code":3,"signal":null,"truncated":false})`},
 		{"stdin", `["nadie","x",false]`, `__gx.done(7,false,"ESRCH: el proceso ya terminó")`},
+		{"arbol", `["nadie"]`, `__gx.done(7,false,"ESRCH: el proceso ya terminó")`},
 		{"noexiste", `[]`, `__gx.done(7,false,"ENOSYS: noexiste")`},
 	} {
 		p.Llamar(7, c.m, c.args)
@@ -104,7 +105,7 @@ func TestArgumentosMalFormados(t *testing.T) {
 	f := filepath.Join(p.home, "importante.txt")
 	_ = os.WriteFile(f, []byte("x"), 0o644)
 	for _, c := range [][2]string{{"rm", `["",true,true]`}, {"rm", `[null,true,true]`}, {"rm", `[{},true,true]`}, {"rm", `[7,true,true]`}, {"rm", `[]`}, {"rm", `["importante.txt","si",true]`},
-		{"rename", `["importante.txt",""]`}, {"exists", `[""]`}, {"openPath", `[""]`}, {"readdir", `[]`}, {"arbol", `["1"]`}} {
+		{"rename", `["importante.txt",""]`}, {"exists", `[""]`}, {"openPath", `[""]`}, {"readdir", `[]`}, {"arbol", `[1]`}} {
 		if _, err := p.atender(c[0], c[1]); err == nil || !strings.HasPrefix(err.Error(), "EINVAL: ") {
 			t.Errorf("%s %s: %v", c[0], c[1], err)
 		}

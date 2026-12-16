@@ -1,4 +1,5 @@
 // Búsquedas y cambios sobre tareas, proyectos y equipos.
+import { relativa } from '../base/rutas.ts';
 import { uid } from '../base/texto.ts';
 import { feed } from './chat.ts';
 import { MOD } from './constantes.ts';
@@ -28,11 +29,7 @@ export const tarea = (id: unknown) => buscarId(S.tareas, id);
 export const idCorto = (t?: { id: string } | null) => String(t?.id || '').slice(0, 8);
 export const proy = (id: string): Proyecto => S.proyectos.find(p => p.id === id) || { id: '', nombre: '(sin proyecto)', path: home };
 export const tk = (t: Tarea) => (t.ticket ? ` (ticket ${t.ticket})` : '');
-export function relp(f: unknown, t: Tarea) {
-  const c = (t.worktree || proy(t.proyectoId).path || '').toLowerCase();
-  const s = String(f || '');
-  return c && s.toLowerCase().startsWith(c) ? s.slice(c.length).replace(/^[\\/]/, '') : s;
-}
+export const relp = (f: unknown, t: Tarea) => relativa(String(f || ''), t.worktree || proy(t.proyectoId).path || '');
 export function archivos(t: Tarea) {
   const m = new Map<string, ArchivoTocado>();
   for (const e of vivos.get(t.id) || []) {
@@ -109,6 +106,7 @@ export function crearHijo(j: Tarea, h: PedidoEquipo | null | undefined) {
     usarWt: false,
     worktree: j.worktree || null,
     rama: j.rama || null,
+    entorno: j.entorno,
     modelo: MOD.includes(h.modelo as Modelo) ? (h.modelo as Modelo) : '',
     prio: j.prio || 'normal',
     estado: 'encola',

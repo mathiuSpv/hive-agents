@@ -14,7 +14,8 @@
     {
      "id": "p1",
      "nombre": "demo",
-     "path": "C:\\proyectos\\demo"
+     "path": "C:\\proyectos\\demo",
+     "entorno": "windows"
     }
    ],
    "tareas": [
@@ -34,6 +35,7 @@
      "act": 1797382800000,
      "colaT": 1797382800000,
      "origen": "orquestador",
+     "entorno": "windows",
      "sesion": "00000005-0000-4000-8000-000000000000",
      "mensaje": null,
      "sugerencia": null,
@@ -90,6 +92,7 @@
      "usarWt": false,
      "worktree": null,
      "rama": null,
+     "entorno": "windows",
      "modelo": "",
      "prio": "alta",
      "estado": "hecha",
@@ -291,6 +294,7 @@
     }
    ],
    "orq": "00000002-0000-4000-8000-000000000000",
+   "orqEnt": "windows",
    "decisiones": {
     "p1": []
    },
@@ -452,7 +456,7 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«11963:70ac59284828» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«12052:ac9d7e52d12e» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
@@ -1191,7 +1195,8 @@
     {
      "id": "p1",
      "nombre": "demo",
-     "path": "C:\\proyectos\\demo"
+     "path": "C:\\proyectos\\demo",
+     "entorno": "windows"
     }
    ],
    "tareas": [
@@ -1211,6 +1216,7 @@
      "act": 1797382800000,
      "colaT": 1797382800000,
      "origen": "orquestador",
+     "entorno": "windows",
      "worktree": "C:\\proyectos\\demo.wt\\123-gama",
      "rama": "feature/123-gama",
      "sesion": "00000005-0000-4000-8000-000000000000",
@@ -1315,6 +1321,7 @@
     }
    ],
    "orq": "00000002-0000-4000-8000-000000000000",
+   "orqEnt": "windows",
    "decisiones": {
     "p1": [
      {
@@ -1391,7 +1398,7 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«11963:70ac59284828» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«12052:ac9d7e52d12e» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
@@ -1638,7 +1645,8 @@
     {
      "id": "p1",
      "nombre": "demo",
-     "path": "C:\\proyectos\\demo"
+     "path": "C:\\proyectos\\demo",
+     "entorno": "windows"
     }
    ],
    "tareas": [],
@@ -1697,6 +1705,7 @@
     }
    ],
    "orq": "00000002-0000-4000-8000-000000000000",
+   "orqEnt": "windows",
    "decisiones": {
     "p1": []
    },
@@ -1768,7 +1777,7 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«11963:70ac59284828» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«12052:ac9d7e52d12e» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
@@ -1995,7 +2004,8 @@
     {
      "id": "p1",
      "nombre": "demo",
-     "path": "C:\\proyectos\\demo"
+     "path": "C:\\proyectos\\demo",
+     "entorno": "windows"
     }
    ],
    "tareas": [
@@ -2015,6 +2025,7 @@
      "act": 1797382800000,
      "colaT": 1797382800000,
      "origen": "orquestador",
+     "entorno": "windows",
      "sesion": "00000005-0000-4000-8000-000000000000",
      "mensaje": null,
      "sugerencia": null,
@@ -2108,6 +2119,7 @@
     }
    ],
    "orq": "00000002-0000-4000-8000-000000000000",
+   "orqEnt": "windows",
    "decisiones": {
     "p1": []
    },
@@ -2233,7 +2245,7 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«11963:70ac59284828» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«12052:ac9d7e52d12e» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
@@ -2377,7 +2389,8 @@
    [
     "artifact",
     "https://claude.ai/a/artifact/1",
-    "C:\\Users\\demo\\.local\\bin\\claude.exe"
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    ""
    ],
    [
     "perfilCopia",
@@ -2475,12 +2488,14 @@
     {
      "id": "p1",
      "nombre": "demo",
-     "path": "C:\\proyectos\\demo"
+     "path": "C:\\proyectos\\demo",
+     "entorno": "windows"
     },
     {
      "id": "00000006-0000-4000-8000-000000000000",
      "nombre": "nuevo",
-     "path": "C:\\proyectos\\nuevo"
+     "path": "C:\\proyectos\\nuevo",
+     "entorno": "windows"
     }
    ],
    "tareas": [],
@@ -2545,7 +2560,7 @@
      ],
      "dur": 0,
      "oks": [
-      "00000007-0000-4000-8000-000000000000"
+      "00000008-0000-4000-8000-000000000000"
      ],
      "resultados": [
       "ok",
@@ -2603,6 +2618,7 @@
     }
    ],
    "orq": "00000002-0000-4000-8000-000000000000",
+   "orqEnt": "windows",
    "decisiones": {
     "p1": [
      {
@@ -2627,7 +2643,7 @@
    ],
    "okOrq": [
     {
-     "id": "00000007-0000-4000-8000-000000000000",
+     "id": "00000008-0000-4000-8000-000000000000",
      "que": "Pushear",
      "como": "git push",
      "estado": "aprobada",
@@ -2657,7 +2673,7 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«11963:70ac59284828» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«12052:ac9d7e52d12e» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
@@ -2724,7 +2740,7 @@
      "--permission-prompts",
      "none",
      "--session-id",
-     "00000008-0000-4000-8000-000000000000",
+     "00000007-0000-4000-8000-000000000000",
      "--model",
      "sonnet",
      "--append-system-prompt",
@@ -2885,7 +2901,8 @@
     {
      "id": "p1",
      "nombre": "demo",
-     "path": "C:\\proyectos\\demo"
+     "path": "C:\\proyectos\\demo",
+     "entorno": "windows"
     }
    ],
    "tareas": [
@@ -2905,6 +2922,7 @@
      "act": 1797382800000,
      "colaT": 1797382800000,
      "origen": "orquestador",
+     "entorno": "windows",
      "sesion": "00000007-0000-4000-8000-000000000000",
      "mensaje": null,
      "sugerencia": null,
@@ -2936,6 +2954,7 @@
      "act": 1797382800000,
      "colaT": 1797382800000,
      "origen": "orquestador",
+     "entorno": "windows",
      "sesion": "00000006-0000-4000-8000-000000000000",
      "mensaje": null,
      "sugerencia": null,
@@ -3009,6 +3028,7 @@
     }
    ],
    "orq": "00000002-0000-4000-8000-000000000000",
+   "orqEnt": "windows",
    "decisiones": {
     "p1": []
    },
@@ -3068,7 +3088,7 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«11963:70ac59284828» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«12052:ac9d7e52d12e» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
@@ -3338,7 +3358,8 @@
     {
      "id": "p1",
      "nombre": "demo",
-     "path": "C:\\proyectos\\demo"
+     "path": "C:\\proyectos\\demo",
+     "entorno": "windows"
     }
    ],
    "tareas": [

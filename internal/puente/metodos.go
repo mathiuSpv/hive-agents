@@ -12,6 +12,7 @@ import (
 	"gestos/internal/procesos"
 	"gestos/internal/ventana"
 	"gestos/internal/win32"
+	"gestos/internal/wsl"
 )
 
 // ruta es un argumento que llega de la página con "~" o relativo y se resuelve contra la carpeta personal. No puede
@@ -45,13 +46,45 @@ func (p *Puente) tabla() map[string]any {
 			return procesos.Ejecutar(comando, o)
 		},
 		"spawn": func(id, exe string, args []string, o procesos.Opciones) (*procesos.Lanzado, error) {
-			o.Cwd = archivos.Ruta(p.home, o.Cwd)
+			if o.Distro == "" {
+				o.Cwd = archivos.Ruta(p.home, o.Cwd)
+				return p.procs.Lanzar(id, exe, args, o)
+			}
+			// En WSL la página pide "claude": dónde está y con qué PATH corre sale de lo detectado en la distro.
+			d, err := p.ent.Claude(o.Distro)
+			if err != nil {
+				return nil, err
+			}
+			if exe == "claude" {
+				exe = d.Claude
+			}
+			if o.Env == nil {
+				o.Env = map[string]string{}
+			}
+			o.Env["PATH"] = d.Path
 			return p.procs.Lanzar(id, exe, args, o)
+		},
+		"terminal": func(exe string, args []string, cwd, distro string) error {
+			if distro == "" {
+				return procesos.AbrirTerminal(append([]string{exe}, args...), archivos.Ruta(p.home, cwd))
+			}
+			d, err := p.ent.Claude(distro)
+			if err != nil {
+				return err
+			}
+			L, err := wsl.Programa{Distro: distro, Cwd: cwd, Env: map[string]string{"PATH": d.Path}, Exe: d.Claude, Args: args}.Linea()
+			if err != nil {
+				return err
+			}
+			return procesos.AbrirTerminal(L, p.home)
 		},
 		"stdin":  p.procs.Escribir,
 		"kill":   p.procs.Matar,
 		"soltar": p.procs.Soltar,
-		"arbol":  procesos.Arbol,
+		"arbol":  p.procs.Arbol,
+
+		"distros":  wsl.Distros,
+		"detectar": p.ent.Detectar,
 
 		"openPath": func(r ruta) error { return win32.Oculto("cmd.exe", `cmd.exe /d /c start "" "`+string(r)+`"`).Start() },
 		"showItem": func(r ruta) error {
@@ -63,7 +96,17 @@ func (p *Puente) tabla() map[string]any {
 		"killpid":      win32.MatarArbol,
 		"perfilCopia":  navegador.CopiarPerfil,
 		"perfilEstado": navegador.EstadoPerfil,
-		"artifact":     func(link, exe string) (string, error) { return lector.Leer(p.home, link, exe) },
+		"artifact": func(link, exe, distro string) (string, error) {
+			c := lector.Claude{Exe: exe, Casa: p.home}
+			if distro != "" {
+				d, err := p.ent.Claude(distro)
+				if err != nil {
+					return "", err
+				}
+				c = lector.Claude{Exe: d.Claude, Casa: d.Casa, Distro: distro, Path: d.Path}
+			}
+			return lector.Leer(p.home, link, c)
+		},
 
 		"idxSync":   p.idx.Sincronizar,
 		"idxRel":    p.idx.Relacionadas,

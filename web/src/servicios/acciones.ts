@@ -1,11 +1,14 @@
 // Ejecuta las acciones que propone el Orquestador.
 import { emitir } from '../base/bus.ts';
+import { rutaEn } from '../base/rutas.ts';
 import { uid, lista } from '../base/texto.ts';
 import { MOD, esPrio } from '../dominio/constantes.ts';
+import { chatSis } from '../dominio/chat.ts';
 import { anotarDecision, decis } from '../dominio/decisiones.ts';
 import { efimera } from '../dominio/efimeras.ts';
 import { cerrarEsc, escDe, escId } from '../dominio/escalaciones.ts';
-import { S, roles } from '../dominio/estado.ts';
+import { distroEn, distros, entGeneral, entProy, leerEnt, nomEnt, sirve } from '../dominio/entornos.ts';
+import { S, rolesDe } from '../dominio/estado.ts';
 import { lecturaExterna } from '../dominio/externas.ts';
 import { permLocal } from '../dominio/eventos.ts';
 import { buscarProy, encolar, hijos, nombrar, tarea } from '../dominio/tareas.ts';
@@ -19,6 +22,7 @@ import { avisar } from './avisos.ts';
 import { cerrar, marcarHecha } from './cierre.ts';
 import { aPersona, permiso, responderEsc } from './consultas.ts';
 import { crearEfimera, detenerEfimera, finalizarEfimera, reintentarEfimera } from './efimeras.ts';
+import { avisarFaltantes, cargarRoles, entornoPara } from './entornos.ts';
 import { entregarLecturas, leerExterna } from './externas.ts';
 import { guardar } from './guardado.ts';
 import { loginListo, pedirLogin } from './sesiones.ts';
@@ -75,13 +79,23 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[]): P
       return l;
     }
     case 'agregar_proyecto': {
-      const path = String(a.carpeta || '')
-        .trim()
-        .replace(/[\\/]+$/, '');
-      if (!path) return 'Falta la carpeta.';
+      const carpeta = String(a.carpeta || '').trim();
+      if (!carpeta) return 'Falta la carpeta.';
+      const pedido = a.entorno ? leerEnt(a.entorno) : undefined;
+      if (a.entorno && !pedido) return `No existe ese entorno. Hay: ${['windows', ...distros.map(d => 'wsl:' + d)].join(', ')}.`;
+      const path = rutaEn('windows', carpeta, distroEn(pedido || entGeneral()) || distros[0]);
+      if (!path) return 'La carpeta tiene que ser una ruta absoluta.';
       if (!(await D.fs.exists(path))) return 'No existe esa carpeta.';
-      if (S.proyectos.some(p => p.path.toLowerCase() === path.toLowerCase())) return 'Ese proyecto ya está.';
-      S.proyectos.push({ id: uid(), nombre: String(a.nombre || '').trim() || path.split(/[\\/]/).pop()!, path });
+      if (S.proyectos.some(p => (rutaEn('windows', p.path) || p.path).toLowerCase() === path.toLowerCase())) return 'Ese proyecto ya está.';
+      if (pedido && !sirve(pedido, path)) return `Desde ${nomEnt(pedido)} no se ve esa carpeta.`;
+      const entorno = pedido || (await entornoPara(path)),
+        nombre = String(a.nombre || '').trim() || path.split('\\').filter(Boolean).pop()!;
+      S.proyectos.push({ id: uid(), nombre, path, entorno });
+      if (entorno !== 'windows') {
+        chatSis(`**${nombre}** usa el Claude Code y el git de **${nomEnt(entorno)}**. Lo podés cambiar en Ajustes → Avanzado.`);
+        await cargarRoles(entorno);
+      }
+      await avisarFaltantes(entorno);
       return 'ok';
     }
     case 'quitar_proyecto': {
@@ -105,7 +119,7 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[]): P
         titulo,
         detalle: String(a.detalle || ''),
         proyectoId: p.id,
-        rol: roles.some(r => r.n === a.rol) ? (a.rol as string) : 'general',
+        rol: rolesDe(entProy(p)).some(r => r.n === a.rol) ? (a.rol as string) : 'general',
         ticket,
         usarWt: !!a.worktree && !!ticket,
         modelo: MOD.includes(a.modelo as Modelo) ? (a.modelo as Modelo) : '',

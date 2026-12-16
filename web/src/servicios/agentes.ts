@@ -6,13 +6,15 @@ import { bloques, sacarEsc, sinBloques, sugDe } from '../dominio/bloques.ts';
 import { chatSis, feed } from '../dominio/chat.ts';
 import { VIG } from '../dominio/constantes.ts';
 import { escDeJefe, motivoCritica } from '../dominio/escalaciones.ts';
-import { S, permBase, procs, roles } from '../dominio/estado.ts';
+import { distroEn, entDe, lugarDe, lugarProy } from '../dominio/entornos.ts';
+import { S, permBase, procs, rolesDe } from '../dominio/estado.ts';
 import { descItem, entradas, resTool } from '../dominio/eventos.ts';
 import { usaComite } from '../dominio/limites.ts';
 import { SIG_EMP, notaEquipo, notaSes, promptTarea, sisEmp } from '../dominio/prompts.ts';
 import { aBandeja, agente, equipoDe, crearHijo, entregar, hijos, jefeDe, linaje, porNombre, proy, tarea } from '../dominio/tareas.ts';
 import { args, liberarSesion } from '../puente/claude.ts';
 import { nuevoWorktree } from '../puente/git.ts';
+import { avisarFaltantes } from './entornos.ts';
 import type { Evento } from '../base/eventos.ts';
 import type { Consulta, Contexto, Item, Permiso, Proyecto, Tarea } from '../dominio/tipos.ts';
 import type { FinClaude } from '../puente/claude.ts';
@@ -83,7 +85,7 @@ async function crearWt(t: Tarea, p: Proyecto) {
     .slice(0, 40);
   const rama = `feature/${n}-${slug}`,
     dir = `${p.path.replace(/[\\/]+$/, '')}.wt\\${n}-${slug}`;
-  await nuevoWorktree(p.path, dir, rama);
+  await nuevoWorktree({ ...lugarProy(p), distro: distroEn(t.entorno || 'windows') }, dir, rama);
   t.worktree = dir;
   t.rama = rama;
 }
@@ -92,7 +94,9 @@ export async function iniciar(t: Tarea) {
   procs.set(t.id, null);
   const mensaje = t.mensaje;
   const p = proy(t.proyectoId);
-  const nueva = !t.sesion;
+  const nueva = !t.sesion,
+    ent = (t.entorno = entDe(t));
+  avisarFaltantes(ent);
   await liberarSesion(t.sesion);
   try {
     if (nueva && t.usarWt && !t.worktree) await crearWt(t, p);
@@ -105,13 +109,13 @@ export async function iniciar(t: Tarea) {
     return;
   }
   limpiarPw();
-  const ses = await prepSesiones(t).catch(() => []);
+  const ses = await prepSesiones(t, ent).catch(() => []);
   const sm = ses.find(x => x.slug === t.cuenta) || ses.find(x => x.slug === S.config.cuentaDef) || ses[0];
-  const mcp = await mcpEmp(p, t, sm).catch(() => null);
+  const mcp = await mcpEmp(p, ent, t, sm).catch(() => null);
   const pedidoVis = nueva ? promptTarea(t, p) : mensaje || 'Seguí con la tarea donde quedaste.',
     prompt = pedidoVis + notaSes(ses, sm),
     rel = nueva ? await notaRelacionadas(t, equipoDe(t)) : '';
-  const dirs = await dirsAdjuntos(prompt, t.worktree || p.path);
+  const dirs = await dirsAdjuntos(prompt, lugarDe(t));
   // Mientras preparaba pudieron quitarla, sacarla de la cola, detenerla o volver a encolarla con otro mensaje.
   if (!S.tareas.includes(t) || t.estado !== 'encola' || t.mensaje !== mensaje) {
     procs.delete(t.id);
@@ -134,12 +138,12 @@ export async function iniciar(t: Tarea) {
     procs.set(
       t.id,
       correr({
-        cwd: t.worktree || p.path,
+        lugar: lugarDe(t),
         a: args({
           nueva,
           sesion: t.sesion!,
           modelo: t.modelo || S.config.mEmp,
-          agente: roles.some(r => r.n === t.rol) ? t.rol : null,
+          agente: rolesDe(ent).some(r => r.n === t.rol) ? t.rol : null,
           sistema: sisEmp(t),
           nombre: `${t.nombre ? t.nombre + ': ' : ''}${t.ticket ? '#' + t.ticket + ' ' : ''}${t.titulo}`.slice(0, 60),
           modo: S.config.modo,

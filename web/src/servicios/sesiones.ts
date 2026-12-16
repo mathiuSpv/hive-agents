@@ -1,14 +1,16 @@
 // Sesiones de navegador: la persona inicia sesión una vez y cada agente recibe una copia del perfil.
 import { emitir } from '../base/bus.ts';
 import { DIR } from '../base/constantes.ts';
+import { rutaEn } from '../base/rutas.ts';
 import { normP, slugC, uid } from '../base/texto.ts';
 import { chatSis } from '../dominio/chat.ts';
 import { MSURL } from '../dominio/constantes.ts';
 import { efimera, enMarcha } from '../dominio/efimeras.ts';
+import { distroEn, entDe, entGeneral } from '../dominio/entornos.ts';
 import { S, home } from '../dominio/estado.ts';
 import { agente, entregar, tarea } from '../dominio/tareas.ts';
 import type { PedidoLogin } from '../dominio/acciones.ts';
-import type { Login, SesionNav, Tarea } from '../dominio/tipos.ts';
+import type { IdEntorno, Login, SesionNav, Tarea } from '../dominio/tipos.ts';
 import { D } from '../puente/escritorio.ts';
 import { automata, navExe, procsPerfil } from '../puente/navegador.ts';
 import { avisar } from './avisos.ts';
@@ -16,8 +18,9 @@ import { guardar } from './guardado.ts';
 
 const dirSes = (sl: string) => home + '\\.gestos\\sesiones\\' + sl;
 const cuentasOk = () => (S.cuentas || []).filter(c => c.estado === 'ok');
-export async function prepSesiones(t: Pick<Tarea, 'id' | 'proyectoId'>) {
-  const C = cuentasOk();
+/** En WSL no se copian: las cookies están cifradas por Windows y un navegador de Linux no las puede leer. */
+export async function prepSesiones(t: Pick<Tarea, 'id' | 'proyectoId'>, ent: IdEntorno) {
+  const C = ent === 'windows' ? cuentasOk() : [];
   if (!C.length) return [];
   const R: SesionNav[] = [];
   for (const c of C) {
@@ -50,7 +53,8 @@ export function limpiarPw() {
 export function pedirLogin(o: PedidoLogin, t: Tarea | null) {
   const cu = String(o.cuenta || '').trim(),
     sl = cu && !o.propio ? slugC(cu) : '';
-  const perfil = sl ? dirSes(sl) : normP(o.perfil);
+  const pedido = String(o.perfil || '').trim(),
+    perfil = sl ? dirSes(sl) : normP(rutaEn('windows', pedido, distroEn(t ? entDe(t) : entGeneral())) || pedido);
   if (!perfil) return null;
   S.logins = S.logins || [];
   const urls = (Array.isArray(o.urls) ? o.urls : [o.urls])

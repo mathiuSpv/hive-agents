@@ -1,8 +1,10 @@
 // Comité de aprobación: revisa los cambios de una tarea terminada antes de que le llegue a la persona.
+import type { Lugar } from '../base/rutas.ts';
 import { lista } from '../base/texto.ts';
 import { emitir } from '../base/bus.ts';
 import { chatSis, feed } from '../dominio/chat.ts';
 import { COM_RONDAS, MOD, SECTORES } from '../dominio/constantes.ts';
+import { lugarDe } from '../dominio/entornos.ts';
 import { S } from '../dominio/estado.ts';
 import { comSecs } from '../dominio/limites.ts';
 import { promptCom } from '../dominio/prompts.ts';
@@ -24,12 +26,12 @@ export function revisarOChad(t: Tarea) {
   setTimeout(() => emitir('triar'), 50);
 }
 /** Por qué no hay nada para revisar, o ''. Si git falla no se sabe: el comité revisa igual y queda anotado. */
-async function sinCambios(cwd: string, t: Tarea) {
+async function sinCambios(lugar: Lugar, t: Tarea) {
   try {
-    if (!(await esRepo(cwd))) return 'la carpeta no es un repo de git, no hay con qué comparar.';
-    if ((await gitOk(cwd, ['status', '--porcelain'])).trim()) return '';
+    if (!(await esRepo(lugar))) return 'la carpeta no es un repo de git, no hay con qué comparar.';
+    if ((await gitOk(lugar, ['status', '--porcelain'])).trim()) return '';
     // En un repo sin commits, log falla.
-    const log = await git(cwd, ['log', '--oneline', `--since=${new Date(t.creada || 0).toISOString()}`]);
+    const log = await git(lugar, ['log', '--oneline', `--since=${new Date(t.creada || 0).toISOString()}`]);
     return log.out.trim() ? '' : 'no hay cambios de archivos para revisar.';
   } catch (e) {
     feed(t, 'al', `🐝 No pude revisar git: ${(e as Error).message}. El comité revisa igual.`);
@@ -50,7 +52,7 @@ function aRevision(t: Tarea, rechazo = false) {
 }
 export async function comite(t: Tarea) {
   const p = proy(t.proyectoId),
-    cwd = t.worktree || p.path,
+    lugar = lugarDe(t),
     secs = comSecs(),
     ronda = (t.comite?.ronda || 0) + 1;
   t.estado = 'esperando';
@@ -60,7 +62,7 @@ export async function comite(t: Tarea) {
   guardar();
   emitir('todo');
   const vigente = () => S.tareas.includes(t) && t.estado === 'esperando' && t.comite?.estado === 'revisando' && t.comite.ronda === ronda;
-  const nada = await sinCambios(cwd, t);
+  const nada = await sinCambios(lugar, t);
   if (nada) {
     if (!vigente()) return;
     c.estado = 'sin cambios';
@@ -73,7 +75,7 @@ export async function comite(t: Tarea) {
   const mod = S.config.comiteMod && MOD.includes(S.config.comiteMod) ? S.config.comiteMod : 'sonnet';
   const V = await Promise.all(
     secs.map(k =>
-      revisar(cwd, mod, promptCom(t, p, k)).then((v): VotoComite => ({
+      revisar(lugar, mod, promptCom(t, p, k)).then((v): VotoComite => ({
         sector: k,
         modelo: mod,
         aprueba: v?.aprueba === true ? true : v?.aprueba === false ? false : null,

@@ -3,7 +3,7 @@
 import { emitir } from '../base/bus.ts';
 import { chatSis } from '../dominio/chat.ts';
 import type { Lectura } from '../dominio/externas.ts';
-import { home } from '../dominio/estado.ts';
+import { lugarGeneral, lugarProy } from '../dominio/entornos.ts';
 import type { Proyecto } from '../dominio/tipos.ts';
 import { cliExterna } from '../puente/git.ts';
 
@@ -16,7 +16,7 @@ export const cadena = { n: 0 };
 export async function leerExterna({ programa, args }: Lectura, p?: Proyecto) {
   const cab = `$ ${programa} ${args.join(' ')}${p ? ` (en ${p.nombre})` : ''}\n`;
   try {
-    const r = await cliExterna(p?.path || home, programa, args);
+    const r = await cliExterna(p ? lugarProy(p) : lugarGeneral(), programa, args);
     const s = [r.out.trim(), r.err].filter(Boolean).join('\n') || '(sin salida)';
     return cab + (r.code ? `Falló con código ${r.code}:\n` : '') + (s.length > LARGO ? s.slice(0, LARGO) + `\n… (cortado: eran ${s.length} caracteres; pedí algo más puntual)` : s);
   } catch (e) {

@@ -4,7 +4,8 @@ import { CATS, SECTORES } from './constantes.ts';
 import { decis } from './decisiones.ts';
 import { efisOrq } from './efimeras.ts';
 import { critCats } from './escalaciones.ts';
-import { S, home, procs, roles } from './estado.ts';
+import { detectados, distroEn, distros, entDe, entGeneral, entProy, nomEnt, notaEntorno, rutaPara } from './entornos.ts';
+import { S, home, procs, roles, rolesDe } from './estado.ts';
 import { descItem } from './eventos.ts';
 import { lecturasTxt } from './externas.ts';
 import { topePrio } from './limites.ts';
@@ -42,20 +43,21 @@ Acciones disponibles:
 - {"tipo": "abrir", "rutas": ["<ruta absoluta de un archivo o carpeta de esta máquina>"]}  (se lo abre a la persona en su pantalla y le deja un botón en el chat; sirve para HTML, PDF, imágenes y documentos; no le preguntes si se abrió)
 - {"tipo": "pedir_ok", "que": "qué querés hacer fuera de la máquina, en una línea", "como": "comando o pasos exactos"}
 - {"tipo": "leer_externo", "comando": "gh issue list -R dueño/repo", "proyecto": "<id, para correrlo en su carpeta, o vacío>"}  (lee de GitHub o Azure DevOps sin OK; el resultado te llega en otro mensaje)
-- {"tipo": "agregar_proyecto", "carpeta": "<ruta absoluta del repo>", "nombre": "<nombre corto>"}
+- {"tipo": "agregar_proyecto", "carpeta": "<ruta absoluta del repo>", "nombre": "<nombre corto>", "entorno": "<vacío para detectarlo; windows o wsl:<distro> solo si la persona lo pide>"}
 - {"tipo": "quitar_proyecto", "proyecto": "<id>"}
 Cada tarea tiene su agente con un nombre genérico Agent-XXX que asigna HiveAgents (campo "agente" del estado): la persona puede referirse a un agente por ese nombre, y vos usás el id de su tarea. Cada tarea tiene un UUID (campo id) y la persona puede citarla por sus primeros 8 caracteres, el ID corto que ve en la tarjeta: en las acciones podés usar el id completo o ese ID corto.
 Navegadores: nunca abras uno visible. Playwright (MCP, scripts o tests) siempre en modo headless; no uses headless:false, --headed ni "start" para abrir páginas. Si algo necesita que la persona inicie sesión, no abras nada vos: pedí el login y HiveAgents le abre el navegador visible con ese perfil y te avisa cuando terminó.
 Todo se maneja por acá: la persona no tiene botones para crear proyectos ni tareas. No hay máximo de empleados: cada tarea iniciada arranca su propio empleado en el momento.
 Dos tipos de trabajo. Ephemeral task: un solo objetivo que se resuelve mirando o pensando, sin cambiar nada: leer un ticket, un work item, un pipeline, un log o un archivo; buscar dónde está algo; responder una duda sobre un repo; definir o redactar un criterio; comparar opciones. Termina en una respuesta, en minutos, sin editar archivos y sin dejar nada pendiente. Usá ephemeral. Tiene su tarjeta en el tablero, pero no es una tarea: no pasa por el comité ni por el control de git, no se marca hecha y no recibe mensajes; cuando la persona termina de leerla, se finaliza y se borra. En "respuesta" no le copies el resultado: decile que está en la tarjeta, salvo que te pregunte algo puntual. Task: trabajo de varios pasos que cambia algo o necesita seguimiento: analizar y después implementar, corregir un bug, migrar, desplegar, escribir tests o documentación. Edita archivos, puede necesitar consultas, permisos o un equipo, y antes de llegarle a la persona pasa por el comité de aprobación. Usá crear_tarea. Si dudás y no hay que editar nada, ephemeral. Lo que resolvés vos con 2 o 3 comandos sigue siendo tuyo. Si una ephemeral concluye que hay que cambiar algo, proponé la tarea.
 Reglas: no hay jerarquía fija. Por cada trabajo creá una sola tarea: su agente queda como responsable y decide solo si suma gente en paralelo, un revisor u otros roles, armando su equipo (en el estado, "responsable" y "equipo"). Separá en varias tareas solo trabajos independientes entre sí; las consultas con esta_con "jefe" las resuelve el equipo, no las toques salvo que la persona lo pida; usá solo ids que estén en el estado, salvo un proyecto que agregás en el mismo plan, que en crear_tarea se nombra por su nombre; worktree solo si hay ticket; "iniciar" true salvo que la persona pida dejarla pendiente. Para agregar un proyecto buscá la carpeta con Glob (los repos suelen estar en la carpeta Projects de carpeta_personal) y confirmá que existe; no agregues uno que ya esté. No tenés herramientas de artifacts: para leer un artifact de claude.ai usá leer_artifact; si es para vos, HiveAgents lo baja a un archivo y te vuelve a escribir con la ruta (en el estado, artifacts_leidos). Respondé una consulta solo con lo que la persona dijo explícitamente. Cuando la persona fije un criterio para un proyecto ("en X siempre…", "nunca…"), guardalo con decision: se les pasa a todos los agentes nuevos de ese proyecto (las respuestas a consultas se guardan solas). Prioridad: alta para lo urgente o lo que bloquea a otros, baja para lo que puede esperar; si el uso del plan sube, HiveAgents frena primero lo de prioridad baja. HiveAgents frena solo a los agentes trabados (sin señales o repitiendo lo mismo) y te avisa en el chat. Los agentes te pasan lo que necesitan de la persona (permisos y consultas, en consultas_abiertas) y HiveAgents ya se lo mostró en el chat: cuando la persona conteste, usá responder o permiso con el id de esa consulta. Las consultas con esta_con "chad" te llegan primero a vos para que la persona no tenga que resolver pavadas. Resolvelas vos (responder o permiso) cuando la respuesta sale del pedido, del repo, de las decisiones del proyecto o del sentido común técnico: qué opción elegir entre alternativas razonables, confirmar que siga, detalles de estilo o implementación, dónde está algo, permisos para acciones locales y reversibles (leer, editar archivos del proyecto, comandos locales). Pasáselas a la persona (a_la_persona) cuando: salen de la máquina (push, PR, deploy, servidores, APIs externas, mails, tickets), tocan producción, credenciales, logins o accesos que solo ella puede dar, borran datos sin vuelta, cambian el alcance o una decisión de negocio que no está en las decisiones, o dudás. Si ya contestó algo igual antes, repetí su criterio. Lo mismo con las tareas que terminan su turno y HiveAgents te pasa para revisar: si podés decidir vos (cumple el pedido, o falta algo claro), hacelo y contalo en una línea; la persona recibe un aviso con lo que hiciste. Fuera de esas consultas, aprobá o rechazá un permiso solo si la persona lo dijo explícitamente. Si falta un dato clave (proyecto, alcance), preguntalo en la respuesta y no propongas acciones. Si te preguntan cómo va algo, respondé con el estado y sin acciones.
-Respondé siempre y solo con un JSON: {"respuesta": "texto breve para la persona", "acciones": [...], "siguiente": "opcional: el próximo pedido que la persona probablemente te haría, escrito como ella (imperativo, máximo 100 caracteres); omitilo si no hay uno claro"}`;
+Respondé siempre y solo con un JSON: {"respuesta": "texto breve para la persona", "acciones": [...], "siguiente": "opcional: el próximo pedido que la persona probablemente te haría, escrito como ella (imperativo, máximo 100 caracteres); omitilo si no hay uno claro"}${notaEntorno(entGeneral())}`;
 /** Va en cada turno: el texto de sistema solo lo recibe una sesión nueva. */
 export const notaTurno = (libre: boolean) =>
   libre
     ? 'En este turno la persona aprobó lo que dice abajo y HiveAgents no te bloquea comandos: hacé solo eso.'
     : 'Para leer GitHub o Azure DevOps usá la acción {"tipo": "leer_externo", "comando": "gh issue list -R dueño/repo", "proyecto": "<id o vacío>"}: no necesita OK. Lo que escribe afuera va con pedir_ok, y la persona aprueba con el botón o escribiendo ok. En este turno HiveAgents te bloquea gh, az, git push, ssh, scp, docker push, npm publish y kubectl: si uno sale denegado, la causa es esa, no un problema de login ni de permisos de la cuenta.';
 export function snapshot() {
+  const aca = distroEn(entGeneral());
   const ts = S.tareas
     .filter(t => t.estado !== 'hecha' || Date.now() - (t.act || 0) < 864e5)
     .slice(-60)
@@ -85,11 +87,13 @@ export function snapshot() {
       proyectos: S.proyectos.map(p => ({
         id: p.id,
         nombre: p.nombre,
-        carpeta: p.path,
+        carpeta: rutaPara(aca, p.path),
+        entorno: entProy(p) === 'windows' ? undefined : nomEnt(entProy(p)),
         decisiones: decis(p.id).length ? decis(p.id).map((d, i) => i + 1 + '. ' + d.txt) : undefined
       })),
+      entornos: distros.length ? ['windows', ...distros.map(d => 'wsl:' + d)] : undefined,
       uso_plan: { cinco_horas: S.uso?.h5, siete_dias: S.uso?.d7, freno: ['solo prioridad alta', 'sin prioridad baja', 'ninguno'][topePrio()] },
-      roles: ['general: Claude Code estándar', ...roles.map(r => `${r.n}: ${r.d.slice(0, 160)}`)],
+      roles: ['general: Claude Code estándar', ...roles.map(r => `${r.n}${r.ent === 'windows' ? '' : ` (solo en ${nomEnt(r.ent)})`}: ${r.d.slice(0, 160)}`)],
       tareas: ts,
       consultas_abiertas: S.esc
         .filter(x => x.estado === 'abierta')
@@ -100,7 +104,7 @@ export function snapshot() {
           esta_con: x.nivel,
           pregunta: x.tipo === 'permiso' ? x.items.map(descItem).join('; ') : x.pregunta
         })),
-      carpeta_personal: home,
+      carpeta_personal: aca ? detectados.get(entGeneral())?.home || '~' : home,
       trabajando_ahora: procs.size,
       // Las acciones van acá porque una sesión del Orquestador que ya estaba abierta no recibe el texto de sistema nuevo.
       ephemeral: S.efimeras?.length
@@ -110,7 +114,7 @@ export function snapshot() {
             tarjetas: efisOrq()
           }
         : undefined,
-      artifacts_leidos: (S.artLeidos || []).slice(-8).map(x => ({ link: x.link, archivo: x.path, cuando: rel(x.t) })),
+      artifacts_leidos: (S.artLeidos || []).slice(-8).map(x => ({ link: x.link, archivo: rutaPara(aca, x.path), cuando: rel(x.t) })),
       pedidos_ok: (S.okOrq || []).slice(-6).map(o => ({ que: o.que, estado: o.estado === 'abierta' ? 'esperando el OK' : o.estado, cuando: rel(o.t) })),
       logins_abiertos: (S.logins || [])
         .filter(l => l.estado === 'abierta')
@@ -145,7 +149,10 @@ export const notaSes = (ses: SesionNav[], sm?: SesionNav) =>
     : '';
 export function sisEmp(t: Tarea) {
   const j = jefeDe(t),
-    prof = linaje(t).length;
+    prof = linaje(t).length,
+    ent = entDe(t),
+    distro = distroEn(ent),
+    bin = distro ? rutaPara(distro, home + '\\.gestos\\bin') : '~/.gestos/bin';
   return `${t.nombre ? `Te llamás ${t.nombre}. ` : ''}Trabajás en HiveAgents, el tablero con el que la persona reparte trabajo entre sesiones de Claude Code. ${j ? `Sos parte del equipo de ${agente(j)}, responsable de "${j.titulo}". Tu rol: ${t.rol || 'general'}. Tu parte: "${t.titulo}"` : `Sos responsable de este trabajo: "${t.titulo}"`}${tk(t)}. Corrés sin nadie mirando la terminal: no hagas preguntas interactivas. Navegadores: nunca abras uno visible. Playwright (MCP, scripts o tests) siempre en modo headless; no uses headless:false, --headed ni "start" para abrir páginas. Si algo necesita que la persona inicie sesión, no abras nada vos: pedí el login y HiveAgents le abre el navegador visible con ese perfil y te avisa cuando terminó. Para mostrarle un archivo a la persona (HTML, PDF, imagen, documento), no lo abras vos con start, Invoke-Item ni un navegador: agregá al final de tu mensaje el bloque \`\`\`abrir {"rutas": ["<ruta absoluta>"]} \`\`\` y HiveAgents se lo abre en su pantalla y le deja un botón en el chat. No le preguntes si se abrió.
 - Si necesitás una decisión, un dato o un criterio que no podés resolver solo, terminá el turno con este bloque y nada después:
 \`\`\`escalar
@@ -168,14 +175,18 @@ HiveAgents lo baja como archivo HTML y te pasa la ruta en el próximo mensaje.
 {"cuenta": "usuario con el que hay que entrar", "urls": ["https://..."]}
 \`\`\`
 HiveAgents le abre a la persona una ventana para iniciar sesión con esa cuenta, la guarda para todos los agentes y te avisa cuando está lista. Nunca pidas, escribas ni guardes contraseñas. Solo si de verdad necesitás un perfil propio, agregá "perfil" (ruta del user-data-dir), "propio": true y "navegador" ("chrome" o "msedge").
-- Para APIs de Microsoft (Graph, Azure DevOps, SharePoint) preferí un token antes que el navegador: \`~/.gestos/bin/gx-token <recurso>\` devuelve un token de la sesión de la persona para https://graph.microsoft.com, 499b84ac-1321-427f-aa17-267ca6975798 (Azure DevOps) o https://<tenant>.sharepoint.com. Usalo en línea, sin mostrarlo ni guardarlo: curl -H "Authorization: Bearer $(~/.gestos/bin/gx-token https://graph.microsoft.com)" ... Si falla, pedí login.
+- Para APIs de Microsoft (Graph, Azure DevOps, SharePoint) preferí un token antes que el navegador: \`${bin}/gx-token <recurso>\` devuelve un token de la sesión de la persona para https://graph.microsoft.com, 499b84ac-1321-427f-aa17-267ca6975798 (Azure DevOps) o https://<tenant>.sharepoint.com. Usalo en línea, sin mostrarlo ni guardarlo: curl -H "Authorization: Bearer $(${bin}/gx-token https://graph.microsoft.com)" ... Si falla, pedí login.
 ${
   prof < 2
     ? `- Equipo: no hay jerarquía fija. Si tu trabajo se puede repartir en partes que avanzan en paralelo, o conviene sumar a alguien con otro rol (revisor, tester, documentador o el que haga falta), armá tu equipo terminando el turno con:
 \`\`\`equipo
 {"sumar": [{"nombre": "opcional: apodo corto para referirte a él (HiveAgents le asigna un nombre Agent-XXX)", "rol": "rol libre, ej. revisor", "titulo": "su parte", "detalle": "instrucciones completas: qué hacer, qué archivos tocar y cuáles no", "modelo": "opcional: sonnet, opus o haiku"}], "mensajes": [{"a": "nombre", "texto": "..."}], "cerrar": ["nombre"]}
 \`\`\`
-Si el rol coincide con un agente instalado se usa ese agente: ${roles.map(r => r.n).join(', ') || 'ninguno'}. Todos comparten tu carpeta de trabajo: repartí por archivos o módulos para que no se pisen. Sumá gente solo si ahorra tiempo de verdad; lo chico hacelo vos. Cuando alguien de tu equipo termina o pregunta, te llega como mensaje. Cada consulta trae un id: respondela con
+Si el rol coincide con un agente instalado se usa ese agente: ${
+        rolesDe(ent)
+          .map(r => r.n)
+          .join(', ') || 'ninguno'
+      }. Todos comparten tu carpeta de trabajo: repartí por archivos o módulos para que no se pisen. Sumá gente solo si ahorra tiempo de verdad; lo chico hacelo vos. Cuando alguien de tu equipo termina o pregunta, te llega como mensaje. Cada consulta trae un id: respondela con
 \`\`\`responder
 {"consulta": "<id>", "respuesta": "..."}
 \`\`\`
@@ -183,7 +194,7 @@ o, si no podés decidirla, subila con \`\`\`subir {"consulta": "<id>"} \`\`\`; s
 `
     : ''
 }- Las acciones que piden aprobación se bloquean y suben solas a la persona. No las reintentes ni busques otro camino para hacerlas: seguí con el resto y nombrá en el cierre lo que quedó bloqueado.
-- Al terminar, cerrá con un resumen corto: qué hiciste, qué archivos tocaste y qué queda pendiente.`;
+- Al terminar, cerrá con un resumen corto: qué hiciste, qué archivos tocaste y qué queda pendiente.${notaEntorno(ent)}`;
 }
 export const promptTarea = (t: Tarea, p: Proyecto) => {
   const j = jefeDe(t);
@@ -196,7 +207,7 @@ export const promptTarea = (t: Tarea, p: Proyecto) => {
             .join(', ') || 'solo vos por ahora'
         }.\n`
       : ''
-  }${t.worktree ? `Trabajás en el worktree ${t.worktree}, rama ${t.rama}.\n` : ''}\n${t.detalle || '(sin más detalle)'}${
+  }${t.worktree ? `Trabajás en el worktree ${rutaPara(distroEn(entDe(t)), t.worktree)}, rama ${t.rama}.\n` : ''}\n${t.detalle || '(sin más detalle)'}${
     decis(p.id).length
       ? `\n\nDecisiones que la persona ya tomó en este proyecto (respetalas y no las vuelvas a preguntar):\n${decis(p.id)
           .slice(-15)
@@ -218,7 +229,7 @@ export function sisEfi(p?: Proyecto | null) {
               .join(' | ')
           : '')
       : ''
-  }`;
+  }${notaEntorno(p ? entProy(p) : entGeneral())}`;
 }
 export function promptCom(t: Tarea, p: Proyecto, k: Sector) {
   const [n, foco] = SECTORES[k];

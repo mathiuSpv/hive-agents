@@ -18,12 +18,23 @@ Each agent is a `claude -p` process running in its project's folder.
 ## Requirements
 
 - Windows 10 or 11 with the Microsoft Edge WebView2 runtime
-- [Claude Code](https://docs.anthropic.com/claude-code) installed and signed in
-- git, and `gh` or `az` to check for pull requests. Projects inside WSL (`\\wsl.localhost\<distro>\...`) use the ones installed in that distro
+- [Claude Code](https://docs.anthropic.com/claude-code) installed and signed in, on Windows or in a WSL distro
+- git, and `gh` or `az` to check for pull requests, in the same place as Claude Code
 - Go (only to build from source)
 - Node 24 or later (only to change the interface: type checking and tests)
 
 `HiveAgents.exe` is self-contained: the interface and the icon are embedded, so it runs on its own without the source code.
+
+## Windows or WSL
+
+Each project has an environment: Windows or a WSL distro. Its agents, its committee, git, the worktrees, `~/.claude/agents` and `~/.claude.json` all come from there. HiveAgents picks it when you add the project:
+
+- A folder inside a distro (`\\wsl.localhost\<distro>\...`) uses that distro, unless Claude Code is only installed on Windows.
+- A folder on a Windows drive uses Windows, or the first distro with Claude Code if Windows doesn't have it. The distro sees it under `/mnt/c`.
+
+The Orchestrator has its own environment, chosen the same way. You can change any of them in Settings → Advanced, which also shows what was found in each place. Tasks that already started stay where their session is.
+
+In WSL, Claude Code is looked up with the `PATH` of your interactive shell, so installs through nvm or `~/.local/bin` work. Two limits: the saved browser sessions are encrypted by Windows, so agents in WSL don't get them, and Windows drives must be mounted under `/mnt` (the default).
 
 ## Build
 
@@ -66,7 +77,9 @@ Everything stays on your machine, in `~/.gestos`: state (`state.json`), logs for
 
 - `ventana`: WebView2 window, single instance, system tray, icons, notifications and real paths of dropped files
 - `puente`: the methods the page can call. Its test compares them with `web/src/puente/contrato.ts`
-- `procesos`: commands and long-running processes
+- `procesos`: commands, long-running processes and terminals
+- `wsl`: starting, listing and closing programs inside a WSL distro
+- `entorno`: finding claude and git on Windows and in each distro
 - `archivos`: file operations
 - `indice`: local history index (SQLite with full-text search) used to relate tasks and projects
 - `navegador`: browser sessions shared with the agents (local copy of the profile)

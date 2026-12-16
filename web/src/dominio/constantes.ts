@@ -53,6 +53,10 @@ export const FUERA = [
   'wsl* gh *',
   'wsl* az *'
 ].flatMap(c => [`Bash(${c})`, `PowerShell(${c})`]);
+/** Se agregan si el Orquestador corre en WSL: lo mismo, con los programas de Windows. */
+export const FUERA_WSL = ['git.exe push*', 'gh.exe *', 'az.cmd *', 'powershell.exe* git push*', 'powershell.exe* gh *', 'powershell.exe* az *', 'cmd.exe* git push*', 'cmd.exe* gh *', 'cmd.exe* az *'].map(
+  c => `Bash(${c})`
+);
 export const ROT = { max: 150e3, pausa: 80e3, pausaMs: 30 * 60e3 };
 export const OK_VENCE = 24 * 36e5;
 export const ESTADOS: [EstadoTarea, string, string][] = [

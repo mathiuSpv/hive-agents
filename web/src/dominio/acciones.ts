@@ -34,7 +34,7 @@ type Accion =
   | { tipo: 'abrir'; rutas: string[]; ruta?: string }
   | { tipo: 'pedir_ok'; que: string; como: string }
   | { tipo: 'leer_externo'; comando: string; proyecto?: string }
-  | { tipo: 'agregar_proyecto'; carpeta: string; nombre: string }
+  | { tipo: 'agregar_proyecto'; carpeta: string; nombre: string; entorno?: string }
   | { tipo: 'quitar_proyecto'; proyecto: string };
 export type TipoAccion = Accion['tipo'];
 

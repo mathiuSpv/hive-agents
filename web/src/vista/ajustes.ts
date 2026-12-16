@@ -3,10 +3,13 @@ import { esc } from '../base/texto.ts';
 import { fecha } from '../base/tiempo.ts';
 import { CATS, COM_RONDAS, MOD, SECTORES } from '../dominio/constantes.ts';
 import { critCats } from '../dominio/escalaciones.ts';
+import { detectados, distros, enDistro, entGeneral, entProy, nomEnt, sirve } from '../dominio/entornos.ts';
 import { S, claudeExe } from '../dominio/estado.ts';
 import { comSecs, panelMods } from '../dominio/limites.ts';
-import type { Categoria, Config, Modelo, Sector } from '../dominio/tipos.ts';
+import type { Categoria, Config, IdEntorno, Modelo, Sector } from '../dominio/tipos.ts';
+import { avisarFaltantes, cargarRoles, detectar, elegirGeneral } from '../servicios/entornos.ts';
 import { guardar } from '../servicios/guardado.ts';
+import { prepararOrq } from '../servicios/orquestador.ts';
 import { planificar } from '../servicios/planificador.ts';
 import { abrirDlg, cerrarDlg } from './dialogos.ts';
 import { $ } from './dom.ts';
@@ -28,6 +31,59 @@ export function aplicarTema() {
   const v = temaEf();
   document.documentElement.setAttribute('data-theme', v);
   ventanaChat()?.document.documentElement.setAttribute('data-theme', v);
+}
+const entornos = (): IdEntorno[] => ['windows', ...distros.map(enDistro)];
+/** Qué claude y qué git hay en cada entorno, según lo último que se miró. */
+const estadoEnt = () =>
+  entornos()
+    .map(e => {
+      const d = detectados.get(e),
+        claude = (e === 'windows' && S.config.claude) || d?.claude;
+      return `<li><b>${esc(nomEnt(e))}</b>: ${!d ? 'sin mirar' : d.falla ? '⚠️ ' + esc(d.falla) : `${claude ? `✓ claude <code>${esc(claude)}</code>` : '⚠️ sin claude'} · ${d.git ? '✓ git' : '⚠️ sin git'}`}</li>`;
+    })
+    .join('');
+/** Dónde corre cada cosa. Sin WSL no hay nada que elegir. */
+function ajustesEnt() {
+  if (!distros.length) return '';
+  const sel = (id: string, n: string, v: IdEntorno, L: IdEntorno[]) =>
+    `<label>${n}<select class="a-ent" data-id="${esc(id)}">${[...new Set([...L, v])].map(e => `<option value="${esc(e)}"${e === v ? ' selected' : ''}>${esc(nomEnt(e))}</option>`).join('')}</select></label>`;
+  return `<details class="ajd" open><summary>Dónde corren Claude Code y git</summary><div class="two">${sel('', 'Orquestador', entGeneral(), entornos())}${S.proyectos
+    .map(p =>
+      sel(
+        p.id,
+        esc(p.nombre),
+        entProy(p),
+        entornos().filter(e => sirve(e, p.path))
+      )
+    )
+    .join('')}</div><p class="hint">Las tareas que ya arrancaron siguen donde estaban.</p><ul class="hint" id="a-ents">${estadoEnt()}</ul><div class="bt"><button type="button" data-a="entornos">Buscar de nuevo</button></div></details>`;
+}
+/** Mira todos los entornos y actualiza el diálogo a medida que contestan. */
+export async function buscarEntornos() {
+  const pinta = (h: string) => {
+    const u = document.querySelector('#a-ents');
+    if (u) u.innerHTML = h;
+  };
+  pinta('<li>Buscando…</li>');
+  await Promise.all(entornos().map(e => detectar(e, true)));
+  pinta(estadoEnt());
+}
+/** Guarda los entornos elegidos. */
+function guardarEntornos() {
+  const nuevos = new Set<IdEntorno>();
+  for (const s of document.querySelectorAll<HTMLSelectElement>('#dlg .a-ent')) {
+    const e = s.value as IdEntorno,
+      p = S.proyectos.find(x => x.id === s.dataset.id);
+    if (p ? entProy(p) === e : s.dataset.id || entGeneral() === e) continue;
+    if (p) p.entorno = e;
+    else S.config.entorno = e;
+    nuevos.add(e);
+  }
+  for (const e of nuevos) {
+    avisarFaltantes(e);
+    cargarRoles(e).then(render);
+  }
+  if (nuevos.size) prepararOrq();
 }
 export function modalAjustes() {
   const ck = (id: string, on: boolean, txt: string, ayuda: string) =>
@@ -70,7 +126,7 @@ export function modalAjustes() {
       )
       .join('')}</div>
     <label>Modelo del comité<select id="a-cmod">${MOD.map(m => `<option value="${m}"${m === (S.config.comiteMod || 'sonnet') ? ' selected' : ''}>${m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></label></section>
-  <section class="ajs" data-s="ava"><label>Programa claude<input id="a-claude" value="${esc(S.config.claude)}" placeholder="${esc(claudeExe())}"></label><p class="hint">Dejalo vacío para usar el que encuentra HiveAgents.</p></section>
+  <section class="ajs" data-s="ava"><label>Programa claude${distros.length ? ' en Windows' : ''}<input id="a-claude" value="${esc(S.config.claude)}" placeholder="${esc(claudeExe())}"></label><p class="hint">Dejalo vacío para usar el que encuentra HiveAgents.</p>${ajustesEnt()}</section>
   <div class="bt end"><button type="button" data-a="cerrarDlg">Cancelar</button><button class="pri">Guardar</button></div>`
   );
 }
@@ -97,7 +153,18 @@ export function guardarAjustes() {
     panelMods: v('a-pmods'),
     panelTope: Math.min(100, Math.max(0, parseInt(v('a-ptope')) || 75))
   };
+  // La sesión del Orquestador puede no estar con el programa nuevo: que empiece otra.
+  const otro = c.claude !== S.config.claude;
+  if (otro) S.orqEnt = 'otro';
   Object.assign(S.config, c);
+  guardarEntornos();
+  if (otro)
+    elegirGeneral()
+      .then(prepararOrq)
+      .then(() => {
+        guardar();
+        render();
+      });
   cerrarDlg();
   guardar();
   render();

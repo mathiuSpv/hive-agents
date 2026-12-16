@@ -1,6 +1,6 @@
 // Lector de artifacts: claude -p no carga el servidor de artifacts, así que HiveAgents abre una sesión
 // interactiva de claude en una pseudoconsola oculta, le pide read_artifact y saca el documento del
-// registro de esa sesión. Uso: path, err := lector.Leer(home, "<link o id>", "<claude.exe>") deja ~/.gestos/artifacts/<id>.html.
+// registro de esa sesión. Uso: path, err := lector.Leer(home, "<link o id>", lector.Claude{...}) deja ~/.gestos/artifacts/<id>.html.
 package lector
 
 import (
@@ -19,7 +19,40 @@ import (
 
 	"gestos/internal/pty"
 	"gestos/internal/win32"
+	"gestos/internal/wsl"
+
+	"golang.org/x/sys/windows"
 )
+
+// Claude es el claude que abre la sesión. Distro y Path van vacíos si es el de Windows.
+type Claude struct {
+	Exe string
+	// Casa es la carpeta personal donde guarda sus sesiones, vista desde Windows.
+	Casa, Distro, Path string
+}
+
+// abrir arranca la sesión y devuelve cómo cerrarla con todos sus procesos.
+func (c Claude) abrir(dir string, args []string) (*pty.Proc, func(), error) {
+	linea, cerrarWsl := windows.ComposeCommandLine(append([]string{c.Exe}, args...)), func() {}
+	if c.Distro != "" {
+		// Lo que hay que confiar es una carpeta de Linux: se usa la personal de la distro, no la de Windows.
+		if _, err := wsl.Script(time.Minute, c.Distro, `mkdir -p "$HOME/.gestos/lector"`); err != nil {
+			return nil, nil, err
+		}
+		id := wsl.NuevoID()
+		L, err := wsl.Programa{Distro: c.Distro, Cwd: "~", Env: map[string]string{"PATH": c.Path}, ID: id,
+			Exe: "sh", Args: append([]string{"-c", `cd .gestos/lector && exec "$@"`, "lector", c.Exe}, args...)}.Linea()
+		if err != nil {
+			return nil, nil, err
+		}
+		linea, cerrarWsl = windows.ComposeCommandLine(L), func() { _ = wsl.Matar(c.Distro, id, 0, false) }
+	}
+	p, err := pty.Start(linea, dir, 160, 50)
+	if err != nil {
+		return nil, nil, err
+	}
+	return p, func() { cerrarWsl(); win32.MatarArbol(p.Pid); p.Close() }, nil
+}
 
 var (
 	lectorMu   sync.Mutex
@@ -47,7 +80,7 @@ type linea struct {
 }
 
 // Leer deja el documento del artifact en <home>/.gestos/artifacts/<id>.html y devuelve esa ruta.
-func Leer(home, link, exe string) (string, error) {
+func Leer(home, link string, c Claude) (string, error) {
 	link = strings.TrimSpace(link)
 	if !reLink.MatchString(link) {
 		return "", fmt.Errorf("link de artifact inválido")
@@ -72,12 +105,11 @@ func Leer(home, link, exe string) (string, error) {
 	}
 	sid := nuevoUUID()
 	prompt := "Usá la herramienta read_artifact del servidor claude-artifacts para leer el artifact " + link + " completo; si devuelve next_offset, seguí leyendo desde ahí hasta el final. No hagas nada más. Cuando termines respondé solo la palabra TERMINADO."
-	cmd := `"` + exe + `" --session-id ` + sid + ` --model haiku --allowedTools mcp__claude-artifacts__read_artifact mcp__claude-artifacts__get_artifact -- "` + prompt + `"`
-	p, err := pty.Start(cmd, dir, 160, 50)
+	p, cerrar, err := c.abrir(dir, []string{"--session-id", sid, "--model", "haiku", "--allowedTools", "mcp__claude-artifacts__read_artifact", "mcp__claude-artifacts__get_artifact", "--", prompt})
 	if err != nil {
 		return "", fmt.Errorf("no pude abrir la sesión lectora: %w", err)
 	}
-	defer func() { win32.MatarArbol(p.Pid); p.Close() }()
+	defer cerrar()
 	var mu sync.Mutex
 	var pant strings.Builder
 	go func() {
@@ -118,7 +150,7 @@ func Leer(home, link, exe string) (string, error) {
 			return "", fmt.Errorf("la sesión lectora no arrancó: la carpeta %s no quedó como confiable", dir)
 		}
 		if tr == "" {
-			if m, _ := filepath.Glob(filepath.Join(home, ".claude", "projects", "*", sid+".jsonl")); len(m) > 0 {
+			if m, _ := filepath.Glob(filepath.Join(c.Casa, ".claude", "projects", "*", sid+".jsonl")); len(m) > 0 {
 				tr = m[0]
 			}
 			continue

@@ -5,11 +5,12 @@ import { feed } from '../dominio/chat.ts';
 import { ROLES_PANEL } from '../dominio/constantes.ts';
 import { decisionDeEsc } from '../dominio/decisiones.ts';
 import { cerrarEsc, chatEsc } from '../dominio/escalaciones.ts';
+import { lugarDe } from '../dominio/entornos.ts';
 import { S } from '../dominio/estado.ts';
 import { descItem, regla } from '../dominio/eventos.ts';
 import { panelMods, usaPanel } from '../dominio/limites.ts';
 import { basePanel } from '../dominio/prompts.ts';
-import { aBandeja, agente, encolar, jefeDe, proy, tarea } from '../dominio/tareas.ts';
+import { aBandeja, agente, encolar, jefeDe, tarea } from '../dominio/tareas.ts';
 import { avisar } from './avisos.ts';
 import { guardar } from './guardado.ts';
 import { votar } from './lectura.ts';
@@ -80,8 +81,7 @@ export function aCritica(x: Consulta, motivo: string) {
 export async function panel(x: Consulta) {
   const t = tarea(x.tareaId);
   if (!t || x.enRuta) return;
-  const p = proy(t.proyectoId),
-    cwd = t.worktree || p.path,
+  const lugar = lugarDe(t),
     M = panelMods(),
     n = M.length,
     R = (i: number) => ROLES_PANEL[i % ROLES_PANEL.length]!;
@@ -98,7 +98,7 @@ export async function panel(x: Consulta) {
     const r = await Promise.all(
       M.map((m, i) =>
         votar(
-          cwd,
+          lugar,
           m,
           basePanel(x, t, R(i)[0], R(i)[1], n) +
             `\nOpciones:\n${ops}\nTerminá con este bloque y nada después:\n\`\`\`voto\n{"opcion": <número de la opción, o null para abstenerte>, "respuesta": "lo que le dirías al agente, concreto", "motivo": "por qué, en una o dos oraciones"}\n\`\`\``
@@ -121,7 +121,7 @@ export async function panel(x: Consulta) {
     texto = ok ? `Opción elegida: ${V[0]!.voto}.\n${V[0]!.respuesta}`.trim() : '';
   } else {
     const b = await votar(
-      cwd,
+      lugar,
       M[0]!,
       basePanel(x, t, R(0)[0], R(0)[1], n) +
         '\nProponé la respuesta. Terminá con este bloque y nada después:\n```voto\n{"respuesta": "lo que le dirías al agente, concreto, o null para abstenerte", "motivo": "por qué, en una o dos oraciones"}\n```'
@@ -137,7 +137,7 @@ export async function panel(x: Consulta) {
       const r = await Promise.all(
         M.slice(1).map((m, i) =>
           votar(
-            cwd,
+            lugar,
             m,
             basePanel(x, t, R(i + 1)[0], R(i + 1)[1], n) +
               `\nOtro miembro del panel propuso esta respuesta:\n${prop}\nMotivo: ${V[0]!.motivo}\nRevisala por tu cuenta. Terminá con este bloque y nada después:\n\`\`\`voto\n{"aprueba": true, "motivo": "por qué, en una o dos oraciones"}\n\`\`\`\n("aprueba": false si está mal, null para abstenerte.)`
