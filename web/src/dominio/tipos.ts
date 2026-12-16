@@ -169,20 +169,25 @@ export interface Mensaje {
   dur?: number;
   cita?: string;
   citaEsc?: string | null;
+  /** Mensaje del Orquestador al que responde la persona. */
+  citaId?: string;
   cola?: boolean;
   esc?: string;
   login?: string;
   archivos?: string[];
   tareaId?: string;
   tareas?: string[];
+  /** No lo escribió la persona ni es la respuesta a algo que ella escribió. */
   auto?: boolean;
   efi?: string;
+  /** Pedidos de OK que se aprueban o rechazan desde este mensaje. */
+  oks?: string[];
 }
 export interface PasoOrq {
   k: 'pen' | 'tool' | 'sub' | 'txt' | 'err';
   s: string;
 }
-interface PedidoOk {
+export interface PedidoOk {
   id: string;
   que: string;
   como: string;

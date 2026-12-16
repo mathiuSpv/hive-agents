@@ -11,6 +11,7 @@ Windows desktop app that splits work across Claude Code sessions. You talk to an
 - **Tasks:** multi-step work that edits files. They go on the board, their agent can put together a team that works in parallel and, when finished, they go through the approval committee.
 - **Approval committee:** agents for each area (security, code quality, functional and other optional ones) review the changes in parallel. If they request changes, the work goes back to the agent before it reaches you.
 - **Questions:** each agent escalates to its lead, to a panel that votes on technical questions, or to the orchestrator. Critical questions (production, data, credentials, publishing, scope, costs) go straight to you.
+- **Outside this machine:** the orchestrator can read GitHub and Azure DevOps on its own, through a fixed list of read-only `gh` and `az` commands that HiveAgents runs. Anything that writes or publishes waits for your OK: use the buttons or just answer "ok" or "no" in the chat.
 
 Each agent is a `claude -p` process running in its project's folder.
 

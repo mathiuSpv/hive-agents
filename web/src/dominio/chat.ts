@@ -4,7 +4,7 @@ import { S } from './estado.ts';
 import type { Mensaje, Novedad, Tarea } from './tipos.ts';
 
 export function chatSis(txt: string, extra?: Partial<Mensaje>) {
-  const m: Mensaje = { id: uid(), rol: 'orq', texto: txt, acciones: [], estado: 'info', t: Date.now(), ...extra };
+  const m: Mensaje = { id: uid(), rol: 'orq', texto: txt, acciones: [], estado: 'info', auto: true, t: Date.now(), ...extra };
   (S.orqHist || (S.orqHist = [])).push(m);
   return m;
 }

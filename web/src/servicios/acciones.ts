@@ -5,6 +5,7 @@ import { MOD, esPrio } from '../dominio/constantes.ts';
 import { anotarDecision, decis } from '../dominio/decisiones.ts';
 import { cerrarEsc, escDe, escId } from '../dominio/escalaciones.ts';
 import { S, roles } from '../dominio/estado.ts';
+import { lecturaExterna } from '../dominio/externas.ts';
 import { permLocal } from '../dominio/eventos.ts';
 import { buscarProy, encolar, hijos, nombrar, tarea } from '../dominio/tareas.ts';
 import { D } from '../puente/escritorio.ts';
@@ -17,11 +18,12 @@ import { avisar } from './avisos.ts';
 import { cerrar, marcarHecha } from './cierre.ts';
 import { aPersona, permiso, responderEsc } from './consultas.ts';
 import { efimera } from './efimeras.ts';
+import { entregarLecturas, leerExterna } from './externas.ts';
 import { guardar } from './guardado.ts';
 import { loginListo, pedirLogin } from './sesiones.ts';
 
 /** Devuelve 'ok' o el motivo por el que no se pudo, para mostrarlo en el chat. */
-async function ejecutar(a: Recibida): Promise<string> {
+async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[]): Promise<string> {
   const t = 'tarea' in a && a.tarea ? tarea(a.tarea) : null;
   switch (a.tipo) {
     case 'permiso': {
@@ -50,11 +52,25 @@ async function ejecutar(a: Recibida): Promise<string> {
       if (ya) {
         ya.como = String(a.como || ya.como || '');
         ya.t = Date.now();
+        (m.oks ||= []).push(ya.id);
         return 'ok (ya estaba pedido; sigue esperando el OK de la persona)';
       }
-      (S.okOrq || (S.okOrq = [])).push({ id: uid(), que, como: String(a.como || ''), estado: 'abierta', t: Date.now() });
+      const o = { id: uid(), que, como: String(a.como || ''), estado: 'abierta' as const, t: Date.now() };
+      (S.okOrq || (S.okOrq = [])).push(o);
+      (m.oks ||= []).push(o.id);
       avisar('El Orquestador pide tu OK: ' + que);
       return 'ok';
+    }
+    case 'leer_externo': {
+      const p = a.proyecto ? buscarProy(a.proyecto) : undefined;
+      const l = a.proyecto && !p ? 'No existe ese proyecto.' : lecturaExterna(a.comando);
+      if (typeof l !== 'string') {
+        lecturas.push(leerExterna(l, p));
+        return 'ok';
+      }
+      // También al Orquestador: si no, no se entera y cuenta otra causa.
+      lecturas.push(Promise.resolve(`$ ${a.comando}\nHiveAgents no lo corrió: ${l}`));
+      return l;
     }
     case 'agregar_proyecto': {
       const path = String(a.carpeta || '')
@@ -203,10 +219,11 @@ async function ejecutar(a: Recibida): Promise<string> {
 }
 export async function ejecutarPlan(m: Mensaje) {
   m.estado = 'ejecutando';
-  const r = [];
+  const r = [],
+    lecturas: Promise<string>[] = [];
   for (const a of m.acciones || []) {
     try {
-      r.push(await ejecutar(a as Recibida));
+      r.push(await ejecutar(a as Recibida, m, lecturas));
     } catch (e) {
       r.push((e as Error).message);
     }
@@ -216,4 +233,5 @@ export async function ejecutarPlan(m: Mensaje) {
   guardar();
   emitir('todo');
   emitir('planificar');
+  if (lecturas.length) entregarLecturas(lecturas);
 }

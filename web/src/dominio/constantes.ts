@@ -33,18 +33,26 @@ export const ROLES_PANEL: [rol: string, guia: string][] = [
   ['abogado del diablo', 'Buscá a propósito por qué la opción más obvia podría estar mal y qué se está pasando por alto.']
 ];
 export const NIVEL: Partial<Record<Nivel, string>> = { vos: 'Vos', chad: 'Orquestador', panel: 'Panel', gestos: 'HiveAgents' };
+/**
+ * Lo que el Orquestador no puede correr sin el OK. gh y az van enteros porque una regla de --disallowedTools le gana
+ * a --allowedTools: no se puede abrir solo lo que lee. Para eso está la acción leer_externo.
+ */
 export const FUERA = [
-  'Bash(git push *)',
-  'Bash(git push)',
-  'Bash(gh *)',
-  'Bash(az *)',
-  'Bash(ssh *)',
-  'Bash(scp *)',
-  'Bash(docker push *)',
-  'Bash(npm publish *)',
-  'Bash(pnpm publish *)',
-  'Bash(kubectl *)'
-];
+  'git push *',
+  'git push',
+  'gh *',
+  'az *',
+  'ssh *',
+  'scp *',
+  'docker push *',
+  'npm publish *',
+  'pnpm publish *',
+  'kubectl *',
+  // Lo mismo desde Windows, en un repo que está en WSL.
+  'wsl* git push*',
+  'wsl* gh *',
+  'wsl* az *'
+].flatMap(c => [`Bash(${c})`, `PowerShell(${c})`]);
 export const ROT = { max: 150e3, pausa: 80e3, pausaMs: 30 * 60e3 };
 export const OK_VENCE = 24 * 36e5;
 export const ESTADOS: [EstadoTarea, string, string][] = [
@@ -88,6 +96,8 @@ export const COM_TXT: Record<EstadoComite, string> = {
   cortado: 'cortado'
 };
 export const RAMA_BASE = /^(main|master|develop|dev|trunk|qas|qa|release)$/i;
-export const AUTO_OK = new Set<TipoAccion>(['responder', 'permiso', 'a_la_persona', 'mensaje', 'decision', 'hecha']);
+export const AUTO_OK = new Set<TipoAccion>(['responder', 'permiso', 'a_la_persona', 'mensaje', 'decision', 'hecha', 'leer_externo']);
+/** Un plan que solo tiene estas se ejecuta aunque la persona haya pedido confirmar los planes: no cambian nada. */
+export const DIRECTAS = new Set<TipoAccion>(['ephemeral', 'leer_externo', 'pedir_ok']);
 export const RE_FUERA =
   /\b(git\s+push|gh|az|ssh|scp|sftp|rsync|docker\s+(push|login)|npm\s+publish|pnpm\s+publish|kubectl|curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|sqlcmd|mysql|psql|mongosh)\b/i;

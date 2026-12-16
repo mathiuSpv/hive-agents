@@ -9,7 +9,7 @@ import { abrirRuta, mostrarRuta } from '../servicios/archivos.ts';
 import { marcarHecha } from '../servicios/cierre.ts';
 import { permiso, responderEsc } from '../servicios/consultas.ts';
 import { cargarLog, guardar } from '../servicios/guardado.ts';
-import { orq, orquestar } from '../servicios/orquestador.ts';
+import { resolverOk } from '../servicios/orquestador.ts';
 import { abrirLogin, loginListo, olvidarSesion } from '../servicios/sesiones.ts';
 import { aplicarTema, modalAjustes } from './ajustes.ts';
 import { pintarCita } from './chat.ts';
@@ -26,19 +26,19 @@ const permisoDe = (id: string) => {
   const x = escId(id);
   return x?.tipo === 'permiso' ? x : undefined;
 };
+const resolver = (id: string, aprobar: boolean) => {
+  const mal = resolverOk(
+    (S.okOrq || []).find(x => x.id === id),
+    aprobar
+  );
+  if (mal) toast(mal);
+};
 export const A = {
   okSi: id => {
-    const o = (S.okOrq || []).find(x => x.id === id);
-    if (!o || o.estado !== 'abierta') return;
-    if (orq.ocupado) return toast('El Orquestador está pensando: aprobalo cuando termine.');
-    o.estado = 'aprobada';
-    orquestar('OK de la persona para: ' + o.que + (o.como ? '\n' + o.como : '') + '\nEjecutalo ahora.', { libre: true });
+    resolver(id, true);
   },
   okNo: id => {
-    const o = (S.okOrq || []).find(x => x.id === id);
-    if (!o || o.estado !== 'abierta') return;
-    o.estado = 'rechazada';
-    (S.orqHist ||= []).push({ id: uid(), rol: 'vos', texto: 'Rechacé: ' + o.que, t: Date.now() });
+    resolver(id, false);
   },
   citar: id => {
     const m = (S.orqHist || []).find(x => x.id === id);

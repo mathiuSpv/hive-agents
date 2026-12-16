@@ -7,7 +7,7 @@ import { escId } from '../dominio/escalaciones.ts';
 import { S } from '../dominio/estado.ts';
 import { agente, tarea } from '../dominio/tareas.ts';
 import type { Recibida } from '../dominio/acciones.ts';
-import type { Escalacion, Mensaje, PasoOrq, Tarea } from '../dominio/tipos.ts';
+import type { Escalacion, Mensaje, PasoOrq, PedidoOk, Tarea } from '../dominio/tipos.ts';
 import { orq, pedirAlOrquestador } from '../servicios/orquestador.ts';
 import { OQI } from './dibujos.ts';
 import { $, onDoc, revBaj } from './dom.ts';
@@ -24,6 +24,7 @@ export function renderChat() {
     H.length,
     H.map(m => (m.estado || '') + (m.cola ? 'c' : '')).join(),
     (S.logins || []).map(l => l.estado[0]).join(''),
+    (S.okOrq || []).map(o => o.estado[0] + o.t).join(),
     orq.ocupado,
     orq.vivo.length,
     ui.verOrq,
@@ -85,7 +86,7 @@ export function om(m: Mensaje) {
   const xr = m.esc ? escId(m.esc) : null;
   const resp = xr && xr.estado !== 'abierta';
   if (m.rol === 'vos')
-    return `<div class="om vos${m.cola ? ' cola' : ''}">${m.cita ? `<div class="q">${esc(m.cita)}</div>` : ''}${esc(m.texto)}${m.cola ? `<span class="enc">⏳ en cola <button type="button" class="rp on" data-a="sacarCola" data-id="${esc(m.id)}" title="Sacar de la cola" aria-label="Sacar de la cola">✕</button></span>` : ''}</div>`;
+    return `<div class="om vos${m.cola ? ' cola' : ''}">${m.cita ? `<div class="q">${esc(m.cita)}</div>` : ''}${esc(m.auto ? m.texto.split('\n')[0] : m.texto)}${m.cola ? `<span class="enc">⏳ en cola <button type="button" class="rp on" data-a="sacarCola" data-id="${esc(m.id)}" title="Sacar de la cola" aria-label="Sacar de la cola">✕</button></span>` : ''}</div>`;
   const fallas = (m.resultados || []).map((r, j) => (r && r !== 'ok' ? describir(m.acciones![j] as Recibida) + ': ' + r : null)).filter(Boolean);
   const acc =
     m.estado === 'propuesta' && m.acciones?.length
@@ -93,10 +94,21 @@ export function om(m: Mensaje) {
       : fallas.length
         ? `<p class="hint">No pude: ${esc(fallas.join(' · '))}</p>`
         : '';
-  return `<div class="om orq${m.estado === 'error' ? ' err' : ''}${resp ? ' resp' : ''}" data-mid="${esc(m.id)}"><b><span>ORQUESTADOR · ${hora(m.t)}${resp ? ' · ✓ respondido' : xr ? ' · pendiente en 🔔' : ''}</span>${reDe(m, xr)}${m.traza?.length ? `<button type="button" class="rp" data-a="verTraza" data-id="${esc(m.id)}" title="Pasos" aria-label="Pasos">${ui.trazas.has(m.id) ? '🧭 ✕' : '🧭 ' + m.traza.length}</button>` : ''}<button type="button" class="rp" data-a="citar" data-id="${esc(m.id)}" title="Responder a este mensaje (si seleccionás un texto, responde a esa parte)" aria-label="Responder">↩</button></b>${ui.trazas.has(m.id) && m.traza?.length ? traza(m.traza, true) : ''}<div class="md">${md(m.texto)}</div>${m.login ? botonesLogin(m.login) : ''}${m.archivos?.length ? botonesArch(m.archivos) : ''}${acc}</div>`;
+  return `<div class="om orq${m.estado === 'error' ? ' err' : ''}${resp ? ' resp' : ''}" data-mid="${esc(m.id)}"><b><span>ORQUESTADOR · ${hora(m.t)}${resp ? ' · ✓ respondido' : xr ? ' · pendiente en 🔔' : ''}</span>${reDe(m, xr)}${m.traza?.length ? `<button type="button" class="rp" data-a="verTraza" data-id="${esc(m.id)}" title="Pasos" aria-label="Pasos">${ui.trazas.has(m.id) ? '🧭 ✕' : '🧭 ' + m.traza.length}</button>` : ''}<button type="button" class="rp" data-a="citar" data-id="${esc(m.id)}" title="Responder a este mensaje (si seleccionás un texto, responde a esa parte)" aria-label="Responder">↩</button></b>${ui.trazas.has(m.id) && m.traza?.length ? traza(m.traza, true) : ''}<div class="md">${md(m.texto)}</div>${(m.oks || []).map(tarjetaDe).join('')}${m.login ? botonesLogin(m.login) : ''}${m.archivos?.length ? botonesArch(m.archivos) : ''}${acc}</div>`;
 }
 const botonesArch = (L: string[]) =>
   `<div class="bt">${L.map(r => `<button data-a="abrirArch" data-id="${esc(r)}" title="${esc(r)}">📄 ${esc(String(r).split(/[\\/]/).pop() || r)}</button>`).join('')}</div>`;
+/** Un pedido de OK pendiente, igual en el chat y en 🔔. */
+export const tarjetaOk = (o: PedidoOk, donde: string) =>
+  `<article class="ec"><b class="eh">ORQUESTADOR · fuera de esta máquina</b><div class="eq md">${md(o.que)}</div>${o.como ? `<pre class="cmd">${esc(o.como)}</pre>` : ''}<div class="bt"><button class="pri" data-a="okSi" data-id="${esc(o.id)}" title="Aprobar y ejecutar">✓ Aprobar</button><button data-a="okNo" data-id="${esc(o.id)}" title="Rechazar sin ejecutar">✕ Rechazar</button></div><p class="hint">${donde}</p></article>`;
+const OK_TXT: Record<PedidoOk['estado'], string> = { abierta: '', aprobada: '✓ Aprobado', rechazada: '✕ Rechazado', descartada: 'Descartado', vencida: 'Venció sin tu OK' };
+function tarjetaDe(id: string) {
+  const o = (S.okOrq || []).find(x => x.id === id);
+  if (!o) return '';
+  if (o.estado !== 'abierta') return `<p class="hint">${OK_TXT[o.estado]}: ${esc(o.que)}</p>`;
+  const varios = (S.okOrq || []).filter(x => x.estado === 'abierta').length > 1;
+  return tarjetaOk(o, varios ? 'Hay más de un pedido: elegí con el botón.' : 'Usá los botones o contestá <b>ok</b> o <b>no</b> en el chat.');
+}
 function botonesLogin(id: string) {
   const L = (S.logins || []).find(l => l.id === id);
   if (!L) return '';

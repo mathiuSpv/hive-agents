@@ -88,6 +88,8 @@ export async function contarPr(carpeta: string, remoto: string, rama: string) {
   const n = r?.code === 0 ? r.out.trim().split(/\s+/).pop() : '';
   return n && /^\d+$/.test(n) ? Number(n) : null;
 }
+/** gh o az en la carpeta, con los argumentos ya validados por quien llama. */
+export const cliExterna = (carpeta: string, programa: 'gh' | 'az', args: string[]) => correr(carpeta, programa, args, { perfil: true, timeout: 60000 });
 export async function nuevoWorktree(repo: string, dir: string, rama: string) {
   await gitOk(repo, ['worktree', 'add', enWsl(dir)?.ruta ?? dir, '-b', rama], { timeout: 60000 });
 }

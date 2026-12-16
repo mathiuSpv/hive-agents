@@ -452,21 +452,37 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«9334:042d6a605c19» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«11221:f49e0e36bd28» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
      "--disallowedTools",
      "Bash(git push *)",
+     "PowerShell(git push *)",
      "Bash(git push)",
+     "PowerShell(git push)",
      "Bash(gh *)",
+     "PowerShell(gh *)",
      "Bash(az *)",
+     "PowerShell(az *)",
      "Bash(ssh *)",
+     "PowerShell(ssh *)",
      "Bash(scp *)",
+     "PowerShell(scp *)",
      "Bash(docker push *)",
+     "PowerShell(docker push *)",
      "Bash(npm publish *)",
+     "PowerShell(npm publish *)",
      "Bash(pnpm publish *)",
+     "PowerShell(pnpm publish *)",
      "Bash(kubectl *)",
+     "PowerShell(kubectl *)",
+     "Bash(wsl* git push*)",
+     "PowerShell(wsl* git push*)",
+     "Bash(wsl* gh *)",
+     "PowerShell(wsl* gh *)",
+     "Bash(wsl* az *)",
+     "PowerShell(wsl* az *)",
      "--strict-mcp-config",
      "--mcp-config",
      "C:\\Users\\demo\\.gestos\\mcp-chad.json"
@@ -474,7 +490,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«767:0c1a7b0e99fc» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«1227:c7cb133bea17» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "writeFile",
@@ -639,15 +655,31 @@
      "--dangerously-skip-permissions",
      "--disallowedTools",
      "Bash(git push *)",
+     "PowerShell(git push *)",
      "Bash(git push)",
+     "PowerShell(git push)",
      "Bash(gh *)",
+     "PowerShell(gh *)",
      "Bash(az *)",
+     "PowerShell(az *)",
      "Bash(ssh *)",
+     "PowerShell(ssh *)",
      "Bash(scp *)",
+     "PowerShell(scp *)",
      "Bash(docker push *)",
+     "PowerShell(docker push *)",
      "Bash(npm publish *)",
+     "PowerShell(npm publish *)",
      "Bash(pnpm publish *)",
+     "PowerShell(pnpm publish *)",
      "Bash(kubectl *)",
+     "PowerShell(kubectl *)",
+     "Bash(wsl* git push*)",
+     "PowerShell(wsl* git push*)",
+     "Bash(wsl* gh *)",
+     "PowerShell(wsl* gh *)",
+     "Bash(wsl* az *)",
+     "PowerShell(wsl* az *)",
      "--strict-mcp-config",
      "--mcp-config",
      "C:\\Users\\demo\\.gestos\\mcp-chad.json"
@@ -655,7 +687,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«2187:7b1b57f32dbd» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«2647:aa556df1bb1d» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "notify",
@@ -1044,15 +1076,31 @@
      "--dangerously-skip-permissions",
      "--disallowedTools",
      "Bash(git push *)",
+     "PowerShell(git push *)",
      "Bash(git push)",
+     "PowerShell(git push)",
      "Bash(gh *)",
+     "PowerShell(gh *)",
      "Bash(az *)",
+     "PowerShell(az *)",
      "Bash(ssh *)",
+     "PowerShell(ssh *)",
      "Bash(scp *)",
+     "PowerShell(scp *)",
      "Bash(docker push *)",
+     "PowerShell(docker push *)",
      "Bash(npm publish *)",
+     "PowerShell(npm publish *)",
      "Bash(pnpm publish *)",
+     "PowerShell(pnpm publish *)",
      "Bash(kubectl *)",
+     "PowerShell(kubectl *)",
+     "Bash(wsl* git push*)",
+     "PowerShell(wsl* git push*)",
+     "Bash(wsl* gh *)",
+     "PowerShell(wsl* gh *)",
+     "Bash(wsl* az *)",
+     "PowerShell(wsl* az *)",
      "--strict-mcp-config",
      "--mcp-config",
      "C:\\Users\\demo\\.gestos\\mcp-chad.json"
@@ -1060,7 +1108,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«4087:4ab2f3ac77d4» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«4547:32f8688d9907» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "notify",
@@ -1261,6 +1309,7 @@
      "texto": "⚠️ **Crítica** (Borrar o modificar datos) · **Agent-8CJ · general** pregunta (demo · Gama):\n¿Borro la tabla?\n\n- Sí\n- No\n\nRespondeme acá y se lo paso.",
      "acciones": [],
      "estado": "info",
+     "auto": true,
      "t": 1797382800000,
      "esc": "00000006-0000-4000-8000-000000000000"
     }
@@ -1342,21 +1391,37 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«9334:042d6a605c19» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«11221:f49e0e36bd28» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
      "--disallowedTools",
      "Bash(git push *)",
+     "PowerShell(git push *)",
      "Bash(git push)",
+     "PowerShell(git push)",
      "Bash(gh *)",
+     "PowerShell(gh *)",
      "Bash(az *)",
+     "PowerShell(az *)",
      "Bash(ssh *)",
+     "PowerShell(ssh *)",
      "Bash(scp *)",
+     "PowerShell(scp *)",
      "Bash(docker push *)",
+     "PowerShell(docker push *)",
      "Bash(npm publish *)",
+     "PowerShell(npm publish *)",
      "Bash(pnpm publish *)",
+     "PowerShell(pnpm publish *)",
      "Bash(kubectl *)",
+     "PowerShell(kubectl *)",
+     "Bash(wsl* git push*)",
+     "PowerShell(wsl* git push*)",
+     "Bash(wsl* gh *)",
+     "PowerShell(wsl* gh *)",
+     "Bash(wsl* az *)",
+     "PowerShell(wsl* az *)",
      "--strict-mcp-config",
      "--mcp-config",
      "C:\\Users\\demo\\.gestos\\mcp-chad.json"
@@ -1364,7 +1429,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«767:92c0edb46b89» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«1227:2a081d45dc38» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "exec",
@@ -1626,6 +1691,7 @@
      "texto": "**Agent-8CJ · general** necesita tu OK (demo · Delta) para:\n- Bash: git push\n\n¿Lo apruebo?",
      "acciones": [],
      "estado": "info",
+     "auto": true,
      "t": 1797382800000,
      "esc": "00000006-0000-4000-8000-000000000000"
     }
@@ -1702,21 +1768,37 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«9334:042d6a605c19» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«11221:f49e0e36bd28» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
      "--disallowedTools",
      "Bash(git push *)",
+     "PowerShell(git push *)",
      "Bash(git push)",
+     "PowerShell(git push)",
      "Bash(gh *)",
+     "PowerShell(gh *)",
      "Bash(az *)",
+     "PowerShell(az *)",
      "Bash(ssh *)",
+     "PowerShell(ssh *)",
      "Bash(scp *)",
+     "PowerShell(scp *)",
      "Bash(docker push *)",
+     "PowerShell(docker push *)",
      "Bash(npm publish *)",
+     "PowerShell(npm publish *)",
      "Bash(pnpm publish *)",
+     "PowerShell(pnpm publish *)",
      "Bash(kubectl *)",
+     "PowerShell(kubectl *)",
+     "Bash(wsl* git push*)",
+     "PowerShell(wsl* git push*)",
+     "Bash(wsl* gh *)",
+     "PowerShell(wsl* gh *)",
+     "Bash(wsl* az *)",
+     "PowerShell(wsl* az *)",
      "--strict-mcp-config",
      "--mcp-config",
      "C:\\Users\\demo\\.gestos\\mcp-chad.json"
@@ -1724,7 +1806,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«768:1b1b5e4d1b36» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«1228:65e0b9c38898» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "writeFile",
@@ -1999,6 +2081,7 @@
      "texto": "🔐 **Agent-8CJ · general** necesita que inicies sesión con **ana@x.test**. Te abro Edge con su perfil en:\n- https://login.microsoft.com.\n\nTildá **Mantener la sesión iniciada**: la sesión queda guardada para todos los agentes.\n\nCuando termines, **cerrá esa ventana** y le aviso que siga (o tocá *Listo*).",
      "acciones": [],
      "estado": "info",
+     "auto": true,
      "t": 1797382800000,
      "login": "00000006-0000-4000-8000-000000000000"
     },
@@ -2008,6 +2091,7 @@
      "texto": "**Agent-8CJ · general** (Epsilon) te abrió este archivo. Si no lo ves, usá el botón.",
      "acciones": [],
      "estado": "info",
+     "auto": true,
      "t": 1797382800000,
      "archivos": [
       "C:\\x\\informe.html"
@@ -2019,6 +2103,7 @@
      "texto": "No pude abrir lo que mandó Agent-8CJ · general: mala (ruta no válida)",
      "acciones": [],
      "estado": "info",
+     "auto": true,
      "t": 1797382800000
     }
    ],
@@ -2148,21 +2233,37 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«9334:042d6a605c19» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«11221:f49e0e36bd28» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
      "--disallowedTools",
      "Bash(git push *)",
+     "PowerShell(git push *)",
      "Bash(git push)",
+     "PowerShell(git push)",
      "Bash(gh *)",
+     "PowerShell(gh *)",
      "Bash(az *)",
+     "PowerShell(az *)",
      "Bash(ssh *)",
+     "PowerShell(ssh *)",
      "Bash(scp *)",
+     "PowerShell(scp *)",
      "Bash(docker push *)",
+     "PowerShell(docker push *)",
      "Bash(npm publish *)",
+     "PowerShell(npm publish *)",
      "Bash(pnpm publish *)",
+     "PowerShell(pnpm publish *)",
      "Bash(kubectl *)",
+     "PowerShell(kubectl *)",
+     "Bash(wsl* git push*)",
+     "PowerShell(wsl* git push*)",
+     "Bash(wsl* gh *)",
+     "PowerShell(wsl* gh *)",
+     "Bash(wsl* az *)",
+     "PowerShell(wsl* az *)",
      "--strict-mcp-config",
      "--mcp-config",
      "C:\\Users\\demo\\.gestos\\mcp-chad.json"
@@ -2170,7 +2271,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«770:be972a13276e» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«1230:2bf43302e860» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "writeFile",
@@ -2403,7 +2504,6 @@
      "id": "00000003-0000-4000-8000-000000000000",
      "rol": "vos",
      "texto": "Y otra cosa",
-     "citaEsc": null,
      "t": 1797382800000
     },
     {
@@ -2444,6 +2544,9 @@
       }
      ],
      "dur": 0,
+     "oks": [
+      "00000009-0000-4000-8000-000000000000"
+     ],
      "resultados": [
       "ok",
       "ok",
@@ -2458,6 +2561,7 @@
      "texto": "⚡ **Ephemeral task** · demo: Buscá X\n\nX está en **y**",
      "acciones": [],
      "estado": "info",
+     "auto": true,
      "t": 1797382800000,
      "dur": 0
     },
@@ -2550,21 +2654,37 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«9334:042d6a605c19» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«11221:f49e0e36bd28» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
      "--disallowedTools",
      "Bash(git push *)",
+     "PowerShell(git push *)",
      "Bash(git push)",
+     "PowerShell(git push)",
      "Bash(gh *)",
+     "PowerShell(gh *)",
      "Bash(az *)",
+     "PowerShell(az *)",
      "Bash(ssh *)",
+     "PowerShell(ssh *)",
      "Bash(scp *)",
+     "PowerShell(scp *)",
      "Bash(docker push *)",
+     "PowerShell(docker push *)",
      "Bash(npm publish *)",
+     "PowerShell(npm publish *)",
      "Bash(pnpm publish *)",
+     "PowerShell(pnpm publish *)",
      "Bash(kubectl *)",
+     "PowerShell(kubectl *)",
+     "Bash(wsl* git push*)",
+     "PowerShell(wsl* git push*)",
+     "Bash(wsl* gh *)",
+     "PowerShell(wsl* gh *)",
+     "Bash(wsl* az *)",
+     "PowerShell(wsl* az *)",
      "--strict-mcp-config",
      "--mcp-config",
      "C:\\Users\\demo\\.gestos\\mcp-chad.json"
@@ -2572,7 +2692,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«768:97d6fca8cad6» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«1228:40b9aa1bc98d» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "writeFile",
@@ -2646,15 +2766,31 @@
      "--dangerously-skip-permissions",
      "--disallowedTools",
      "Bash(git push *)",
+     "PowerShell(git push *)",
      "Bash(git push)",
+     "PowerShell(git push)",
      "Bash(gh *)",
+     "PowerShell(gh *)",
      "Bash(az *)",
+     "PowerShell(az *)",
      "Bash(ssh *)",
+     "PowerShell(ssh *)",
      "Bash(scp *)",
+     "PowerShell(scp *)",
      "Bash(docker push *)",
+     "PowerShell(docker push *)",
      "Bash(npm publish *)",
+     "PowerShell(npm publish *)",
      "Bash(pnpm publish *)",
+     "PowerShell(pnpm publish *)",
      "Bash(kubectl *)",
+     "PowerShell(kubectl *)",
+     "Bash(wsl* git push*)",
+     "PowerShell(wsl* git push*)",
+     "Bash(wsl* gh *)",
+     "PowerShell(wsl* gh *)",
+     "Bash(wsl* az *)",
+     "PowerShell(wsl* az *)",
      "--strict-mcp-config",
      "--mcp-config",
      "C:\\Users\\demo\\.gestos\\mcp-chad.json"
@@ -2662,7 +2798,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«1064:19c224e1a333» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«1609:0de9a621fe0c» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "spawn",
@@ -2686,7 +2822,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«1109:3eff06dac895» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«1308:bcb9856a3269» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ]
   ],
   "logs": {
@@ -2929,21 +3065,37 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«9334:042d6a605c19» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«11221:f49e0e36bd28» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
      "--disallowedTools",
      "Bash(git push *)",
+     "PowerShell(git push *)",
      "Bash(git push)",
+     "PowerShell(git push)",
      "Bash(gh *)",
+     "PowerShell(gh *)",
      "Bash(az *)",
+     "PowerShell(az *)",
      "Bash(ssh *)",
+     "PowerShell(ssh *)",
      "Bash(scp *)",
+     "PowerShell(scp *)",
      "Bash(docker push *)",
+     "PowerShell(docker push *)",
      "Bash(npm publish *)",
+     "PowerShell(npm publish *)",
      "Bash(pnpm publish *)",
+     "PowerShell(pnpm publish *)",
      "Bash(kubectl *)",
+     "PowerShell(kubectl *)",
+     "Bash(wsl* git push*)",
+     "PowerShell(wsl* git push*)",
+     "Bash(wsl* gh *)",
+     "PowerShell(wsl* gh *)",
+     "Bash(wsl* az *)",
+     "PowerShell(wsl* az *)",
      "--strict-mcp-config",
      "--mcp-config",
      "C:\\Users\\demo\\.gestos\\mcp-chad.json"
@@ -2951,7 +3103,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«767:b513ad3af2b2» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«1227:8bfaf4b28ad1» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "writeFile",
@@ -3235,6 +3387,7 @@
      "texto": "Vencieron 1 pedidos del Orquestador sin tu OK (más de 24 h): viejo. Si todavía hace falta alguno, pedíselo de nuevo.",
      "acciones": [],
      "estado": "info",
+     "auto": true,
      "t": 1797382800000
     }
    ]

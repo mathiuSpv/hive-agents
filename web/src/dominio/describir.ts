@@ -14,6 +14,8 @@ export function describir(a: Recibida) {
       return `${a.aprobar ? 'Aprobar' : 'Rechazar'} el permiso`;
     case 'pedir_ok':
       return `Pedir tu OK para: ${a.que}`;
+    case 'leer_externo':
+      return `Leer con ${a.comando}`;
     case 'agregar_proyecto':
       return `Agregar el proyecto ${a.nombre || ''} (${a.carpeta})`;
     case 'quitar_proyecto':

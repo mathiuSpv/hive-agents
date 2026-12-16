@@ -4,15 +4,16 @@ import { isRes } from '../base/eventos.ts';
 import { uid } from '../base/texto.ts';
 import { parseOrq } from '../dominio/bloques.ts';
 import { chatSis } from '../dominio/chat.ts';
-import { AUTO_OK, FUERA, OK_VENCE, ROT } from '../dominio/constantes.ts';
+import { AUTO_OK, DIRECTAS, FUERA, OK_VENCE, ROT } from '../dominio/constantes.ts';
 import { escId } from '../dominio/escalaciones.ts';
 import { S, home } from '../dominio/estado.ts';
 import { resTool, textoRes } from '../dominio/eventos.ts';
-import { promptRevision, sisOrq, snapshot } from '../dominio/prompts.ts';
+import { contesta, vigente } from '../dominio/pedidos-ok.ts';
+import { notaTurno, promptRevision, sisOrq, snapshot } from '../dominio/prompts.ts';
 import { tarea } from '../dominio/tareas.ts';
 import { bloquesMsg, type Evento } from '../base/eventos.ts';
 import type { TipoAccion } from '../dominio/acciones.ts';
-import type { Mensaje, PasoOrq } from '../dominio/tipos.ts';
+import type { Mensaje, PasoOrq, PedidoOk } from '../dominio/tipos.ts';
 import type { FinClaude, ProcClaude } from '../puente/claude.ts';
 import { args } from '../puente/claude.ts';
 import { oculta } from '../puente/escritorio.ts';
@@ -21,9 +22,11 @@ import { avisar } from './avisos.ts';
 import { tray } from './bandeja.ts';
 import { correr } from './claude.ts';
 import { aPersona } from './consultas.ts';
+import { cadena } from './externas.ts';
 import { guardar } from './guardado.ts';
 
 interface Cita {
+  id?: string;
   txt?: string;
   esc?: string | null;
 }
@@ -156,7 +159,7 @@ export function orquestar(texto: string, { libre, cita, yaHist, revision }: Pedi
     }
     const pl =
       m.estado === 'propuesta' &&
-      (S.config.orqConfirma === false || acc.every(a => a.tipo === 'ephemeral') || (revision && acc.every(a => AUTO_OK.has(a.tipo as TipoAccion))))
+      (S.config.orqConfirma === false || acc.every(a => DIRECTAS.has(a.tipo as TipoAccion)) || (revision && acc.every(a => AUTO_OK.has(a.tipo as TipoAccion))))
         ? ejecutarPlan(m)
         : Promise.resolve();
     if (revision)
@@ -190,7 +193,7 @@ export function orquestar(texto: string, { libre, cita, yaHist, revision }: Pedi
         denegar: libre ? null : FUERA,
         mcp: orq.mcp
       }),
-      prompt: `Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo en "siguiente"; lo que lleve más de 2 o 3 comandos cortos, delegalo en una tarea. Nunca abras un navegador visible (Playwright siempre headless); si la persona tiene que iniciar sesión, usá abrir_login.${previo}
+      prompt: `Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo en "siguiente"; lo que lleve más de 2 o 3 comandos cortos, delegalo en una tarea. Nunca abras un navegador visible (Playwright siempre headless); si la persona tiene que iniciar sesión, usá abrir_login. ${notaTurno(!!libre)}${previo}
 Estado actual del tablero:\n${snapshot()}\n\n${revision ? 'Consultas de agentes para decidir:' : 'Pedido de la persona:'}\n${cita ? '(Responde a este mensaje tuyo: «' + cita.txt + '»' + (cita.esc ? ' — consulta ' + cita.esc : '') + ')\n' : ''}${texto}`,
       log: 'orquestador',
       onEvent: o => {
@@ -226,7 +229,7 @@ function finRev(ids: string[], m: Mensaje) {
 }
 export function alOrquestador(txt: string) {
   if (orq.ocupado) {
-    (S.orqHist || (S.orqHist = [])).push({ id: uid(), rol: 'vos', texto: txt, cola: true, t: Date.now() });
+    (S.orqHist || (S.orqHist = [])).push({ id: uid(), rol: 'vos', texto: txt, auto: true, cola: true, t: Date.now() });
     emitir('todo');
   } else orquestar(txt, { yaHist: true });
 }
@@ -240,13 +243,49 @@ export function triar() {
 }
 /** Mensaje de la persona. Si el Orquestador está ocupado queda en cola. */
 export function pedirAlOrquestador(s: string, c?: Cita | null) {
+  cadena.n = 0;
+  const m: Mensaje = { id: uid(), rol: 'vos', texto: s, cita: c?.txt, t: Date.now() };
+  if (c) Object.assign(m, { citaEsc: c.esc || null, citaId: c.id });
+  (S.orqHist ||= []).push(m);
   if (orq.ocupado) {
-    (S.orqHist || (S.orqHist = [])).push({ id: uid(), rol: 'vos', texto: s, cita: c?.txt, citaEsc: c?.esc || null, cola: true, t: Date.now() });
+    m.cola = true;
     guardar();
     emitir('todo');
     return;
   }
-  orquestar(s, { cita: c });
+  if (!contestarOk(m)) orquestar(s, { cita: c, yaHist: true });
+}
+/** Aprueba o rechaza un pedido, desde el botón o (con m) por lo que escribió la persona. Devuelve por qué no se pudo. */
+export function resolverOk(o: PedidoOk | undefined, aprobar: boolean, m?: Mensaje) {
+  if (o?.estado !== 'abierta') return 'Ese pedido ya no está pendiente.';
+  if (!vigente(o)) {
+    vencerOks();
+    return 'Ese pedido venció: pedíselo de nuevo al Orquestador.';
+  }
+  if (!aprobar) {
+    o.estado = 'rechazada';
+    if (m) chatSis('Rechazado, no lo ejecuté: ' + o.que);
+    else (S.orqHist ||= []).push({ id: uid(), rol: 'vos', texto: 'Rechacé: ' + o.que, t: Date.now() });
+    guardar();
+    emitir('todo');
+    return;
+  }
+  if (orq.ocupado) return 'El Orquestador está pensando: aprobalo cuando termine.';
+  cadena.n = 0;
+  o.estado = 'aprobada';
+  orquestar('OK de la persona para: ' + o.que + (o.como ? '\n' + o.como : '') + '\nEjecutalo ahora.', { libre: true, yaHist: !!m });
+  return;
+}
+/** Si el mensaje contesta un pedido de OK, lo resuelve y devuelve true. Si no está claro cuál, le pide a la persona que elija. */
+function contestarOk(m: Mensaje) {
+  const c = contesta(m);
+  if (!c) return false;
+  if (c.claro) return !resolverOk(c.pedidos[0], c.v === 'si', m);
+  const n = c.pedidos.length;
+  chatSis(`No ejecuté nada: ${n > 1 ? `hay ${n} pedidos esperando tu OK y no sé a cuál contestás` : 'no sé si contestás este pedido'}. Elegí con los botones; si hablabas de otra cosa, escribilo con más detalle.`, { oks: c.pedidos.map(o => o.id) });
+  guardar();
+  emitir('todo');
+  return true;
 }
 export function drenarCola() {
   if (orq.ocupado) return;
@@ -255,6 +294,7 @@ export function drenarCola() {
   Q.forEach(m => {
     delete m.cola;
   });
+  if (Q.length === 1 && contestarOk(Q[0]!)) return;
   const c = Q.find(m => m.cita);
   const texto =
     Q.length === 1
