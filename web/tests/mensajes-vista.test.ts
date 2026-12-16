@@ -58,6 +58,18 @@ test('el mensaje se ve en el detalle, sobrevive a reabrir la app y le llega al a
     await b.cerrar();
   }
 });
+test('reabrir una tarea hecha que nunca arrancó la deja lista para iniciar', { skip: !hayNavegador && 'falta el navegador de prueba', timeout: 60000 }, async () => {
+  const { page, errores, cerrar } = await abrir({ estado: { ...estado, tareas: [{ ...estado.tareas[0]!, estado: 'hecha' }] } });
+  try {
+    await page.click('#board .card:has(.ct:text-is("Alfa"))');
+    await page.click('[data-a=reabrir]');
+    await page.click('#dw [data-a=iniciar]');
+    await hasta(page, `JSON.parse(__archivos['~/.gestos/state.json']).tareas[0].estado==='revisar'`);
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
 test('lo que espera para el próximo turno de una tarea ya arrancada se ve en el detalle', { skip: !hayNavegador && 'falta el navegador de prueba', timeout: 60000 }, async () => {
   const t = { ...estado.tareas[0]!, estado: 'interrumpida', sesion: 's', mensaje: 'Falta **esto**' };
   const { page, errores, cerrar } = await abrir({ estado: { ...estado, tareas: [t] } });
@@ -65,6 +77,38 @@ test('lo que espera para el próximo turno de una tarea ya arrancada se ve en el
     await page.waitForSelector('#board .card');
     await verPedido(page);
     assert.match(await page.innerText('#dws .rcont'), /Mensaje pendiente\s+Falta esto/i);
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+test('sacar de la cola una tarea y volver a ponerla conserva el permiso junto con su aviso', { skip: !hayNavegador && 'falta el navegador de prueba', timeout: 60000 }, async () => {
+  const base = { ...estado.tareas[0]!, estado: 'encola', sesion: 's' },
+    alfa = { ...base, mensaje: 'aprobado', permisosTurno: ['Bash(npm publish)'] },
+    beta = { ...base, id: 'b'.repeat(8) + ID.slice(8), titulo: 'Beta', prio: 'alta' };
+  const { page, errores, cerrar } = await abrir({ estado: { ...estado, config: { ...estado.config, maxPar: 1 }, tareas: [alfa, beta] }, guion: { agentes: { '': [{ texto: '', cuelga: true }] }, sesiones: { s: '' } } });
+  try {
+    await page.click('#board .card:has(.ct:text-is("Alfa"))');
+    await page.click('#dw [data-a=sacar]');
+    await hasta(page, `(t=>t.estado==='interrumpida'&&t.mensaje==='aprobado'&&t.permisosTurno.length===1)(JSON.parse(__archivos['~/.gestos/state.json']).tareas[0])`);
+    assert.deepEqual(errores, []);
+  } finally {
+    await cerrar();
+  }
+});
+test('la tarea que se abre mientras la app termina de cargar queda abierta, con lo que se escribió', { skip: !hayNavegador && 'falta el navegador de prueba', timeout: 60000 }, async () => {
+  const t = { ...estado.tareas[0]!, estado: 'interrumpida', sesion: 's' };
+  // Leer los MCP es lo último que hace al cargar.
+  const { page, errores, cerrar } = await abrir({ estado: { ...estado, tareas: [t] }, lento: { lectura: 2000 } });
+  const cargo = `__registro.some(r=>r[0]==='writeFile'&&r[1].includes('mcp-chad'))`;
+  try {
+    await page.click('#board .card:has(.ct:text-is("Alfa"))');
+    await page.fill('#msg', 'a medio escribir');
+    assert.equal(await page.evaluate(cargo), false, 'todavía está cargando');
+    await hasta(page, cargo);
+    await page.waitForTimeout(300);
+    assert.equal(await page.isVisible('#dw'), true);
+    assert.equal(await page.inputValue('#msg'), 'a medio escribir');
     assert.deepEqual(errores, []);
   } finally {
     await cerrar();

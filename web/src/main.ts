@@ -34,11 +34,12 @@ async function arrancar() {
 }
 async function arrancar0() {
   $('#gate').hidden = true;
+  // Antes de cargar: las tarjetas aparecen enseguida, y lo que la persona abra mientras termina tiene que quedar abierto.
+  ui.sel = null;
   await cargarTodo();
   if (S.config.chatAparte) setTimeout(() => chatAparte(true), 800);
   ui.inKey = '';
   ui.dwKey = '';
-  ui.sel = null;
   guardar();
   render();
   planificar();

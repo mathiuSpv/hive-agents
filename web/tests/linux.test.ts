@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium, type Page } from 'playwright-core';
-import { chromeCompleto, hasta, hayGo } from './pagina.ts';
+import { chromeCompleto, externa, hasta, hayGo } from './pagina.ts';
 
 const RAIZ = join(import.meta.dirname, '../..');
 const CHROME = chromeCompleto;
@@ -40,16 +40,22 @@ async function abrir() {
   b = await chromium.connectOverCDP('http://127.0.0.1:' + readFileSync(puerto, 'utf8').split('\n')[0]);
   await espera(() => b.contexts()[0]!.pages().some(x => x.url().startsWith('http://127.0.0.1')), 'abrir la página');
   p = b.contexts()[0]!.pages().find(x => x.url().startsWith('http://127.0.0.1'))!;
-  await p.route(/fonts\.g/, r => r.abort());
   await hasta(p, `!!window.claude&&document.querySelector('#gate').hidden&&!!document.querySelector('#board *')`, 20000);
 }
+/** Espera la tarjeta y la toca en el mismo paso: si el tablero se redibuja en el medio, el clic se pierde. */
+const abrirTarea = (id: string) => hasta(p, `(c=>!!c&&(c.click(),true))(document.querySelector('#board .card[data-id="${id}"]'))`);
 const cerrada = () => new Promise<void>(r => (app.exitCode != null || app.signalCode ? r() : app.once('exit', () => r())));
+/** Los tests que preparan el estado guardado lo hacen con la app cerrada, venga de donde venga: abierta, lo pisaría y no dejaría abrir otra. */
+async function cerrarApp() {
+  app.kill('SIGTERM');
+  await cerrada();
+}
 
 before(async () => {
   if (skip) return;
   for (const d of [BIN, REPO, join(T, 'nav'), join(CASA, '.gestos')]) mkdirSync(d, { recursive: true });
   execFileSync('go', ['build', '-o', APP, '.'], { cwd: RAIZ, env: { ...process.env, CGO_ENABLED: '0' } });
-  guion(join(T, 'nav/google-chrome'), `#!/bin/sh\nexec "${CHROME}" --headless --remote-debugging-port=0 "$@"\n`);
+  guion(join(T, 'nav/google-chrome'), `#!/bin/sh\nexec "${CHROME}" --headless --remote-debugging-port=0 --log-net-log="${T}/red-$$.json" "$@"\n`);
   writeFileSync(join(CASA, '.bash_profile'), `PATH="$HOME/.local/bin:$PATH"\n`);
   // Con "colgate" en el pedido deja corriendo un hijo que ignora SIGTERM y otro en otra sesión.
   guion(
@@ -57,6 +63,12 @@ before(async () => {
     `#!/bin/bash
 printf '%s\\n' "$*" >> "$HOME/args.txt"
 pedido=$(cat)
+# Con "mudo" avisa que abrió la sesión y no contesta.
+case "$pedido" in *mudo*)
+  printf '%s' "$pedido" > "$HOME/mudo-$(sed -n 's/.*--session-id \\([^ ]*\\).*/\\1/p' <<< "$*")"
+  echo '{"type":"system","subtype":"init"}'
+  exec sleep 7774 ;;
+esac
 case "$*" in
   *--resume*) echo "retomada en $PWD" >> Uno.txt; fin=retomada ;;
   *Orquestador*) fin='{\\"respuesta\\":\\"ok\\",\\"acciones\\":[]}' ;;
@@ -90,7 +102,7 @@ after(async () => {
   app?.kill('SIGKILL');
   await b?.close().catch(() => {});
   spawnSync('pkill', ['-KILL', '-f', T]);
-  spawnSync('pkill', ['-KILL', '-f', 'sleep 777[123]']);
+  spawnSync('pkill', ['-KILL', '-f', 'sleep 777[1234]']);
   rmSync(T, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
@@ -111,7 +123,7 @@ test('la dirección no deja la clave a la vista y la página no la muestra', { s
 });
 test('una tarea se inicia, muestra sus cambios, se cancela con todos sus procesos y se retoma', { skip }, async () => {
   // La página ya abrió, pero las tarjetas aparecen recién cuando termina de leer el estado.
-  await p.locator('#board .card').first().evaluate((e: HTMLElement) => e.click());
+  await abrirTarea('aaaaaaaa-1');
   await p.waitForSelector('#dwh [data-a]');
   await p.locator('#dw [data-a=iniciar], #dw [data-a=reanudar]').first().click();
   await espera(() => vive('sleep 7773') && vive('sleep 7772') && vive('sleep 7771'), 'arrancar claude');
@@ -125,9 +137,12 @@ test('una tarea se inicia, muestra sus cambios, se cancela con todos sus proceso
   await p.locator('#dw [data-a=iniciar], #dw [data-a=reanudar]').first().click();
   await espera(() => estado().tareas[0].estado === 'revisar', 'terminar');
   assert.match(readFileSync(join(REPO, 'Uno.txt'), 'utf8'), /retomada en .*\/Mi Repo d'Año \$x\n$/);
-});
-test('al cerrar una tarea cuenta los archivos que tocó, con mayúsculas', { skip }, async () => {
-  assert.deepEqual(await p.evaluate(`claude.use('desktop').then(d=>d.idx.arch('aaaaaaaa-1'))`), [join(REPO, 'Uno.txt')]);
+  // Al cerrarla se cuentan los archivos que tocó, con mayúsculas.
+  // El índice los lee del registro, que se escribe cada 800 ms, y se actualiza unos segundos después.
+  let tocados: unknown[] = [];
+  for (const fin = Date.now() + 15000; !tocados.length && Date.now() < fin; await new Promise(r => setTimeout(r, 100)))
+    tocados = (await p.evaluate(`claude.use('desktop').then(d=>d.idx.arch('aaaaaaaa-1'))`)) as unknown[];
+  assert.deepEqual(tocados, [join(REPO, 'Uno.txt')]);
 });
 test('un archivo soltado da su ruta real', { skip }, async () => {
   const f = join(CASA, 'año & notas.txt');
@@ -145,6 +160,8 @@ test('el chat aparte se abre, también solo al recargar, y vuelve', { skip }, as
     await espera(() => b.contexts()[0]!.pages().length === 2, 'abrir el chat');
     return b.contexts()[0]!.pages().find(x => x !== p)!;
   };
+  // El clic cierra la ventana donde se hace: va después de contestar, o Playwright la ve cerrarse a mitad del clic.
+  const volver = (c: Page) => c.evaluate(`void setTimeout(()=>document.querySelector('#chpop').click())`);
   // El detalle de la tarea tapa el botón. El primer Escape sale del resumen.
   await p.keyboard.press('Escape');
   await p.keyboard.press('Escape');
@@ -152,7 +169,7 @@ test('el chat aparte se abre, también solo al recargar, y vuelve', { skip }, as
   await p.click('#chpop');
   await (await chat()).waitForSelector('#inbox #chf');
   await espera(() => estado().config.chatAparte === true, 'guardar que está aparte');
-  await (await chat()).click('#chpop');
+  await volver(await chat());
   await p.waitForSelector('main #inbox');
   await espera(() => b.contexts()[0]!.pages().length === 1 && estado().config.chatAparte === false, 'volver');
   const e = estado();
@@ -162,7 +179,7 @@ test('el chat aparte se abre, también solo al recargar, y vuelve', { skip }, as
   const c = await chat();
   await c.waitForSelector('#inbox #chf');
   if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO });
-  await c.click('#chpop');
+  await volver(c);
   await p.waitForSelector('main #inbox');
   await espera(() => b.contexts()[0]!.pages().length === 1, 'volver otra vez');
 });
@@ -174,13 +191,14 @@ test('una segunda instancia no abre otra', { skip }, () => {
 test('al recargar se vuelve a conectar, y al salir guarda y cierra todo', { skip }, async () => {
   await p.reload();
   await hasta(p, `document.querySelector('#gate').hidden&&!!document.querySelector('#board .card')`, 20000);
-  app.kill('SIGTERM');
-  await cerrada();
+  const antes = estado().tareas;
+  await cerrarApp();
   assert.equal(app.exitCode, 0);
   await espera(() => !vive('--user-data-dir=' + CASA), 'cerrar Chrome');
-  assert.equal(estado().tareas[0].estado, 'revisar');
+  assert.deepEqual(estado().tareas, antes);
 });
 test('al cerrar la ventana termina la app, sin dejar agentes corriendo', { skip }, async () => {
+  await cerrarApp();
   const e = estado();
   Object.assign(e.tareas[0], { id: 'bbbbbbbb-2', estado: 'encola', sesion: undefined, detalle: 'colgate ' + 'ñ'.repeat(1e5) });
   writeFileSync(ESTADO, JSON.stringify(e));
@@ -198,4 +216,44 @@ test('al cerrar la ventana termina la app, sin dejar agentes corriendo', { skip 
   assert.ok(!vive('sleep 777[123]'), 'cortó a los agentes');
   assert.equal(estado().config.tema, 'claro', 'guardó lo último');
   assert.deepEqual(readdirSync(join(CASA, '.local/share/applications')), ['hiveagents.desktop']);
+});
+test('si se cierra sin que el agente conteste, al volver sabe por la sesión de claude si le llegó el pedido', { skip }, async () => {
+  await cerrarApp();
+  const e = estado(),
+    base = { ...e.tareas[0], estado: 'encola', sesion: undefined, worktree: undefined };
+  e.tareas = ['cccccccc-3', 'dddddddd-4'].map((id, i) => ({ ...base, id, titulo: 'Muda ' + i, detalle: 'mudo ' + i }));
+  writeFileSync(ESTADO, JSON.stringify(e));
+  await abrir();
+  const mudos = () => readdirSync(CASA).filter(f => f.startsWith('mudo-'));
+  await espera(() => mudos().length === 2 && estado().tareas.every((t: { estado: string }) => t.estado === 'curso'), 'arrancar las dos');
+  const sesiones = estado().tareas.map((t: { sesion: string }) => t.sesion) as string[];
+  // Solo la primera llegó a guardar el pedido en su sesión.
+  const S = join(CASA, '.claude/projects/demo');
+  mkdirSync(S, { recursive: true });
+  const content = readFileSync(join(CASA, 'mudo-' + sesiones[0]), 'utf8');
+  writeFileSync(join(S, sesiones[0] + '.jsonl'), JSON.stringify({ type: 'user', message: { role: 'user', content }, timestamp: new Date().toISOString() }) + '\n');
+  await cerrarApp();
+  await abrir();
+  await espera(() => estado().tareas.every((t: { estado: string; dudoso?: object }) => t.estado === 'interrumpida' && !t.dudoso), 'revisar las sesiones');
+  assert.deepEqual(estado().tareas.map((t: { sesion: string | null }) => t.sesion), [sesiones[0], null]);
+  rmSync(join(CASA, 'args.txt'));
+  for (const id of ['cccccccc-3', 'dddddddd-4']) {
+    await abrirTarea(id);
+    await p.locator('#dw [data-a=iniciar], #dw [data-a=reanudar]').first().click();
+  }
+  await espera(() => estado().tareas[0].estado === 'revisar' && mudos().length === 3, 'retomar');
+  const args = readFileSync(join(CASA, 'args.txt'), 'utf8');
+  assert.match(args, new RegExp('--resume ' + sesiones[0]));
+  assert.ok(!args.includes(sesiones[1]!), 'la que no llegó empieza una sesión nueva');
+});
+test('ni la página ni su navegador se conectaron a nada de afuera', { skip }, async () => {
+  app.kill('SIGTERM');
+  await cerrada();
+  const redes = readdirSync(T).filter(f => f.startsWith('red-'));
+  assert.ok(redes.length);
+  for (const f of redes) {
+    const urls = [...readFileSync(join(T, f), 'utf8').matchAll(/"url":"(\w+:[^"]+)"/g)].map(m => m[1]!);
+    assert.ok(urls.some(u => u.endsWith('/app.js')), 'el registro tiene lo que pidió la página');
+    assert.deepEqual([...new Set(urls.filter(externa))], []);
+  }
 });

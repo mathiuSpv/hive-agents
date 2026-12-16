@@ -68,6 +68,49 @@ export function argsLectura(modelo: string, tools: string, permitidos: string[] 
   if (permitidos.length) a.push('--allowedTools', ...permitidos);
   return [...a, '--permission-mode', 'default', '--strict-mcp-config'];
 }
+/** El archivo donde claude guarda la sesión, si está. casa es la carpeta personal de su entorno, vista desde HiveAgents. Falla si no se pudo mirar. */
+export async function archivoSesion(casa: string, sesion: string) {
+  const dir = `${casa}/.claude/projects`;
+  let L: Awaited<ReturnType<typeof D.fs.readdir>>;
+  try {
+    L = await D.fs.readdir(dir);
+  } catch (e) {
+    // Una distro que no contesta también da ENOENT: no es lo mismo que no tener sesiones.
+    if ((e as Error).message.startsWith('ENOENT') && (await D.fs.exists(casa))) return;
+    throw e;
+  }
+  const F = L.filter(c => c.isDirectory).map(c => `${dir}/${c.name}/${sesion}.jsonl`),
+    esta = await Promise.all(F.map(f => D.fs.exists(f)));
+  return F.find((_, i) => esta[i]);
+}
+/** Cuántos bytes tiene la sesión: lo que se mande ahora queda después. */
+export async function largoSesion(casa: string, sesion: string) {
+  const f = await archivoSesion(casa, sesion);
+  return f ? (await D.fs.stat(f)).size : 0;
+}
+/** Cuánto puede tardar claude en escribir en la sesión lo que ya recibió o contestó. Son unos 100 ms. */
+export const SESION_GRACIA = 1000;
+/** Si claude llegó a guardar ese mensaje en la sesión. Falla si no se pudo mirar. */
+export async function llegoASesion(casa: string, { sesion, texto, desde }: { sesion: string; texto: string; desde: number }) {
+  const f = await archivoSesion(casa, sesion);
+  if (!f) return false;
+  const bytes = new TextEncoder().encode(await D.fs.readFile(f, 'utf8'));
+  let enCola = false;
+  for (const l of new TextDecoder().decode(bytes.subarray(desde)).split('\n')) {
+    let o: Evento & { operation?: string; content?: unknown; isMeta?: boolean };
+    try {
+      o = JSON.parse(l);
+    } catch {
+      continue;
+    }
+    // Los comandos (/algo) se guardan transformados. El texto original está solo en el aviso de que entró a la cola, que no alcanza: va antes de guardarlo.
+    if (o.type === 'queue-operation' && o.operation === 'enqueue') enCola = o.content === texto;
+    if (o.type !== 'user' || o.isMeta) continue;
+    const c: unknown = o.message?.content;
+    if (c === texto || (enCola && typeof c === 'string' && c.startsWith('<command-'))) return true;
+  }
+  return false;
+}
 export const RES_GRACIA = 1500;
 export const SALIDA_GRACIA = 20e3;
 export const sueltos = new Map<string, ProcClaude>();

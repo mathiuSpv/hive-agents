@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import type { Recibida } from '../src/dominio/acciones.ts';
+import { detectados } from '../src/dominio/entornos.ts';
 import { base, ponerEstado, ponerHome, procs, S } from '../src/dominio/estado.ts';
 import { snapshot } from '../src/dominio/prompts.ts';
 import type { Escalacion, Estado, Tarea } from '../src/dominio/tipos.ts';
-import { entregar, retomarTareas } from '../src/dominio/tareas.ts';
+import { encolar, entregar, retomarTareas } from '../src/dominio/tareas.ts';
+import { SESION_GRACIA } from '../src/puente/claude.ts';
 import { conectar } from '../src/puente/escritorio.ts';
 import { leerEstado } from '../src/puente/persistencia.ts';
 import { ejecutarPlan } from '../src/servicios/acciones.ts';
@@ -149,22 +151,57 @@ test('un mensaje mientras prepara el arranque llega en ese arranque, una sola ve
     assert.deepEqual([t.estado, t.mensaje], ['curso', null]);
   }
 });
-test('si el proceso se corta antes de abrir la sesión, el mensaje le llega al reanudarla', async () => {
+const init = { type: 'system', subtype: 'init' };
+const veces = (s: string, q: string) => s.split(q).length - 1;
+test('si el proceso se corta sin contestar, el mensaje le llega una sola vez al reanudarla', async () => {
   for (const corte of ['cae', 'detenida'])
-    for (const sesion of [undefined, 's-vieja']) {
-      const t = tarea({ estado: 'interrumpida', sesion });
-      await plan([mensaje(t, 'importante'), iniciar(t)]);
-      const p = procDe(t);
-      if (corte === 'detenida') assert.equal(detener(t), true);
-      p.ev('close', 1);
-      await asentar();
-      assert.equal(t.estado, 'interrumpida');
-      await plan([iniciar(t)]);
-      const q = d.procs.at(-1)!;
-      assert.notEqual(q, p);
-      assert.match(q.entrada, /importante/, `${corte}, ${sesion}`);
-      assert.equal(q.args.includes('--resume'), !!sesion, `${corte}, ${sesion}`);
-    }
+    for (const sesion of [undefined, 's-vieja-' + corte])
+      for (const hasta of ['lanzado', 'init', 'guardado']) {
+        const caso = `${corte}, ${sesion}, ${hasta}`,
+          t = tarea({ estado: 'interrumpida', sesion });
+        await plan([mensaje(t, 'importante'), iniciar(t)]);
+        const p = procDe(t),
+          sid = t.sesion;
+        if (hasta !== 'lanzado') linea(p, init);
+        if (hasta === 'guardado') d.guardaSesion(p);
+        if (corte === 'detenida') assert.equal(detener(t), true);
+        p.ev('close', 1);
+        await asentar();
+        // Si llegó, la tarea sigue con su sesión: se le puede escribir.
+        assert.deepEqual([t.estado, t.sesion, t.dudoso], ['interrumpida', hasta === 'guardado' ? sid : sesion || null, undefined], caso);
+        await plan([iniciar(t)]);
+        const q = d.procs.at(-1)!;
+        assert.notEqual(q, p);
+        assert.equal(veces(q.entrada, 'importante'), hasta === 'guardado' ? 0 : 1, caso);
+        assert.equal(q.args.includes('--resume'), !!sesion || hasta === 'guardado', caso);
+        await termina(q);
+      }
+});
+test('el mensaje queda guardado hasta un momento después de que el agente contesta', async () => {
+  const t = tarea({ estado: 'interrumpida', sesion: 's' });
+  await plan([mensaje(t, 'importante')]);
+  linea(procDe(t), init);
+  await asentar();
+  assert.equal(t.sinLeer?.mensaje, 'importante');
+  linea(procDe(t), { type: 'assistant', parent_tool_use_id: 'sub', message: { content: [] } });
+  await new Promise(r => setTimeout(r, SESION_GRACIA + 50));
+  assert.equal(t.sinLeer?.mensaje, 'importante', 'contestó un subagente');
+  linea(procDe(t), { type: 'assistant', message: { content: [] } });
+  await asentar();
+  assert.equal(t.sinLeer?.mensaje, 'importante');
+  await new Promise(r => setTimeout(r, SESION_GRACIA + 50));
+  assert.equal(t.sinLeer, undefined);
+});
+test('si el turno cierra con un error después de contestar, lo recibió: no se repite', async () => {
+  const t = tarea({ estado: 'encola' });
+  planificar();
+  await asentar();
+  const p = procDe(t);
+  for (const o of [init, { type: 'assistant', message: { content: [] } }, { type: 'result', result: 'límite de uso', is_error: true }]) linea(p, o);
+  p.ev('close', 1);
+  assert.deepEqual([t.estado, !!t.sesion, t.error], ['interrumpida', true, 'límite de uso']);
+  await plan([mensaje(t, 'seguí')]);
+  assert.match(procDe(t).entrada, /^seguí/);
 });
 test('un mensaje que no se puede entregar devuelve el motivo y no cambia nada', async () => {
   const curso = tarea({ estado: 'curso', sesion: 's1' }),
@@ -287,25 +324,67 @@ test('un mensaje que llega con el pedido ya armado también sale en ese arranque
   assert.equal(d.procs.length, 1);
   assert.equal(procDe(t).entrada.split('tarde').length, 2);
 });
-test('cerrar la app antes de que claude abra la sesión no pierde el mensaje ni deja una sesión que no existe', async () => {
+/** Cierra la app y la vuelve a abrir. Con un corte queda lo último que llegó al disco. */
+async function reabrir(corte = false) {
+  if (!corte) await guardarPendiente();
+  procs.clear();
+  ponerEstado((await leerEstado()).datos as Estado);
+  retomarTareas();
+}
+for (const salida of ['Salir', 'corte'])
   for (const sesion of [undefined, 's-vieja'])
-    for (const abrio of [false, true]) {
-      const id = tarea({ estado: 'interrumpida', sesion }).id;
-      await plan([mensaje({ id }, 'importante'), iniciar({ id })]);
-      if (abrio) linea(d.procs.at(-1)!, { type: 'system', subtype: 'init' });
-      await guardarPendiente();
-      procs.clear();
-      ponerEstado((await leerEstado()).datos as Estado);
-      retomarTareas();
-      const t = S.tareas.find(x => x.id === id)!;
-      assert.deepEqual([t.estado, !!t.sesion, t.sinLeer], ['interrumpida', abrio || !!sesion, undefined]);
-      // Lo nuevo se suma: nadie canceló lo anterior.
-      await plan([mensaje(t, 'y esto'), iniciar(t)]);
-      const s = d.procs.at(-1)!;
-      assert.match(s.entrada, /y esto/);
-      assert.equal(s.entrada.includes('importante'), !abrio, `${sesion}, ${abrio}`);
-      assert.equal(s.args.includes('--resume'), abrio || !!sesion);
-    }
+    for (const hasta of ['lanzado', 'init', 'guardado'])
+      test(`cerrar la app sin que el agente conteste no pierde ni repite el mensaje: ${salida}, ${sesion ? 'con sesión previa' : 'sesión nueva'}, ${hasta}`, async () => {
+        const id = tarea({ estado: 'interrumpida', sesion }).id;
+        await plan([mensaje({ id }, 'importante'), iniciar({ id })]);
+        const p = d.procs.at(-1)!,
+          llego = hasta === 'guardado';
+        if (hasta !== 'lanzado') linea(p, init);
+        if (llego) d.guardaSesion(p);
+        await reabrir(salida === 'corte');
+        const t = S.tareas.find(x => x.id === id)!;
+        assert.deepEqual([t.estado, t.sinLeer], [salida === 'corte' ? 'encola' : 'interrumpida', undefined]);
+        // Lo nuevo se suma: nadie canceló lo anterior.
+        await plan([mensaje(t, 'y esto'), iniciar(t)]);
+        const q = d.procs.at(-1)!;
+        assert.equal(d.procs.length, 2);
+        assert.deepEqual([veces(q.entrada, 'importante'), veces(q.entrada, 'y esto'), veces(q.entrada, 'pedido original')], [llego ? 0 : 1, 1, sesion || llego ? 0 : 1]);
+        assert.equal(q.args.includes('--resume'), llego || !!sesion);
+        if (llego) assert.ok(q.args.includes(p.args[p.args.findIndex(a => /--(resume|session-id)/.test(a)) + 1]!), 'sigue la misma sesión');
+        await termina(q);
+        assert.deepEqual([t.estado, t.sinLeer, t.dudoso], ['revisar', undefined, undefined]);
+      });
+test('lo que guardó una versión anterior sin saber qué buscar se manda de nuevo', async () => {
+  const t = tarea({ estado: 'curso', sesion: 's', sinLeer: { nueva: false, mensaje: 'importante' } });
+  retomarTareas();
+  await plan([iniciar(t)]);
+  assert.match(procDe(t).entrada, /^importante/);
+});
+test('en WSL busca la sesión en la carpeta personal de la distro', async () => {
+  const casa = '\\\\wsl.localhost\\Ubuntu\\home\\ana';
+  d.hay({ Ubuntu: { claude: '/usr/bin/claude', git: '/usr/bin/git', home: '/home/ana', casa } });
+  S.proyectos[0]!.entorno = 'wsl:Ubuntu';
+  const t = tarea({ estado: 'encola' });
+  planificar();
+  await asentar();
+  const p = procDe(t);
+  d.guardaSesion(p, { casa });
+  p.ev('close', 1);
+  await asentar();
+  await plan([iniciar(t)]);
+  assert.notEqual(procDe(t), p);
+  assert.equal(procDe(t).args.includes('--resume'), true);
+});
+test('una tarea marcada hecha a la fuerza justo al arrancar sigue hecha al volver a abrir la app', async () => {
+  for (const sesion of [undefined, 's-vieja']) {
+    const id = tarea({ estado: 'encola', sesion }).id;
+    planificar();
+    await asentar();
+    assert.deepEqual(await plan([{ tipo: 'hecha', tarea: id, forzar: true } as Recibida]), ['ok']);
+    await reabrir();
+    const t = S.tareas.find(x => x.id === id)!;
+    assert.deepEqual([t.estado, t.error, t.sesion, t.sinLeer], ['hecha', null, sesion || null, undefined]);
+  }
 });
 const permisoDe = (t: Tarea) => {
   const x = { id: 'per' + n, tareaId: t.id, tipo: 'permiso', nivel: 'vos', estado: 'abierta', items: [{ tool: 'Bash', input: { command: 'npm publish' } }], texto: '', trail: [], creada: 1 } as unknown as Escalacion;
@@ -418,4 +497,238 @@ test('escribir otra cosa después de cancelar el cierre también lo apaga', asyn
   const t = tarea({ estado: 'interrumpida', sesion: 's', mensaje: 'commit, push y PR', cierre: true });
   await plan([mensaje(t, 'mejor no')]);
   assert.equal(t.cierre, false);
+});
+/** Una tarea trabajando a la que la persona le aprueba un permiso que había pedido antes. */
+async function apruebaMientrasTrabaja() {
+  const t = tarea({ estado: 'esperando', sesion: 's-' + n, bandeja: [{ k: 'msg', s: 'novedad', t: 1 }] }),
+    aprobar = permisoDe(t);
+  planificar();
+  await asentar();
+  const p = procDe(t);
+  for (const o of [init, { type: 'assistant', message: { content: [] } }]) linea(p, o);
+  await new Promise(r => setTimeout(r, SESION_GRACIA + 50));
+  await plan([aprobar]);
+  return { t, p };
+}
+/** Retoma la tarea y comprueba que el aviso llega en ese turno, con el permiso, y que no vale en ninguno más. */
+async function avisoConPermiso(t: Tarea) {
+  await plan([iniciar(t)]);
+  const q = procDe(t);
+  assert.match(q.entrada, /^Seguí con la tarea donde quedaste\.[\s\S]*aprobó estas acciones/);
+  assert.equal(permitido(t), true);
+  await termina(q);
+  assert.deepEqual([procDe(t), t.estado], [q, 'revisar'], 'no hace falta otro turno');
+  await plan([mensaje(t, 'otra cosa')]);
+  assert.equal(permitido(t), false);
+}
+test('un permiso aprobado durante un turno vale al reabrir la app junto con su aviso, y solo en ese turno', async () => {
+  const { t } = await apruebaMientrasTrabaja();
+  await reabrir();
+  await avisoConPermiso(S.tareas.find(x => x.id === t.id)!);
+});
+test('si el turno falla después de aprobar un permiso, el aviso llega con el permiso y no hay que pedirlo de nuevo', async () => {
+  const { t, p } = await apruebaMientrasTrabaja();
+  p.ev('close', 1);
+  await avisoConPermiso(t);
+});
+test('detener el turno cancela también el permiso que se aprobó mientras tanto, con su aviso', async () => {
+  const { t, p } = await apruebaMientrasTrabaja();
+  detener(t);
+  p.ev('close', 1);
+  await plan([iniciar(t)]);
+  await termina(procDe(t));
+  assert.deepEqual([t.estado, permitido(t), t.bandeja], ['revisar', false, []]);
+  assert.doesNotMatch(procDe(t).entrada, /aprobó/);
+});
+test('un permiso suelto que dejó guardado una versión anterior no vale al reabrir', async () => {
+  const t = tarea({ estado: 'curso', sesion: 's', permisosTurno: ['Bash(npm publish)'] });
+  retomarTareas();
+  await plan([iniciar(t)]);
+  assert.equal(permitido(t), false);
+});
+for (const antes of ['falla', 'falla y la detiene mientras prepara'])
+  test(`un mensaje de la persona cancela lo que había aprobado antes: ${antes}`, async () => {
+    const { t, p } = await apruebaMientrasTrabaja();
+    p.ev('close', 1);
+    await asentar();
+    if (antes !== 'falla') {
+      encolar(t);
+      const seguir = await preparando(t);
+      assert.equal(detener(t), true);
+      await seguir();
+      assert.deepEqual([t.estado, t.sinLeer], ['interrumpida', undefined]);
+    }
+    await plan([mensaje(t, 'mejor no publiques')]);
+    for (let i = 0; i < 2; i++) {
+      assert.match(procDe(t).entrada, /^mejor no publiques/);
+      assert.deepEqual([permitido(t), /aprobó/.test(procDe(t).entrada)], [false, false]);
+      if (!i) await termina(procDe(t));
+    }
+  });
+test('un mensaje de la persona cancela también el permiso de un turno que se cortó después de recibir el aviso', async () => {
+  const id = tarea({ estado: 'esperando', sesion: 's' }).id;
+  await plan([permisoDe(S.tareas[0]!)]);
+  d.guardaSesion(d.procs[0]!);
+  await reabrir();
+  const t = S.tareas.find(x => x.id === id)!;
+  await plan([mensaje(t, 'otra cosa')]);
+  assert.match(procDe(t).entrada, /^otra cosa/);
+  assert.equal(permitido(t), false);
+});
+test('sacar de la cola un aviso con permiso y escribir otra cosa no lo trae de vuelta en las novedades', async () => {
+  const { t, p } = await apruebaMientrasTrabaja();
+  S.config.maxPar = 1;
+  tarea({ estado: 'encola', colaT: 0, prio: 'alta' });
+  await termina(p);
+  assert.deepEqual([t.estado, /aprobó/.test(t.mensaje || '')], ['encola', true]);
+  t.estado = 'interrumpida';
+  S.config.maxPar = 0;
+  await plan([mensaje(t, 'mejor no')]);
+  await termina(procDe(t));
+  assert.deepEqual([t.estado, permitido(t), /aprobó/.test(procDe(t).entrada)], ['revisar', false, false]);
+});
+test('un comando como /code-review se reconoce en la sesión, aunque claude lo guarde transformado', async () => {
+  for (const enCola of [false, true]) {
+    const t = tarea({ estado: 'interrumpida', sesion: 's-' + enCola });
+    await plan([mensaje(t, '/code-review high')]);
+    const p = procDe(t);
+    d.guardaSesion(p, { enCola });
+    p.ev('close', 1);
+    await plan([iniciar(t)]);
+    assert.notEqual(procDe(t), p);
+    assert.equal(veces(procDe(t).entrada, '/code-review'), enCola ? 1 : 0, enCola ? 'entró a la cola, pero no quedó guardado' : 'llegó');
+  }
+});
+test('un mensaje igual a uno que el agente acaba de recibir no se da por recibido', async () => {
+  const t = tarea({ estado: 'interrumpida', sesion: 's' });
+  await plan([mensaje(t, 'dale')]);
+  d.guardaSesion(procDe(t));
+  await termina(procDe(t));
+  await plan([mensaje(t, 'dale')]);
+  procDe(t).ev('close', 1);
+  await plan([iniciar(t)]);
+  assert.equal(d.procs.length, 3);
+  assert.match(procDe(t).entrada, /^dale/);
+});
+test('si no se puede mirar la sesión, el mensaje queda en duda: ni se repite ni se pierde', async () => {
+  const casa = '//wsl.localhost/Ubuntu/home/ana',
+    anda = { Ubuntu: { claude: '/usr/bin/claude', git: '/usr/bin/git', home: '/home/ana', casa } };
+  S.proyectos[0]!.entorno = 'wsl:Ubuntu';
+  for (const falla of ['no contesta', 'no se ve la carpeta']) {
+    d.hay(anda);
+    detectados.clear();
+    const t = tarea({ estado: 'encola' });
+    planificar();
+    await asentar();
+    const p = procDe(t),
+      sid = t.sesion!,
+      f = `${casa}/.claude/projects/C--demo/${sid}.jsonl`;
+    d.guardaSesion(p, { casa });
+    const guardada = d.F[f]!;
+    delete d.F[f];
+    if (falla === 'no contesta') (d.hay({}), detectados.clear());
+    p.ev('close', 1);
+    await plan([iniciar(t)]);
+    assert.deepEqual([t.estado, d.procs.at(-1) === p, !!t.dudoso], ['interrumpida', true, true], falla);
+    assert.match(t.error!, /No pude mirar en la sesión/);
+    d.hay(anda);
+    d.F[f] = guardada;
+    await plan([iniciar(t)]);
+    assert.deepEqual([t.sesion, procDe(t).args.includes('--resume'), t.dudoso], [sid, true, undefined], falla);
+    delete d.F[f];
+  }
+});
+test('una tarea nueva en duda arranca en el entorno nuevo del proyecto si el de antes ya no está', async () => {
+  d.hay({ Ubuntu: { claude: '/usr/bin/claude', git: '/usr/bin/git', home: '/home/ana', casa: '//wsl.localhost/Ubuntu/home/ana' } });
+  detectados.clear();
+  S.proyectos[0]!.entorno = 'wsl:Ubuntu';
+  const t = tarea({ estado: 'encola' });
+  planificar();
+  await asentar();
+  d.hay({});
+  detectados.clear();
+  procDe(t).ev('close', 1);
+  await plan([iniciar(t)]);
+  assert.deepEqual([t.estado, d.procs.length], ['interrumpida', 1], 'sigue en esa distro: no se sabe');
+  S.proyectos[0]!.entorno = 'windows';
+  await plan([iniciar(t)]);
+  assert.deepEqual([t.estado, t.entorno, t.dudoso, d.procs.length], ['curso', 'windows', undefined, 2]);
+  assert.match(procDe(t).entrada, /pedido original/);
+});
+test('si no se pudo medir la sesión antes de mandar, un mensaje igual y viejo no cuenta como recibido', async () => {
+  const casa = '//wsl.localhost/Ubuntu/home/ana',
+    anda = { Ubuntu: { claude: '/usr/bin/claude', git: '/usr/bin/git', home: '/home/ana', casa } };
+  d.hay(anda);
+  detectados.clear();
+  S.proyectos[0]!.entorno = 'wsl:Ubuntu';
+  const t = tarea({ estado: 'interrumpida', sesion: 's', entorno: 'wsl:Ubuntu' });
+  await plan([mensaje(t, 'dale')]);
+  d.guardaSesion(procDe(t), { casa });
+  await termina(procDe(t));
+  d.hay({});
+  detectados.clear();
+  await plan([mensaje(t, 'dale')]);
+  await reabrir();
+  d.hay(anda);
+  detectados.clear();
+  const u = S.tareas.find(x => x.id === t.id)!;
+  await plan([iniciar(u)]);
+  assert.equal(d.procs.length, 3);
+  assert.match(procDe(u).entrada, /^dale/);
+});
+test('detener mientras prepara y reanudar conserva el permiso junto con su aviso', async () => {
+  const t = tarea({ estado: 'esperando', sesion: 's' }),
+    aprobar = permisoDe(t);
+  let seguir = () => {};
+  d.frenarLectura(new Promise<void>(r => (seguir = r)));
+  await plan([aprobar]);
+  assert.equal(detener(t), true);
+  seguir();
+  await asentar();
+  assert.equal(d.procs.length, 0);
+  await plan([iniciar(t)]);
+  assert.match(procDe(t).entrada, /aprobó estas acciones/);
+  assert.equal(permitido(t), true);
+});
+test('detener y escribir enseguida no repite las novedades que ya habían llegado', async () => {
+  const t = tarea({ estado: 'esperando', sesion: 's', bandeja: [{ k: 'msg', s: 'NOVEDAD', t: 1 }] });
+  planificar();
+  await asentar();
+  d.guardaSesion(procDe(t));
+  detener(t);
+  procDe(t).ev('close', 1);
+  // Sin esperar a que termine de mirar la sesión.
+  await plan([mensaje(t, 'otra')]);
+  assert.match(procDe(t).entrada, /^otra/);
+  await termina(procDe(t));
+  assert.deepEqual([d.procs.length, t.estado, t.bandeja], [2, 'revisar', []]);
+});
+test('detener y escribir después de que se sabe que llegaron tampoco repite las novedades', async () => {
+  const t = tarea({ estado: 'esperando', sesion: 's', bandeja: [{ k: 'msg', s: 'NOVEDAD', t: 1 }] });
+  planificar();
+  await asentar();
+  d.guardaSesion(procDe(t));
+  detener(t);
+  procDe(t).ev('close', 1);
+  await asentar();
+  assert.deepEqual([t.dudoso, t.novedades, t.mensaje], [undefined, undefined, null]);
+});
+test('lo que se escribe mientras mira la sesión no se toma por lo que ya había llegado', async () => {
+  const t = tarea({ estado: 'interrumpida', sesion: 's' });
+  await plan([mensaje(t, 'sí')]);
+  d.guardaSesion(procDe(t));
+  detener(t);
+  procDe(t).ev('close', 1);
+  await plan([mensaje(t, 'sí')]);
+  assert.equal(d.procs.length, 2);
+  assert.match(procDe(t).entrada, /^sí/);
+});
+test('un turno que se corta apenas contesta no da por recibido lo del siguiente', async () => {
+  const t = tarea({ estado: 'interrumpida', sesion: 's' });
+  await plan([mensaje(t, 'uno')]);
+  linea(procDe(t), { type: 'assistant', message: { content: [] } });
+  procDe(t).ev('close', 1);
+  await plan([mensaje(t, 'dos')]);
+  await new Promise(r => setTimeout(r, SESION_GRACIA + 50));
+  assert.match(t.sinLeer!.mensaje!, /dos/);
 });

@@ -2,7 +2,9 @@ package procesos
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -81,4 +83,19 @@ func TestMatarCortaElArbol(t *testing.T) {
 	}
 	g.Matar("p")
 	g.Matar("nadie")
+}
+
+// Con una flecha o unas comillas tipográficas en la línea de comandos de cualquier programa no se podía leer ninguno.
+func TestTodosConCualquierTexto(t *testing.T) {
+	texto := "flecha → comillas “x” año"
+	p := exec.Command("powershell.exe", "-NoProfile", "-Command", "Start-Sleep 30 # "+texto)
+	if err := p.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = p.Process.Kill(); _ = p.Wait() }()
+	L, err := Todos()
+	i := slices.IndexFunc(L, func(x Info) bool { return x.Pid == p.Process.Pid })
+	if err != nil || i < 0 || !strings.Contains(L[i].Cmd, texto) {
+		t.Errorf("%d procesos, está en %d: %v", len(L), i, err)
+	}
 }

@@ -148,8 +148,37 @@ func esSnap(exe string) bool {
 	return reLanzadorSnap.Match(b[:n])
 }
 
+// sinCorrector le saca los diccionarios del corrector ortográfico a ese perfil, que es solo de la app: si no, Chrome los
+// baja de Google. No hay una opción de la línea de comandos para esto. Va antes de abrir: con Chrome abierto, lo pisaría.
+func sinCorrector(perfil string) error {
+	f := filepath.Join(perfil, "Default", "Preferences")
+	var pref map[string]json.RawMessage
+	if b, err := os.ReadFile(f); err == nil {
+		// Si está dañado, Chrome también empieza de cero.
+		_ = json.Unmarshal(b, &pref)
+	}
+	var c struct{ Dictionaries []string }
+	if json.Unmarshal(pref["spellcheck"], &c) == nil && c.Dictionaries != nil && len(c.Dictionaries) == 0 {
+		return nil
+	}
+	if pref == nil {
+		pref = map[string]json.RawMessage{}
+	}
+	pref["spellcheck"] = json.RawMessage(`{"dictionaries":[],"dictionary":""}`)
+	b, err := json.Marshal(pref)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(f, b, 0o600)
+}
+
 // lanzar abre Chrome en esa dirección.
 func (v *Ventana) lanzar(url string) (*exec.Cmd, error) {
+	// Sin esto la ventana abre igual.
+	_ = sinCorrector(v.perfil())
 	c := exec.Command(v.exe,
 		"--app="+url,
 		"--user-data-dir="+v.perfil(),
@@ -166,6 +195,11 @@ func (v *Ventana) lanzar(url string) (*exec.Cmd, error) {
 		"--disable-background-timer-throttling",
 		"--disable-backgrounding-occluded-windows",
 		"--disable-renderer-backgrounding",
+		// La ventana solo muestra la app: que el navegador no se conecte por su cuenta a Google (actualizaciones, traductor, autocompletar).
+		"--disable-background-networking",
+		"--disable-component-update",
+		"--disable-sync",
+		"--disable-features=Translate,AutofillServerCommunication,OptimizationHints,MediaRouter,NetworkTimeServiceQuerying,PreconnectToSearch,AimEnabled,AimServerEligibilityEnabled",
 		"--remote-debugging-pipe",
 	)
 	if reg, err := os.Create(v.registro()); err == nil {

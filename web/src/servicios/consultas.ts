@@ -205,10 +205,13 @@ export function permiso(x: Permiso | undefined, ok: boolean, motivo?: string, qu
       (!ok && motivo ? ': ' + motivo : '.')
   );
   const lista = x.items.map(descItem).join('\n');
-  if (ok) {
-    t.permisosTurno = [...(t.permisosTurno || []), ...x.items.map(regla)];
-    encolar(t, `${yo ? 'La persona' : 'El Orquestador'} aprobó estas acciones para este turno:\n${lista}\nEjecutalas ahora y seguí con la tarea.`);
-  } else
+  if (ok)
+    encolar(
+      t,
+      `${yo ? 'La persona' : 'El Orquestador'} aprobó estas acciones para este turno:\n${lista}\nEjecutalas ahora y seguí con la tarea.`,
+      x.items.map(regla)
+    );
+  else
     encolar(
       t,
       `${yo ? 'La persona' : 'El Orquestador'} rechazó:\n${lista}${motivo ? `\nMotivo: ${motivo}` : ''}\nNo las ejecutes. Seguí con lo que se pueda o cerrá el turno explicando qué falta.`

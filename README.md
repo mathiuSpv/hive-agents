@@ -124,6 +124,7 @@ In WSL, Claude Code is looked up with the `PATH` of your interactive shell, so i
 The window is Chrome, Chromium or Edge in app mode, with its own profile in `~/.gestos/ventana`. What changes compared to Windows:
 
 - **Closing the window closes the app.** The page runs the agents, and Chrome can't hide it in the tray. If an agent is working or something is still being saved, it asks first. Interrupted tasks can be resumed the next time. Minimizing is fine.
+- There is no spell checker: Chrome would download its dictionary from Google. Its other background connections are off too.
 - The tray icon needs a desktop that shows them: KDE, XFCE and Cinnamon do; GNOME needs the AppIndicator extension.
 - Claude Code, git, `gh` and `az` are looked up with the `PATH` of your interactive shell, so installs through nvm or `~/.local/bin` work even if you open HiveAgents from the menu.
 - Opening files needs `xdg-open` (package `xdg-utils`), and following a session by hand needs a terminal such as gnome-terminal, konsole or xterm.
@@ -186,7 +187,7 @@ go run github.com/tc-hib/go-winres@latest simply --icon assets/icon.png --manife
 
 ## Data
 
-Everything stays on your machine, in `~/.gestos`: state (`state.json`), logs for each task, settings and the history index (`indice.db`). The interface is served only on `127.0.0.1`. On Windows, the app registers the `hiveagents:` link type for your user on startup, so that clicking a notification opens its task.
+Everything stays on your machine, in `~/.gestos`: state (`state.json`), logs for each task, settings and the history index (`indice.db`). The interface is served only on `127.0.0.1` and loads nothing from the internet: its fonts are inside the program. On Windows, the app registers the `hiveagents:` link type for your user on startup, so that clicking a notification opens its task.
 
 ## Structure
 
@@ -218,3 +219,5 @@ The interface is in `web/`: `index.html`, `css/` and `src/`. Each layer only imp
 ## License
 
 MIT © 2026 Matias Ignacio Pomareda Vasquez. The icon is an original design.
+
+The Inter and Inter Tight fonts (`web/css/fuentes`) are by The Inter Project Authors, under the SIL Open Font License 1.1. Its text is next to the fonts and inside the executable.

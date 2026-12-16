@@ -13,10 +13,10 @@ import { S, permBase, procs, rolesDe } from '../dominio/estado.ts';
 import { descItem, entradas, resTool } from '../dominio/eventos.ts';
 import { usaComite } from '../dominio/limites.ts';
 import { SIG_EMP, notaEquipo, notaSes, promptTarea, sisEmp } from '../dominio/prompts.ts';
-import { aBandeja, agente, devolver, equipoDe, crearHijo, entregar, hijos, jefeDe, linaje, porNombre, proy, tarea } from '../dominio/tareas.ts';
-import { args, liberarSesion } from '../puente/claude.ts';
+import { aBandeja, agente, cancelarPermisos, devolver, equipoDe, crearHijo, entregar, hijos, jefeDe, linaje, porNombre, proy, tarea } from '../dominio/tareas.ts';
+import { args, liberarSesion, SESION_GRACIA } from '../puente/claude.ts';
 import { nuevoWorktree } from '../puente/git.ts';
-import { avisarFaltantes } from './entornos.ts';
+import { avisarFaltantes, finDeSesion, resolverDudoso } from './entornos.ts';
 import type { Evento } from '../base/eventos.ts';
 import type { Consulta, Contexto, Item, Permiso, Proyecto, Tarea } from '../dominio/tipos.ts';
 import type { FinClaude } from '../puente/claude.ts';
@@ -27,7 +27,7 @@ import { faltaDe, marcarHecha, pendGit } from './cierre.ts';
 import { correr } from './claude.ts';
 import { comite, revisarOChad } from './comite.ts';
 import { aCritica, nuevaEsc, responderEsc, subirEsc } from './consultas.ts';
-import { guardar, marca, push } from './guardado.ts';
+import { guardar, guardarPendiente, marca, push } from './guardado.ts';
 import { notaRelacionadas } from './historial.ts';
 import { mcpEmp } from './mcp.ts';
 import { limpiarPw, pedirLogin, prepSesiones } from './sesiones.ts';
@@ -44,6 +44,8 @@ interface Turno extends Contexto {
   /** Últimas herramientas usadas, para detectar repeticiones. */
   sigs: string[];
   avisoLargo?: boolean;
+  /** Ya contestó: en un momento se da por recibido lo que se mandó. */
+  leido?: ReturnType<typeof setTimeout>;
 }
 const turnos = new Map<string, Turno>();
 export function vigilar() {
@@ -104,6 +106,19 @@ function sinRepo(t: Tarea, p: Proyecto) {
 /** Prepara el arranque (worktree, sesiones de navegador, MCP) y lanza claude. Mientras prepara, procs tiene null. */
 export async function iniciar(t: Tarea) {
   procs.set(t.id, null);
+  const falla = await resolverDudoso(t);
+  if (falla) {
+    // Mandarlo igual podría repetirlo, y darlo por recibido, perderlo.
+    procs.delete(t.id);
+    if (t.estado === 'encola') {
+      t.estado = 'interrumpida';
+      t.error = 'No pude mirar en la sesión de Claude si le había llegado lo último que se le mandó: ' + falla;
+    }
+    guardar();
+    emitir('todo');
+    emitir('planificar');
+    return;
+  }
   const { mensaje, detalle } = t;
   const p = proy(t.proyectoId);
   const nueva = !t.sesion,
@@ -128,18 +143,27 @@ export async function iniciar(t: Tarea) {
     prompt = pedidoVis + notaSes(ses, sm),
     rel = nueva ? await notaRelacionadas(t, equipoDe(t)) : '';
   const dirs = await dirsAdjuntos(prompt, lugarDe(t));
+  const sesion = t.sesion || uid(),
+    texto = prompt + rel + notaEquipo(t) + '\n\n' + SIG_EMP,
+    // Sin poder medirla no se va a reconocer nada: en la duda se repite, no se pierde.
+    desde = await finDeSesion(t).catch(() => Number.MAX_SAFE_INTEGER);
+  // Queda en el disco antes de mandarlo: si la app se corta, al volver se sabe qué buscar y en qué sesión.
+  t.sinLeer = { nueva, mensaje, permisosTurno: t.permisosTurno, novedades: t.novedades, buscar: { sesion, texto, desde }, largo: detalle.length };
+  guardar();
+  await guardarPendiente();
   // Mientras preparaba pudieron quitarla, sacarla de la cola, detenerla o sumarle un mensaje.
   if (!S.tareas.includes(t) || t.estado !== 'encola' || t.mensaje !== mensaje || t.detalle !== detalle) {
     procs.delete(t.id);
+    delete t.sinLeer;
+    guardar();
     emitir('tablero');
     emitir('planificar');
     return;
   }
-  if (nueva) t.sesion = uid();
+  t.sesion = sesion;
   marca(t, 'yo', pedidoVis);
   feed(t, 'on', nueva ? 'Empezó a trabajar.' : mensaje ? 'Retomó con tu mensaje.' : 'Retomó la tarea.');
   const permisos = [...permBase(), ...(t.permisosTurno || [])];
-  t.sinLeer = { nueva, mensaje, permisosTurno: t.permisosTurno, novedades: t.novedades };
   t.permisosTurno = [];
   delete t.novedades;
   t.mensaje = null;
@@ -156,7 +180,7 @@ export async function iniciar(t: Tarea) {
         lugar: lugarDe(t),
         a: args({
           nueva,
-          sesion: t.sesion!,
+          sesion,
           modelo: t.modelo || S.config.mEmp,
           agente: rolesDe(ent).some(r => r.n === t.rol) ? t.rol : null,
           sistema: sisEmp(t),
@@ -166,7 +190,7 @@ export async function iniciar(t: Tarea) {
           mcp,
           dirs
         }),
-        prompt: prompt + rel + notaEquipo(t) + '\n\n' + SIG_EMP,
+        prompt: texto,
         log: t.id,
         onEvent: o => evEmp(t, o, ctx),
         onFin: r => finEmp(t, ctx, r)
@@ -191,11 +215,13 @@ function evEmp(t: Tarea, o: Evento, ctx: Turno) {
   if (o.type === 'system' && o.subtype === 'init') {
     if (o.model) t.modeloReal = o.model;
   }
-  // La sesión está abierta: lo que se mandó ya no se repite. Si ya contestó, también, aunque no haya llegado el aviso.
-  if (t.sinLeer && ((o.type === 'system' && o.subtype === 'init') || o.type === 'assistant')) {
-    delete t.sinLeer;
-    guardar();
-  }
+  // init no alcanza: claude lo manda antes de guardar el mensaje en la sesión, y si se corta ahí lo pierde.
+  // Lo que dice un subagente tampoco: un comando que corre en uno se guarda recién cuando termina.
+  if (t.sinLeer && o.type === 'assistant' && !o.parent_tool_use_id)
+    ctx.leido ??= setTimeout(() => {
+      delete t.sinLeer;
+      guardar();
+    }, SESION_GRACIA);
   if (o.type === 'assistant' && !o.parent_tool_use_id && o.message?.model && o.message.model !== t.modeloReal) {
     t.modeloReal = o.message.model;
     emitir('tarea', t.id);
@@ -228,13 +254,14 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
     emitir('planificar');
     return;
   }
-  if (ctx.final == null || ctx.err) {
-    // Un permiso aprobado durante un turno que falló no queda suelto para otro pedido: lo vuelve a pedir.
-    t.permisosTurno = [];
+  clearTimeout(ctx.leido);
+  // Si contestó y cerró el turno, aunque sea con un error, lo recibió.
+  if (ctx.final == null || (ctx.err && !ctx.leido)) {
     devolver(t);
+    resolverDudoso(t);
   }
   delete t.sinLeer;
-  if (t._det) t.permisosTurno = [];
+  if (t._det) cancelarPermisos(t);
   t.act = Date.now();
   t.turnos = (t.turnos || 0) + 1;
   if (t._trabada) {

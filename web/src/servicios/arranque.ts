@@ -10,7 +10,7 @@ import { D } from '../puente/escritorio.ts';
 import { leerEstado, volcarRegistros } from '../puente/persistencia.ts';
 import { vigilar } from './agentes.ts';
 import { panel } from './consultas.ts';
-import { cargarRoles, enUso, prepararEntornos } from './entornos.ts';
+import { cargarRoles, enUso, prepararEntornos, resolverDudoso } from './entornos.ts';
 import { guardar, idxSync } from './guardado.ts';
 import { alOrquestador, drenarCola, prepararOrq, triar, vencerOks } from './orquestador.ts';
 import { planificar } from './planificador.ts';
@@ -41,6 +41,7 @@ export async function cargarTodo() {
       t.estado = 'revisar';
     }
   await prepararEntornos();
+  for (const t of S.tareas) resolverDudoso(t);
   for (const t of S.tareas) if (!t.nombre && t.estado !== 'hecha') t.nombre = nombrar();
   for (const L of S.logins || []) if (L.estado === 'abierta') vigiaLogin(L);
   setTimeout(() => {

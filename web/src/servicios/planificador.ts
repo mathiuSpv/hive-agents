@@ -2,7 +2,7 @@
 import { PRIO } from '../dominio/constantes.ts';
 import { S, procs } from '../dominio/estado.ts';
 import { topePrio } from '../dominio/limites.ts';
-import { encolar, hijos } from '../dominio/tareas.ts';
+import { encolar, hijos, sumarAprobados } from '../dominio/tareas.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { iniciar } from './agentes.ts';
 import { tray } from './bandeja.ts';
@@ -16,13 +16,15 @@ export function planificar() {
     const B = j.bandeja;
     j.bandeja = [];
     j.novedades = B;
+    const permisos = B.flatMap(b => b.permisos || []);
     encolar(
       j,
       'Novedades:\n\n' +
         B.map(b => b.s).join('\n\n---\n\n') +
         (hijos(j).length
           ? '\n\nSeguí: respondé las consultas, integrá lo que terminó y sumá o cerrá gente si hace falta.'
-          : '\n\nSeguí con tu parte.')
+          : '\n\nSeguí con tu parte.'),
+      permisos.length ? permisos : undefined
     );
   }
   const tope = topePrio(),
@@ -41,6 +43,7 @@ export function planificar() {
     }
     delete t.frena;
     libres--;
+    sumarAprobados(t);
     iniciar(t);
   }
   tray();

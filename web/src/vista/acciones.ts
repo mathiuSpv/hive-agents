@@ -212,7 +212,8 @@ export const A = {
   },
   reabrir: id => {
     const t = tarea(id);
-    if (t) t.estado = 'revisar';
+    // Si nunca llegó a arrancar no hay nada que revisar: se puede iniciar.
+    if (t) t.estado = t.sesion ? 'revisar' : 'nueva';
   },
   olvidarCuenta: id => {
     olvidarSesion(id);

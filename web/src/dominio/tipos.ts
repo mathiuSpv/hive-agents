@@ -48,8 +48,10 @@ export interface Tarea {
   permisosTurno?: string[];
   /** Las novedades que ya están en mensaje. */
   novedades?: Aviso[];
-  /** Lo que se mandó en un arranque, hasta que claude abre la sesión. */
-  sinLeer?: Pick<Tarea, 'mensaje' | 'permisosTurno' | 'novedades'> & { nueva: boolean };
+  /** Lo que se mandó en un arranque, hasta saber que el agente lo recibió. */
+  sinLeer?: Envio;
+  /** Un envío que se cortó sin saberlo: hay que mirar en la sesión de claude si llegó. */
+  dudoso?: Envio;
   turnos?: number;
   met?: Metricas;
   comite?: Comite | null;
@@ -63,6 +65,14 @@ export interface Tarea {
   _det?: boolean;
   _trabada?: string;
 }
+/** Lo que hay que devolverle a la tarea si el envío no llegó, y con qué buscarlo en la sesión. */
+export interface Envio extends Pick<Tarea, 'mensaje' | 'permisosTurno' | 'novedades'> {
+  nueva: boolean;
+  /** Falta en lo que guardaron versiones anteriores. desde: cuántos bytes tenía la sesión antes de mandarlo. */
+  buscar?: { sesion: string; texto: string; desde: number };
+  /** El largo del detalle que se mandó: lo que sigue se sumó después. */
+  largo?: number;
+}
 interface Metricas {
   turnos?: number;
   durMs?: number;
@@ -73,6 +83,8 @@ export interface Aviso {
   k: 'msg' | 'fin' | 'consulta';
   s: string;
   t: number;
+  /** Los permisos que anuncia: valen solo en el turno que lo entrega. */
+  permisos?: string[];
 }
 export type EstadoComite = 'revisando' | 'aprobado' | 'cambios' | 'rechazado' | 'sin cambios' | 'cortado';
 export interface Comite {

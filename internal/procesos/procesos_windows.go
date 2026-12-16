@@ -40,7 +40,9 @@ func matar(p *os.Process, _ string, solo bool) error {
 // MatarArbol termina el proceso y todos sus hijos.
 func MatarArbol(pid int) { win32.MatarArbol(pid) }
 
-const scriptArbol = `@(Get-CimInstance Win32_Process | ForEach-Object { [pscustomobject]@{ pid = [int]$_.ProcessId; ppid = [int]$_.ParentProcessId; nombre = $_.Name; cmd = $_.CommandLine; t = $(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { 0 }) } }) | ConvertTo-Json -Compress`
+// En UTF-8: en la página de códigos de la consola, una flecha o unas comillas tipográficas en la línea de comandos de
+// cualquier programa rompen el JSON.
+const scriptArbol = `[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; @(Get-CimInstance Win32_Process | ForEach-Object { [pscustomobject]@{ pid = [int]$_.ProcessId; ppid = [int]$_.ParentProcessId; nombre = $_.Name; cmd = $_.CommandLine; t = $(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { 0 }) } }) | ConvertTo-Json -Compress`
 
 // Todos devuelve los procesos de la máquina.
 func Todos() ([]Info, error) {

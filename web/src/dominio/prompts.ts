@@ -132,6 +132,7 @@ export function snapshot() {
     1
   );
 }
+/** Se arma justo antes de lanzarla, pero cuando la lea ya va a estar trabajando. */
 export function notaEquipo(t: Tarea) {
   const M = equipoDe(t);
   if (!M.length) return '';
@@ -139,7 +140,7 @@ export function notaEquipo(t: Tarea) {
   return `\n\n(Equipo de ${lid.nombre || 'tu responsable'}, según HiveAgents ahora: ${M.slice(0, 12)
     .map(
       u =>
-        `${u.id === t.id ? 'vos, ' : ''}${agente(u)}${u === lid ? ' (responsable)' : ''}: "${String(u.titulo).slice(0, 90)}" [${estadoTxt(u).toLowerCase()}]`
+        `${u.id === t.id ? 'vos, ' : ''}${agente(u)}${u === lid ? ' (responsable)' : ''}: "${String(u.titulo).slice(0, 90)}" [${estadoTxt(u === t ? { ...t, estado: 'curso' } : u).toLowerCase()}]`
     )
     .join('; ')}. Si algo de lo que queda le toca a otro integrante, nombralo en vez de ofrecerte o de pedírselo a la persona.)`;
 }

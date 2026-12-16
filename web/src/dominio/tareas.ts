@@ -6,7 +6,7 @@ import { MOD } from './constantes.ts';
 import { S, home, procs, vivos } from './estado.ts';
 import { cat } from './eventos.ts';
 import type { PedidoEquipo } from './acciones.ts';
-import type { Aviso, Modelo, Proyecto, Tarea } from './tipos.ts';
+import type { Aviso, Envio, Modelo, Proyecto, Tarea } from './tipos.ts';
 
 interface ArchivoTocado {
   f: string;
@@ -76,8 +76,22 @@ export function equipoDe(t: Tarea) {
     lid = j || (hijos(t).length ? t : null);
   return lid ? [lid, ...hijos(lid)] : [];
 }
-export function aBandeja(j: Tarea, k: Aviso['k'], s: string) {
-  (j.bandeja || (j.bandeja = [])).push({ k, s, t: Date.now() });
+export function aBandeja(j: Tarea, k: Aviso['k'], s: string, permisos?: string[]) {
+  (j.bandeja || (j.bandeja = [])).push({ k, s, t: Date.now(), ...(permisos && { permisos }) });
+}
+const sinPermisos = (L: Aviso[]) => L.filter(b => !b.permisos);
+/** Lo aprobado que todavía no se usó deja de valer, junto con el aviso que lo anuncia. */
+export function cancelarPermisos(t: Tarea) {
+  if (t.permisosTurno?.length) t.permisosTurno = [];
+  if (t.bandeja) t.bandeja = sinPermisos(t.bandeja);
+}
+/** Lo que se aprobó durante un turno que se cortó va en el que sigue: si no, el agente lo volvería a pedir. */
+export function sumarAprobados(t: Tarea) {
+  const L = t.sesion ? (t.bandeja || []).filter(b => b.permisos) : [];
+  if (!L.length) return;
+  t.bandeja = sinPermisos(t.bandeja!);
+  t.mensaje = [t.mensaje || 'Seguí con la tarea donde quedaste.', ...L.map(b => b.s)].join('\n\n');
+  t.permisosTurno = [...(t.permisosTurno || []), ...L.flatMap(b => b.permisos!)];
 }
 /** La detuvieron o la sacaron de la cola: las fallas dejan error. */
 const cancelada = (t: Tarea) => t.estado === 'interrumpida' && !t.error;
@@ -128,56 +142,82 @@ export const porNombre = (L: Tarea[], n: unknown) => {
     .toLowerCase();
   return L.find(h => (h.nombre || '').toLowerCase() === q) || L.find(h => (h.alias || '').toLowerCase() === q);
 };
+const AGREGADO = 'Agregado antes de arrancar:\n\n';
 /** Deja el mensaje para el próximo turno, después de los que ya esperaban. Sin sesión, ese turno es el pedido inicial: va al detalle. */
 export function sumarMensaje(t: Tarea, msg: string) {
   if (t.sesion) t.mensaje = t.mensaje ? t.mensaje + '\n\n' + msg : msg;
-  else t.detalle = (t.detalle ? t.detalle + '\n\n' : '') + 'Agregado antes de arrancar:\n\n' + msg;
+  else t.detalle = (t.detalle ? t.detalle + '\n\n' : '') + AGREGADO + msg;
   t.act = Date.now();
 }
-export function encolar(t: Tarea | null | undefined, msg?: string) {
+/** permisos: los que anuncia el mensaje. Viajan con él, así valen en ese turno y en ningún otro. */
+export function encolar(t: Tarea | null | undefined, msg?: string, permisos?: string[]) {
   if (!t) return;
   // Con el proceso vivo, al terminar el turno se pisaría el estado y el mensaje no saldría nunca.
   if (procs.get(t.id)) {
-    if (msg) aBandeja(t, 'msg', msg);
+    if (msg) aBandeja(t, 'msg', msg, permisos);
     return;
   }
   if (msg) sumarMensaje(t, msg);
+  if (permisos) t.permisosTurno = [...(t.permisosTurno || []), ...permisos];
   t.estado = 'encola';
   t.colaT = Date.now();
   t.error = null;
   t.act = Date.now();
 }
-/** Un mensaje de la persona o del Orquestador. Reemplaza lo que se canceló. */
+/** Un mensaje de la persona o del Orquestador. Reemplaza lo que se canceló. Lo aprobado antes ya no vale: puede ser "mejor no". */
 export function escribirle(t: Tarea, msg: string) {
+  cancelarPermisos(t);
   if (cancelada(t)) {
     t.mensaje = null;
-    t.permisosTurno = [];
     t.cierre = false;
     // Las novedades del equipo no las canceló nadie: le llegan después.
-    if (t.novedades) t.bandeja = [...t.novedades, ...(t.bandeja || [])];
+    if (t.novedades) t.bandeja = [...sinPermisos(t.novedades), ...(t.bandeja || [])];
     delete t.novedades;
+    // El mensaje en duda se reemplazó. De lo que iba con él, falta saber si las novedades llegaron.
+    if (t.dudoso && !t.dudoso.nueva) t.dudoso = { ...t.dudoso, mensaje: null };
   }
   encolar(t, msg);
 }
-/** El arranque se cortó antes de abrir la sesión: nadie leyó lo que se mandó, y queda para el próximo. Devuelve si había algo. */
+/** El arranque se cortó sin saber si el agente recibió lo que se mandó: queda para el próximo, salvo que después aparezca en la sesión. Devuelve si había algo. */
 export function devolver(t: Tarea) {
   const x = t.sinLeer;
   if (!x) return false;
   delete t.sinLeer;
+  if (x.buscar) t.dudoso = x;
   if (x.nueva) t.sesion = null;
   else t.mensaje = x.mensaje;
   if (x.novedades) t.novedades = x.novedades;
   t.permisosTurno = x.permisosTurno || [];
   return true;
 }
+/** Lo que estaba en duda sí había llegado: se sigue en esa sesión, y queda por mandar solo lo que se sumó después. */
+export function yaLlego(t: Tarea, x: Envio) {
+  if (x.nueva) {
+    t.sesion = x.buscar!.sesion;
+    t.mensaje = t.detalle.slice(x.largo).replaceAll(AGREGADO, '').trim() || null;
+  } else if (x.mensaje && t.mensaje?.startsWith(x.mensaje)) t.mensaje = t.mensaje.slice(x.mensaje.length).trim() || null;
+  if (!x.novedades) return;
+  delete t.novedades;
+  const suya = (b: Aviso) => x.novedades!.some(v => v.t === b.t && v.s === b.s);
+  if (t.bandeja) t.bandeja = t.bandeja.filter(b => !suya(b));
+}
 /** Al abrir la app: lo que estaba trabajando se cortó al cerrarla. */
 export function retomarTareas() {
   for (const t of S.tareas) {
-    if (t.estado === 'curso') t.estado = 'interrumpida';
-    // También si figura esperando: le estaban leyendo un artifact, y eso se cortó.
-    if (devolver(t)) {
+    if (t.estado === 'curso') {
       t.estado = 'interrumpida';
-      t.error = 'HiveAgents se cerró antes de que empezara.';
+      // Versiones anteriores dejaban acá lo aprobado durante el turno, sin que el agente lo supiera.
+      if (t.permisosTurno?.length) t.permisosTurno = [];
+    }
+    if (t.estado === 'encola' && t.sinLeer) {
+      // Se cerró justo al lanzarla: lo que hay que mandar sigue en la tarea.
+      t.dudoso = t.sinLeer;
+      delete t.sinLeer;
+    }
+    // También si figura esperando: le estaban leyendo un artifact, y eso se cortó. Si la persona la marcó hecha, sigue hecha.
+    if (devolver(t) && t.estado !== 'hecha') {
+      t.estado = 'interrumpida';
+      t.error = 'HiveAgents se cerró antes de que contestara.';
     }
   }
 }

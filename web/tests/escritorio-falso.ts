@@ -36,8 +36,13 @@ export function escritorioFalso(archivos: Record<string, string> = {}, sistema: 
       delete F[a];
     },
     copyFile: async (a: string, b: string) => void (F[b] = F[a]!),
-    exists: async (p: string) => p in F,
-    stat: falta,
+    exists: async (p: string) => p === '~' || Object.keys(F).some(f => f === p || f.startsWith(p + '/')),
+    stat: async (p: string) => (p in F ? { size: Buffer.byteLength(F[p]!) } : falta(p)),
+    readdir: async (p: string) => {
+      const L = new Map<string, boolean>();
+      for (const f of Object.keys(F)) if (f.startsWith(p + '/')) L.set(f.slice(p.length + 1).split('/')[0]!, f.slice(p.length + 1).includes('/'));
+      return L.size ? [...L].map(([name, dir]) => ({ name, isDirectory: dir, isFile: !dir, isSymbolicLink: false })) : falta(p);
+    },
     mkdir: async () => null,
     rm: async (p: string) => void (llamadas.push('rm ' + p), delete F[p])
   };
@@ -77,6 +82,16 @@ export function escritorioFalso(archivos: Record<string, string> = {}, sistema: 
   Object.assign(globalThis, { window: { claude: { use: async () => D } }, document: { hidden: false } });
   return {
     F,
+    /** claude guarda en su sesión lo que recibió ese proceso, como el real: un momento después de avisar init. casa es la de su entorno; con enCola, se cortó antes de guardarlo. */
+    guardaSesion: (p: Pick<ProcFalso, 'args' | 'entrada'>, { casa = '~', enCola = false } = {}) => {
+      const i = p.args.findIndex(a => a === '--resume' || a === '--session-id'),
+        f = `${casa}/.claude/projects/C--demo/${p.args[i + 1]}.jsonl`,
+        comando = /^\/(\S+)/.exec(p.entrada)?.[1],
+        content = comando ? `<command-message>${comando}</command-message>\n<command-name>/${comando}</command-name>` : p.entrada;
+      const L: object[] = [{ type: 'queue-operation', operation: 'enqueue', content: p.entrada }, { type: 'queue-operation', operation: 'dequeue' }];
+      if (!enCola) L.push({ type: 'user', message: { role: 'user', content } }, { type: 'user', isMeta: true, message: { role: 'user', content: 'ñ' } });
+      F[f] = (F[f] || '') + L.map(l => JSON.stringify(l) + '\n').join('');
+    },
     llamadas,
     avisos,
     procs,

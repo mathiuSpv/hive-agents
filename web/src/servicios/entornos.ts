@@ -2,10 +2,13 @@
 import { emitir } from '../base/bus.ts';
 import { distroDe } from '../base/rutas.ts';
 import { chatSis } from '../dominio/chat.ts';
-import { detectados, distroEn, distros, enDistro, leerEnt, nomEnt, type Detectado } from '../dominio/entornos.ts';
+import { detectados, distroEn, distros, enDistro, entDe, leerEnt, nomEnt, type Detectado } from '../dominio/entornos.ts';
 import { S, home, ponerClaudeWin, roles } from '../dominio/estado.ts';
-import type { IdEntorno, Proyecto } from '../dominio/tipos.ts';
+import { yaLlego } from '../dominio/tareas.ts';
+import type { IdEntorno, Proyecto, Tarea } from '../dominio/tipos.ts';
+import { archivoSesion, largoSesion, llegoASesion } from '../puente/claude.ts';
 import { D } from '../puente/escritorio.ts';
+import { guardar } from './guardado.ts';
 
 const mirando = new Map<IdEntorno, Promise<Detectado>>();
 /** Lo que hay en el entorno. Lo ya visto no se vuelve a mirar, salvo que faltara algo (pudieron instalarlo) o se lo pida. */
@@ -100,14 +103,37 @@ export async function prepararEntornos() {
 /** Las tareas que ya habían arrancado con el claude de Windows siguen ahí: su sesión no está en WSL. */
 async function ubicarSesiones(P: Proyecto[]) {
   const T = S.tareas.filter(t => t.sesion && !t.entorno && t.estado !== 'hecha' && P.some(p => p.id === t.proyectoId));
-  if (!T.length) return;
-  const C = (await D.fs.readdir('~/.claude/projects').catch(() => [])).filter(c => c.isDirectory);
-  for (const t of T)
-    for (const c of C)
-      if (await D.fs.exists(`~/.claude/projects/${c.name}/${t.sesion}.jsonl`).catch(() => false)) {
-        t.entorno = 'windows';
-        break;
-      }
+  for (const t of T) if (await archivoSesion('~', t.sesion!).catch(() => '')) t.entorno = 'windows';
+}
+/** La carpeta personal del entorno de la tarea, donde está su sesión. Falla si no se pudo mirar. */
+async function casaDeSesion(t: Tarea) {
+  const e = t.entorno || entDe(t);
+  if (e === 'windows') return '~';
+  const d = await detectar(e);
+  if (!d.casa) throw new Error(d.falla || `no encontré la carpeta personal de ${nomEnt(e)}`);
+  return d.casa;
+}
+/** Dónde termina ahora la sesión de la tarea. */
+export const finDeSesion = async (t: Tarea) => (t.sesion ? largoSesion(await casaDeSesion(t), t.sesion) : 0);
+/** Busca en la sesión de claude lo que se mandó antes de un corte. Si ya había llegado, no se manda de nuevo. Devuelve por qué no pudo mirar: queda en duda. */
+export async function resolverDudoso(t: Tarea): Promise<string> {
+  const x = t.dudoso;
+  if (!x?.buscar) return '';
+  let llego: boolean;
+  try {
+    llego = await llegoASesion(await casaDeSesion(t), x.buscar);
+  } catch (e) {
+    // Una que nunca llegó a trabajar y ahora va a otro entorno empieza ahí de cero: no hace falta el de antes, que quizás ya no está.
+    if (!x.nueva || t.dudoso !== x || entDe(t) === (t.entorno || entDe(t))) return (e as Error).message;
+    llego = false;
+  }
+  // Mientras miraba pudieron reemplazar el mensaje, o resolverlo otro.
+  if (t.dudoso !== x) return t.dudoso ? resolverDudoso(t) : '';
+  delete t.dudoso;
+  if (llego) yaLlego(t, x);
+  guardar();
+  emitir('todo');
+  return '';
 }
 /** Los agentes de ~/.claude/agents de ese entorno. */
 export async function cargarRoles(e: IdEntorno) {

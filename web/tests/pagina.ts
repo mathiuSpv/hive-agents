@@ -13,7 +13,8 @@ const RAIZ = join(import.meta.dirname, '..');
 const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8'
+  '.css': 'text/css; charset=utf-8',
+  '.woff2': 'font/woff2'
 };
 /** Navegador a usar: CHROME si está definida; si no, el que instala `npx playwright-core install chromium-headless-shell`. */
 export const navegador: LaunchOptions = { headless: true, ...(process.env.CHROME && { executablePath: process.env.CHROME }) };
@@ -50,6 +51,9 @@ export interface Abierta {
   cerrar: () => Promise<void>;
 }
 
+/** Si la dirección sale de esta máquina. */
+export const externa = (url: string) => !/^((https?|wss?):\/\/127\.0\.0\.1:|data:|blob:|about:|chrome:)/.test(url);
+
 export async function abrir(o: Opciones): Promise<Abierta> {
   const indice = process.env.INDICE || join(RAIZ, 'index.html');
   const sv = createServer((q, r) => {
@@ -73,9 +77,9 @@ export async function abrir(o: Opciones): Promise<Abierta> {
     errores: string[] = [];
   page.on('pageerror', e => errores.push(e.message));
   page.on('console', m => {
-    if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) errores.push(m.text());
+    if (m.type() === 'error') errores.push(m.text());
   });
-  await page.route(/fonts\.g/, r => r.abort());
+  ctx.on('request', q => externa(q.url()) && errores.push('Conexión externa: ' + q.url()));
   await page.clock.setFixedTime(AHORA);
   await page.addInitScript(puenteSimulado, {
     estado: o.estado,
