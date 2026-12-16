@@ -1,0 +1,138 @@
+// Detalle de una tarea: cabecera, mensaje y panel abierto.
+import { esc } from '../base/texto.ts';
+import { COLS, COM_TXT, SECTORES } from '../dominio/constantes.ts';
+import { escDe } from '../dominio/escalaciones.ts';
+import { S, roles } from '../dominio/estado.ts';
+import { col, estadoTxt, teToca } from '../dominio/tablero.ts';
+import { agente, archivos, equipoDe, proy, tarea } from '../dominio/tareas.ts';
+import type { Tarea } from '../dominio/tipos.ts';
+import { reposDe } from '../servicios/repos.ts';
+import { actividad } from './actividad.ts';
+import { ICO, pcol } from './dibujos.ts';
+import { $, revBaj } from './dom.ts';
+import { cadena, consultas, decPanel, detalles, metricas, tablaArch } from './resumen.ts';
+import { phSug } from './sugerencias.ts';
+import { ui } from './ui.ts';
+
+function acciones(t: Tarea) {
+  const b: string[] = [];
+  const s = t.estado;
+  if (s === 'nueva') b.push('<button class="pri ib" data-a="iniciar" title="Iniciar" aria-label="Iniciar">▶</button>');
+  if (s === 'encola') b.push('<button class="ib" data-a="sacar" title="Sacar de la cola" aria-label="Sacar de la cola">⏏</button>');
+  if (s === 'curso') b.push('<button class="ib" data-a="detener" title="Detener" aria-label="Detener">⏹</button>');
+  if (s === 'interrumpida') b.push('<button class="pri ib" data-a="reanudar" title="Reanudar" aria-label="Reanudar">▶</button>');
+  if (s === 'revisar') b.push('<button class="pri ib" data-a="hecha" title="Marcar hecha" aria-label="Marcar hecha">✓</button>');
+  if (s === 'hecha') b.push('<button class="ib" data-a="reabrir" title="Reabrir" aria-label="Reabrir">↺</button>');
+  b.push(
+    `<button class="ib" data-a="resumen" title="${ui.resumen ? 'Cerrar resumen' : 'Resumen'}" aria-label="${ui.resumen ? 'Cerrar resumen' : 'Resumen'}">${ui.resumen ? '✕' : '📊'}</button>`
+  );
+  b.push(
+    `<button class="ib" data-a="quitar" title="${ui.quitarArm === t.id ? 'Confirmar: quitar del tablero' : 'Quitar del tablero'}" aria-label="Quitar del tablero">${ui.quitarArm === t.id ? '🗑 ¿Seguro?' : '🗑'}</button>`
+  );
+  return b.map(h => h.replace('data-a=', `data-id="${esc(t.id)}" data-a=`)).join('');
+}
+function cabecera(t: Tarea) {
+  const c = col(t),
+    i = COLS.findIndex(q => q[0] === c);
+  const al = t.estado === 'interrumpida' || (t.estado === 'esperando' && teToca(t));
+  const p = proy(t.proyectoId),
+    tit = p.nombre + ' - ' + t.titulo,
+    R = reposDe(t),
+    dedicado = t.rol && t.rol !== 'general',
+    mod = t.modelo || S.config.mEmp;
+  return `<div class="dt"><h2 title="${esc(tit)}"><span class="pn" style="--pc:${pcol(t.proyectoId)}">${esc(p.nombre)}</span> - ${esc(t.titulo)}</h2><button class="x" data-a="cerrar" aria-label="Cerrar">×</button></div><div class="chips">${t.sesion ? `<button type="button" class="chip cid" data-a="copiarId" data-id="${esc(t.sesion)}" title="Sesión de Claude Code de este agente: ${esc(t.sesion)} (clic para copiar)">Sesión ${esc(t.sesion.slice(0, 8))} ⧉</button>` : `<span class="chip" title="Todavía no arrancó: la sesión se crea en el primer turno">Sin sesión</span>`}${R.map(r => `<span class="chip repo" title="Repositorio ${esc(r.repo)} · branch ${esc(r.rama)}">${esc(r.repo)} - ${esc(r.rama)}</span>`).join('')}${t.ticket ? `<span class="chip">Ticket ${esc(t.ticket)}</span>` : ''}</div>
+  <div class="crew"><div class="cw"><i>${ICO.cpu}</i><div><span>Modelo desplegado</span><b>${esc(mod[0]!.toUpperCase() + mod.slice(1))}</b><small>${esc(t.modeloReal || (t.modelo ? 'Elegido para esta tarea' : 'Por defecto de Ajustes'))}</small></div></div><div class="cw"><i>${ICO.emp}</i><div><span>Agente</span><b>${esc(agente(t))}</b>${dedicado ? '' : '<small>Claude Code estándar, sin agente especial</small>'}</div>${dedicado ? `<button type="button" class="cred" data-a="credencial" data-id="${esc(t.id)}" title="Credencial: definición del agente" aria-label="Credencial del agente">🪪</button>` : ''}</div></div>
+  ${equipoHtml(t)}${comiteHtml(t)}<div class="bt">${acciones(t)}</div>
+  <div class="steps">${COLS.map(([, n], j) => `<div class="st${j < i ? ' ok' : ''}${j === i ? ' now' + (al ? ' al' : '') : ''}">${j === i && t.estado === 'interrumpida' ? 'Interrumpida' : j === i && t.estado === 'encola' ? 'En cola' : n}</div>`).join('')}</div>`;
+}
+export function renderDrawer() {
+  const t = ui.sel && tarea(ui.sel);
+  const dw = $('#dw');
+  dw.hidden = !t;
+  if (!t) $('#dws').hidden = true;
+  $('#veil').hidden = !t && !ui.notif;
+  if (!t) return;
+  const x = escDe(t.id);
+  const k = JSON.stringify([
+    t.id,
+    t.estado,
+    t.error,
+    t.sesion,
+    t.rama,
+    t.modelo,
+    t.modeloReal,
+    ui.quitarArm,
+    ui.resumen,
+    x?.nivel,
+    S.proyectos.length,
+    roles.length,
+    equipoDe(t).map(u => u.id + u.estado + u.nombre),
+    t.comite?.estado,
+    t.comite?.ronda
+  ]);
+  if (k !== ui.dwKey) {
+    ui.dwKey = k;
+    $('#dwh').innerHTML = cabecera(t);
+  }
+  const ok = !!t.sesion && !['curso', 'encola'].includes(t.estado);
+  $('#msg').disabled = !ok;
+  $('#send').disabled = !ok;
+  $('#msg').placeholder =
+    t.sugerencia && t.sesion && t.estado !== 'curso'
+      ? phSug(t.sugerencia)
+      : !t.sesion
+        ? 'Disponible cuando la tarea arranque'
+        : t.estado === 'curso'
+          ? 'Trabajando: escribile cuando termine el turno'
+          : x
+            ? 'Tu respuesta cierra la consulta abierta y la tarea sigue'
+            : t.estado === 'revisar'
+              ? 'Pedí cambios o indicá el próximo paso'
+              : 'Mensaje para el empleado';
+  renderLog();
+}
+export function renderLog() {
+  const t = ui.sel && tarea(ui.sel);
+  if (!t) return;
+  const b = $('#dwb');
+  const cerca = b.scrollHeight - b.scrollTop - b.clientHeight < 120;
+  const nF = archivos(t).length,
+    nQ = S.esc.filter(e => e.tareaId === t.id).length;
+  $('#dwv').innerHTML = t.error ? `<p class="err">${esc(t.error)}</p>` : '';
+  $('#dwt').innerHTML = actividad(t);
+  const ds = $('#dws');
+  ds.hidden = !ui.resumen;
+  $('#dw').classList.toggle('res', ui.resumen);
+  if (ui.resumen) {
+    const ss = ds.scrollTop;
+    ds.innerHTML = `<header><h2>Resumen · ${esc(agente(t))}</h2><button class="x" data-a="resumen" aria-label="Cerrar resumen">×</button></header><div class="vis">${cadena(t)}${metricas(t)}</div><nav class="rtabs" role="tablist">${[
+      ['arch', 'Archivos', nF],
+      ['cons', 'Consultas', nQ],
+      ['det', 'Detalles', '']
+    ]
+      .map(
+        ([k, n, c]) =>
+          `<button role="tab" aria-selected="${ui.solapa === k}" class="${ui.solapa === k ? 'on' : ''}" data-a="tabR" data-id="${k}">${n}${c !== '' ? `<span>${c}</span>` : ''}</button>`
+      )
+      .join(
+        ''
+      )}</nav><div class="rcont">${ui.solapa === 'arch' ? tablaArch(t) : ui.solapa === 'cons' ? consultas(t) : detalles(t) + decPanel(t)}</div>`;
+    ds.scrollTop = ss;
+  }
+  if (ui.abajo) {
+    ui.abajo = false;
+    b.scrollTop = b.scrollHeight;
+  } else if (cerca && t.estado === 'curso') b.scrollTop = b.scrollHeight;
+  revBaj();
+}
+function equipoHtml(t: Tarea) {
+  const M = equipoDe(t);
+  if (!M.length) return '';
+  const lid = M[0];
+  return `<div class="eqp"><span>Equipo de ${esc(lid.nombre || 'su responsable')}:</span>${M.map(u => `<button type="button" class="eqm${u.id === t.id ? ' yo' : ''}" data-a="abrir" data-id="${esc(u.id)}" title="${esc((u.rol || 'general') + ': ' + u.titulo)}">${esc(u.nombre || 'Empleado')}${u === lid ? ' (responsable)' : ''} · ${esc(estadoTxt(u))}</button>`).join('')}</div>`;
+}
+function comiteHtml(t: Tarea) {
+  const c = t.comite;
+  if (!c || c.estado === 'sin cambios' || c.estado === 'aprobado') return '';
+  return `<div class="eqp"><span>🐝 Comité (ronda ${c.ronda}): ${esc(COM_TXT[c.estado] || c.estado)}</span>${(c.votos || []).map(v => `<span class="eqm${v.aprueba === false ? ' no' : ''}" title="${esc(v.hallazgos.join('\n') || 'Sin hallazgos')}">${esc(SECTORES[v.sector]?.[0] || v.sector)} ${v.aprueba === true ? '✅' : v.aprueba === false ? '❌' : '—'}</span>`).join('')}</div>`;
+}

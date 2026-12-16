@@ -1,0 +1,58 @@
+:root:not(.nlg) body{background:var(--bg);isolation:isolate}
+:root:not(.nlg) body::before{content:'';position:fixed;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(42vw 42vw at 0% 0%,rgb(245 184 28/.42),transparent 70%),radial-gradient(38vw 38vw at 100% 22%,rgb(59 130 246/.36),transparent 70%),radial-gradient(38vw 38vw at 45% 112%,rgb(168 85 247/.32),transparent 70%),linear-gradient(135deg,light-dark(#e9eef6,#09090b),light-dark(#f6efe2,#111113))}
+:root[data-theme=dark]:not(.nlg) body::before{background:radial-gradient(42vw 42vw at 0% 0%,rgb(245 184 28/.16),transparent 70%),radial-gradient(38vw 38vw at 100% 22%,rgb(255 255 255/.05),transparent 70%),radial-gradient(38vw 38vw at 45% 112%,rgb(245 160 20/.08),transparent 70%),linear-gradient(135deg,#09090b,#111113)}
+:root:not(.nlg) body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='96' viewBox='0 0 56 96'%3E%3Cpath d='M0 16L28 0L56 16M0 16V48L28 64L56 48M28 64V96' fill='none' stroke='%23e0a020' stroke-opacity='.14' stroke-width='1'/%3E%3C/svg%3E")}
+:root:not(.nlg) :is(.top,.col,#inbox,#notif,#dw,#dws,dialog,#toast,.strip){backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--shine),inset 0 -14px 26px -20px rgb(255 255 255/.2),var(--sh)}
+:root:not(.nlg) :is(.pan,.tl,.ec,.ftab,.msg,.cw,.card,.orq){border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--shine),0 6px 16px rgb(0 0 0/.1)}
+:root:not(.nlg) button{border-radius:12px;border-color:var(--edge);background:var(--chip);box-shadow:inset 0 1px 0 var(--shine);transition:transform .15s,background .15s,border-color .15s}
+:root:not(.nlg) button:hover:not(:disabled){border-color:var(--ink);transform:translateY(-1px)}
+:root:not(.nlg) button.pri,:root:not(.nlg) #pf button.on,:root:not(.nlg) .fil button.on,:root:not(.nlg) #tabs button.on,:root:not(.nlg) .rtabs button.on{background:var(--amber);color:#1a1208;border-color:rgb(255 225 140/.9)}
+:root:not(.nlg) :is(input,textarea,select){background:var(--well);border-color:var(--edge);border-radius:14px;box-shadow:inset 0 2px 6px rgb(0 0 0/.12)}
+:root:not(.nlg) .top{margin:10px 10px 8px;border-radius:999px;background:var(--gl);color:var(--ink);padding:6px 10px 6px 14px}
+:root:not(.nlg) .brand img{width:24px;height:24px;image-rendering:pixelated;filter:drop-shadow(0 3px 6px rgb(0 0 0/.3))}
+:root:not(.nlg) .top button{background:var(--chip);color:var(--ink);border-color:var(--edge);border-radius:999px}
+:root:not(.nlg) .top button.pri,:root:not(.nlg) #notb.al{background:var(--red);border-color:var(--red);color:#fff}
+:root:not(.nlg) :is(.mt span,.mt small){color:var(--mute)}
+:root:not(.nlg) .mt i{background:var(--chip);border-radius:9px;height:5px;overflow:hidden;box-shadow:inset 0 1px 2px rgb(0 0 0/.2)}
+:root:not(.nlg) .mt s{background:var(--amber);border-radius:9px}:root:not(.nlg) .mt s.hot{background:var(--red)}
+:root:not(.nlg) .strip{margin:0 10px 8px;border-radius:18px;background:var(--gl)}
+:root:not(.nlg) main{padding:0 10px 10px}
+:root:not(.nlg) #pf{padding-inline:2px}:root:not(.nlg) #board{padding-inline:2px}
+:root:not(.nlg) #pf button{border-radius:999px}
+:root:not(.nlg) .col{background:var(--gl);border-radius:20px;padding:10px}
+:root:not(.nlg) .card{background:var(--panel);border-radius:14px;border-left:4px solid var(--pc)}
+:root:not(.nlg) .card:hover{transform:translateY(-2px)}
+:root:not(.nlg) #split{background:transparent}:root:not(.nlg) #split::after{background:var(--edge)}
+:root:not(.nlg) #inbox{background:var(--gl);border-radius:22px}
+:root:not(.nlg) #inbox.hay{box-shadow:inset 0 3px 0 var(--red),var(--sh)}
+:root:not(.nlg) .om{border-radius:18px}
+:root:not(.nlg) .om.orq{background:var(--panel)}
+:root:not(.nlg) .om.vos{background:linear-gradient(180deg,rgb(59 130 246/.88),rgb(37 99 235/.78));color:#fff;border:1px solid rgb(147 197 253/.6)}
+:root:not(.nlg) #veil{background:rgb(0 0 0/.2);backdrop-filter:blur(3px)}
+:root:not(.nlg) :is(#dw,#notif,#dws){background:var(--gls);border-radius:24px 0 0 24px;border-right:0}
+:root:not(.nlg) #dw:not(.res){border-radius:0;border-left:0}
+:root:not(.nlg) #dw{background:var(--gl);backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%)}
+:root:not(.nlg) #dw :is(.msg,.cw){background:var(--panel);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--shine);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+:root:not(.nlg) #dws{border-radius:24px}
+:root:not(.nlg) :is(#dwh,.oqh){background:transparent;color:var(--ink);border-bottom:1px solid var(--line)}
+:root:not(.nlg) :is(#dwh,.oqh) button{background:var(--chip);color:var(--ink);border-color:var(--edge)}
+:root:not(.nlg) :is(#dwh,.oqh) button.pri{background:var(--red);border-color:var(--red);color:#fff}
+:root:not(.nlg) .cw{background:var(--panel);border-radius:14px}
+:root:not(.nlg) .cw i{background:var(--chip);color:var(--ink)}
+:root:not(.nlg) :is(.cw span,.cw small){color:var(--mute)}
+:root:not(.nlg) .chip{background:var(--chip);color:var(--ink);border:1px solid var(--edge)}
+:root:not(.nlg) .pn{color:color-mix(in srgb,var(--pc) 60%,var(--ink))}
+:root:not(.nlg) .st{color:var(--mute);border-top-color:var(--line)}
+:root:not(.nlg) .st.ok{color:var(--ink);border-color:var(--ink)}
+:root:not(.nlg) .st.now{color:var(--ink);border-color:#f5b81c}:root:not(.nlg) .st.now.al{border-color:var(--red)}
+:root:not(.nlg) #dwf{background:transparent}
+:root:not(.nlg) :is(.fil,#dws>header){background:var(--gls);backdrop-filter:blur(20px)}
+:root:not(.nlg) :is(.pan,.tl,.ftab,.msg,.ec){border-radius:16px}
+:root:not(.nlg) .ec{border-left:4px solid var(--red)}
+:root:not(.nlg) dialog{background:var(--gls);border-radius:22px}
+:root:not(.nlg) dialog::backdrop{background:rgb(0 0 0/.25);backdrop-filter:blur(4px)}
+:root:not(.nlg) #toast{background:var(--gls);color:var(--ink);border-radius:14px}
+:root:not(.nlg) #tip{background:rgb(18 18 20/.9);color:#fff;backdrop-filter:blur(12px);border:1px solid rgb(255 255 255/.18)}
+:root:not(.nlg) :is(.eqm,.bd){border-color:var(--edge)}
+:root:not(.nlg) .eqm.yo{border-color:var(--run)}:root:not(.nlg) .eqm.no{border-color:var(--red)}
+:root:not(.nlg) ::-webkit-scrollbar{width:10px;height:10px}:root:not(.nlg) ::-webkit-scrollbar-thumb{background:rgb(128 128 128/.35);border-radius:6px;border:2px solid transparent;background-clip:padding-box}:root:not(.nlg) ::-webkit-scrollbar-track{background:transparent}

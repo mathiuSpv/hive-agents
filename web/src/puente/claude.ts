@@ -1,0 +1,188 @@
+// Procesos de claude: argumentos, lectura de su salida y cierre de los que quedan vivos después de terminar el turno.
+import { isRes, type Evento, type InfoUso } from '../base/eventos.ts';
+import type { InfoProceso, Proceso } from './contrato.ts';
+import { D } from './escritorio.ts';
+import { anotarLinea } from './persistencia.ts';
+
+interface OpcionesClaude {
+  nueva: boolean;
+  sesion: string;
+  modelo?: string;
+  agente?: string | null;
+  /** El texto de sistema y el nombre solo se mandan en una sesión nueva. */
+  sistema?: string;
+  nombre?: string;
+  modo?: string;
+  tools?: string;
+  permisos?: string[];
+  denegar?: string[] | null;
+  mcp?: string | null;
+  dirs?: string[];
+}
+export interface FinClaude {
+  code: number;
+  err: string;
+  /** Terminó el turno pero el proceso seguía vivo. */
+  suelto: boolean;
+}
+export interface Corrida {
+  exe: string;
+  cwd: string;
+  a: string[];
+  prompt: string;
+  /** Nombre del registro donde se guarda la salida. */
+  log?: string;
+  alUso(i?: InfoUso): void;
+  onEvent(o: Evento): void;
+  onFin(f: FinClaude): void;
+}
+export interface ProcClaude extends Proceso {
+  cerrado: Promise<number>;
+  suelto?: boolean;
+}
+
+const PREFIJO = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-prompts', 'none'];
+
+export function args(o: OpcionesClaude) {
+  const a = [...PREFIJO];
+  a.push(...(o.nueva ? ['--session-id', o.sesion] : ['--resume', o.sesion]));
+  if (o.modelo) a.push('--model', o.modelo);
+  if (o.agente) a.push('--agent', o.agente);
+  if (o.nueva && o.sistema) a.push('--append-system-prompt', o.sistema);
+  if (o.nueva && o.nombre) a.push('-n', o.nombre);
+  if (o.modo === 'skip') a.push('--dangerously-skip-permissions');
+  else if (o.modo) a.push('--permission-mode', o.modo);
+  if (o.tools) a.push('--tools', o.tools);
+  if (o.permisos?.length) a.push('--allowedTools', ...o.permisos);
+  if (o.denegar?.length) a.push('--disallowedTools', ...o.denegar);
+  if (o.mcp) a.push('--strict-mcp-config', '--mcp-config', o.mcp);
+  if (o.dirs?.length) a.push('--add-dir', ...o.dirs);
+  return a;
+}
+/** Un turno suelto que solo lee: no guarda la sesión y no carga los MCP. */
+export function argsLectura(modelo: string, tools: string, permitidos: string[] = []) {
+  const a = [...PREFIJO, '--no-session-persistence', '--model', modelo, '--tools', tools];
+  if (permitidos.length) a.push('--allowedTools', ...permitidos);
+  return [...a, '--permission-mode', 'default', '--strict-mcp-config'];
+}
+export const RES_GRACIA = 1500;
+export const SALIDA_GRACIA = 20e3;
+export const sueltos = new Map<string, ProcClaude>();
+const sesDe = (a: string[]) => {
+  for (const k of ['--resume', '--session-id']) {
+    const i = a.indexOf(k);
+    if (i >= 0) return a[i + 1];
+  }
+  return null;
+};
+const ruidoProc = (h: Pick<InfoProceso, 'nombre' | 'cmd'>) =>
+  /^conhost\.exe$/i.test(h.nombre || '') || /@playwright[\\/]mcp|mcp-server|[\\/]mcp[\\/]/i.test(h.cmd || '');
+export async function liberarSesion(sid?: string | null) {
+  const c = sid && sueltos.get(sid);
+  if (!c) return;
+  c.kill().catch(() => {});
+  await Promise.race([c.cerrado, new Promise(r => setTimeout(r, 8000))]);
+  if (sueltos.get(sid) === c) sueltos.delete(sid);
+}
+export function lanzarClaude({ exe, cwd, a, prompt, log, alUso, onEvent, onFin }: Corrida) {
+  const sid = sesDe(a);
+  if (sid && sueltos.has(sid)) {
+    sueltos
+      .get(sid)!
+      .kill()
+      .catch(() => {});
+    sueltos.delete(sid);
+  }
+  let listo!: (code: number) => void;
+  const c: ProcClaude = Object.assign(D.childProcess.spawn(exe, a, { cwd }), { cerrado: new Promise<number>(r => (listo = r)) });
+  let buf = '',
+    err = '',
+    fin = false,
+    finRes: ReturnType<typeof setTimeout> | undefined,
+    salio = false;
+  const linea = (l: string) => {
+    let o: Evento;
+    try {
+      o = JSON.parse(l);
+    } catch {
+      if (log) anotarLinea(log, l);
+      return;
+    }
+    o._t = Date.now();
+    if (log) anotarLinea(log, JSON.stringify(o));
+    if (fin) return;
+    if (o.type === 'rate_limit_event') alUso(o.rate_limit_info);
+    onEvent(o);
+    if (!isRes(o) && o.type !== 'rate_limit_event') {
+      clearTimeout(finRes);
+      finRes = undefined;
+    } else if (isRes(o)) {
+      clearTimeout(finRes);
+      finRes = setTimeout(() => soltar(o), RES_GRACIA);
+    }
+  };
+  const nota = (s: string, x: object) => {
+    if (log) anotarLinea(log, JSON.stringify({ type: 'gestos', k: 'sis', s, t: Date.now(), ...x }));
+  };
+  const soltar = (o: Evento) => {
+    if (fin || salio) return;
+    c.suelto = true;
+    if (sid) sueltos.set(sid, c);
+    c.soltar().catch(() => {});
+    end(o.is_error ? 1 : 0);
+    setTimeout(async () => {
+      if (salio) return;
+      const pid = await c.pid;
+      let L: InfoProceso[] = [];
+      try {
+        if (pid) L = (await D.proc.arbol(pid)) || [];
+      } catch {}
+      if (salio) return;
+      const quedan = L.filter(h => !ruidoProc(h)).map(h => ({ pid: h.pid, nombre: h.nombre, cmd: String(h.cmd || '').slice(0, 400) }));
+      nota(
+        `claude.exe (PID ${pid}) siguió vivo ${Math.round((RES_GRACIA + SALIDA_GRACIA) / 1000)} s después del result; HiveAgents lo cerró sin tocar sus procesos hijos.${quedan.length ? ' Quedaron corriendo: ' + quedan.map(h => `${h.nombre} PID ${h.pid}: ${h.cmd}`).join(' | ') : ''}`,
+        { pid, procesos: quedan }
+      );
+      c.kill().catch(() => {});
+    }, SALIDA_GRACIA);
+  };
+  c.stdout.on('data', ch => {
+    buf += ch;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const l = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (l) linea(l);
+    }
+  });
+  c.stderr.on('data', ch => {
+    err = (err + ch).slice(-2000);
+  });
+  const end = (code: number, e?: string) => {
+    if (fin) return;
+    clearTimeout(finRes);
+    if (buf.trim()) {
+      const b = buf.trim();
+      buf = '';
+      linea(b);
+    }
+    fin = true;
+    onFin({ code, err: e || err, suelto: !!c.suelto });
+  };
+  c.on('close', code => {
+    salio = true;
+    listo(code);
+    if (sid && sueltos.get(sid) === c) sueltos.delete(sid);
+    end(code);
+  });
+  c.on('error', e => {
+    salio = true;
+    listo(-1);
+    end(-1, e.message);
+  });
+  c.stdin
+    .write(prompt)
+    .then(() => c.stdin.end())
+    .catch(() => {});
+  return c;
+}

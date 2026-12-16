@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { Evento } from '../src/base/eventos.ts';
+import { oir } from '../src/base/bus.ts';
+import { base, ponerEstado, S, vivos } from '../src/dominio/estado.ts';
+import type { Tarea } from '../src/dominio/tipos.ts';
+import { args, lanzarClaude, RES_GRACIA, SALIDA_GRACIA, sueltos, type FinClaude } from '../src/puente/claude.ts';
+import { conectar, D } from '../src/puente/escritorio.ts';
+import { anotarLinea, escribirEstado, leerEstado, volcarRegistros } from '../src/puente/persistencia.ts';
+import { cargarLog, guardar, marca } from '../src/servicios/guardado.ts';
+import { escritorioFalso } from './escritorio-falso.ts';
+
+const EST = '~/.gestos/state.json';
+const tarea = (id: string) => ({ id, titulo: 't', detalle: '', proyectoId: 'p', rol: 'general', estado: 'nueva', creada: 1, act: 1 }) as Tarea;
+
+test('leerEstado: sin archivo, con archivo y con un archivo dañado', async () => {
+  const d = escritorioFalso();
+  assert.equal(await conectar(), true);
+  assert.deepEqual(await leerEstado(), {});
+  d.F[EST] = '{"version":1}';
+  assert.deepEqual(await leerEstado(), { datos: { version: 1 } });
+  d.F[EST] = '{roto';
+  assert.deepEqual(await leerEstado(), { ilegible: true });
+  assert.deepEqual(
+    Object.keys(d.F)
+      .filter(k => k.includes('.bak-'))
+      .map(k => d.F[k]),
+    ['{roto']
+  );
+});
+test('escribirEstado pasa por un temporal y omite los campos con _', async () => {
+  const d = escritorioFalso();
+  await conectar();
+  await escribirEstado({ a: 1, _b: 2, tareas: [{ id: 'x', _det: true }] });
+  assert.deepEqual(d.llamadas, [`write ${EST}.tmp`, `rename ${EST}.tmp ${EST}`]);
+  assert.deepEqual(JSON.parse(d.F[EST]!), { a: 1, tareas: [{ id: 'x' }] });
+});
+test('dos guardados seguidos no se pisan y queda el último', async () => {
+  const d = escritorioFalso();
+  await conectar();
+  const escribir = D.fs.writeFile;
+  let juntas = 0,
+    maximo = 0;
+  D.fs.writeFile = async (p, s) => {
+    maximo = Math.max(maximo, ++juntas);
+    await new Promise(r => setTimeout(r, 20));
+    juntas--;
+    return escribir(p, s);
+  };
+  await Promise.all([1, 2, 3, 4].map(n => escribirEstado({ n })));
+  assert.equal(maximo, 1);
+  assert.deepEqual(JSON.parse(d.F['~/.gestos/state.json']!), { n: 4 });
+  assert.equal(d.llamadas.filter(l => l.startsWith('rename')).length, 2); // el primero y uno por todos los que esperaban
+  D.fs.writeFile = () => Promise.reject(new Error('disco lleno'));
+  await assert.rejects(escribirEstado({ n: 5 }), /disco lleno/);
+  D.fs.writeFile = escribir;
+  await escribirEstado({ n: 6 });
+  assert.deepEqual(JSON.parse(d.F['~/.gestos/state.json']!), { n: 6 });
+});
+test('los registros se juntan y se agregan en orden', async () => {
+  const d = escritorioFalso();
+  await conectar();
+  for (const l of ['1', '2']) anotarLinea('a', l);
+  anotarLinea('b', '3');
+  await volcarRegistros();
+  anotarLinea('a', '4');
+  await volcarRegistros();
+  assert.equal(d.F['~/.gestos/logs/a.jsonl'], '1\n2\n4\n');
+  assert.equal(d.F['~/.gestos/logs/b.jsonl'], '3\n');
+});
+test('guardar junta los pedidos seguidos en una sola escritura', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const d = escritorioFalso();
+  await conectar();
+  ponerEstado(base());
+  guardar();
+  t.mock.timers.tick(200);
+  S.orq = 'x';
+  guardar();
+  t.mock.timers.tick(299);
+  assert.deepEqual(d.llamadas, []);
+  t.mock.timers.tick(1);
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  assert.equal(d.llamadas.length, 2);
+  assert.equal(JSON.parse(d.F[EST]!).orq, 'x');
+});
+test('cargarLog recupera la actividad, tolera líneas rotas y avisa', async () => {
+  const d = escritorioFalso({ '~/.gestos/logs/c1.jsonl': '{"type":"gestos","k":"yo","s":"hola","t":5}\nrota\n' });
+  await conectar();
+  const avisos: string[] = [];
+  oir('registroCargado', id => avisos.push(id));
+  const t = tarea('c1');
+  marca(t, 'sis', 'después');
+  await cargarLog(t);
+  assert.deepEqual(
+    vivos.get('c1')?.map(e => e.s),
+    ['hola', 'después']
+  );
+  assert.deepEqual(avisos, ['c1']);
+  assert.match(d.F['~/.gestos/logs/c1.jsonl']!, /después/);
+});
+test('args: orden de los argumentos en una sesión nueva y al retomar', () => {
+  const o = { sesion: 's', modelo: 'opus', sistema: 'sis', nombre: 'n', modo: 'acceptEdits', permisos: ['A', 'B'], dirs: ['d'] };
+  const prefijo = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-prompts', 'none'];
+  const fin = ['--permission-mode', 'acceptEdits', '--allowedTools', 'A', 'B', '--add-dir', 'd'];
+  assert.deepEqual(args({ ...o, nueva: true }), [
+    ...prefijo,
+    ...['--session-id', 's', '--model', 'opus', '--append-system-prompt', 'sis', '-n', 'n'],
+    ...fin
+  ]);
+  assert.deepEqual(args({ ...o, nueva: false }), [...prefijo, '--resume', 's', '--model', 'opus', ...fin]);
+  assert.ok(args({ ...o, nueva: true, modo: 'skip' }).includes('--dangerously-skip-permissions'));
+});
+
+const lanzar = () => {
+  const fines: FinClaude[] = [],
+    evs: Evento[] = [];
+  lanzarClaude({
+    exe: 'claude',
+    cwd: 'c',
+    a: ['--resume', 'ses'],
+    prompt: 'hola',
+    alUso: () => {},
+    onEvent: o => evs.push(o),
+    onFin: f => fines.push(f)
+  });
+  return { fines, evs };
+};
+test('lanzarClaude arma las líneas partidas y termina una sola vez', async () => {
+  const d = escritorioFalso();
+  await conectar();
+  const { fines, evs } = lanzar(),
+    p = d.procs[0]!;
+  p.ev('stdout', '{"type":"a"}\n{"ty');
+  p.ev('stdout', 'pe":"b"}\nno es json\n{"type":"c"}');
+  p.ev('stderr', 'ups');
+  p.ev('close', 3);
+  p.ev('close', 3);
+  assert.deepEqual(
+    evs.map(e => e.type),
+    ['a', 'b', 'c']
+  );
+  assert.deepEqual(fines, [{ code: 3, err: 'ups', suelto: false }]);
+});
+test('un claude que sigue vivo después del result no frena el turno y se cierra solo', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const d = escritorioFalso();
+  await conectar();
+  const { fines } = lanzar(),
+    p = d.procs[0]!;
+  p.ev('stdout', '{"type":"result","result":"ok"}\n');
+  t.mock.timers.tick(RES_GRACIA - 1);
+  assert.equal(fines.length, 0);
+  t.mock.timers.tick(1);
+  assert.deepEqual(fines, [{ code: 0, err: '', suelto: true }]);
+  assert.ok(sueltos.has('ses'));
+  t.mock.timers.tick(SALIDA_GRACIA);
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  assert.equal(p.muertes, 1);
+  p.ev('close', 0);
+  assert.equal(sueltos.has('ses'), false);
+  assert.equal(fines.length, 1);
+});

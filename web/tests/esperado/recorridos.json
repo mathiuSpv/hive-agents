@@ -1,0 +1,3154 @@
+{
+ "panel, permiso, equipo, comité y cierre": {
+  "estado": {
+   "version": 1,
+   "config": {
+    "claude": "",
+    "mEmp": "sonnet",
+    "mPm": "opus",
+    "modo": "acceptEdits",
+    "orqConfirma": false,
+    "permisos": "Bash(git status *)\nBash(git diff *)\nBash(git log *)\nBash(git branch *)"
+   },
+   "proyectos": [
+    {
+     "id": "p1",
+     "nombre": "demo",
+     "path": "C:\\proyectos\\demo"
+    }
+   ],
+   "tareas": [
+    {
+     "id": "00000004-0000-4000-8000-000000000000",
+     "nombre": "Agent-8CJ",
+     "titulo": "Alfa",
+     "detalle": "Hacé Alfa",
+     "proyectoId": "p1",
+     "rol": "general",
+     "ticket": "",
+     "usarWt": false,
+     "modelo": "",
+     "prio": "alta",
+     "estado": "hecha",
+     "creada": 1797382800000,
+     "act": 1797382800000,
+     "colaT": 1797382800000,
+     "origen": "orquestador",
+     "sesion": "00000005-0000-4000-8000-000000000000",
+     "mensaje": null,
+     "sugerencia": null,
+     "error": null,
+     "modeloReal": "claude-simulado",
+     "met": {
+      "turnos": 5,
+      "durMs": 325000,
+      "tokOut": 100,
+      "tokIn": 500
+     },
+     "permisosTurno": [],
+     "turnos": 5,
+     "bandeja": [],
+     "final": "Saqué el secreto.",
+     "comite": {
+      "estado": "aprobado",
+      "ronda": 2,
+      "votos": [
+       {
+        "sector": "seguridad",
+        "modelo": "sonnet",
+        "aprueba": true,
+        "severidad": "baja",
+        "hallazgos": []
+       },
+       {
+        "sector": "calidad",
+        "modelo": "sonnet",
+        "aprueba": true,
+        "severidad": "baja",
+        "hallazgos": []
+       },
+       {
+        "sector": "funcional",
+        "modelo": "sonnet",
+        "aprueba": true,
+        "severidad": "baja",
+        "hallazgos": []
+       }
+      ]
+     },
+     "cierre": false
+    },
+    {
+     "id": "00000009-0000-4000-8000-000000000000",
+     "nombre": "Agent-C2N",
+     "alias": "Tito",
+     "titulo": "Beta",
+     "detalle": "probá",
+     "proyectoId": "p1",
+     "rol": "tester",
+     "ticket": "",
+     "usarWt": false,
+     "worktree": null,
+     "rama": null,
+     "modelo": "",
+     "prio": "alta",
+     "estado": "hecha",
+     "creada": 1797382800000,
+     "act": 1797382800000,
+     "colaT": 1797382800000,
+     "origen": "equipo",
+     "jefeId": "00000004-0000-4000-8000-000000000000",
+     "sesion": "0000000a-0000-4000-8000-000000000000",
+     "mensaje": null,
+     "sugerencia": null,
+     "error": null,
+     "modeloReal": "claude-simulado",
+     "met": {
+      "turnos": 1,
+      "durMs": 65000,
+      "tokOut": 20,
+      "tokIn": 100
+     },
+     "permisosTurno": [],
+     "turnos": 1
+    }
+   ],
+   "esc": [
+    {
+     "id": "00000006-0000-4000-8000-000000000000",
+     "tareaId": "00000004-0000-4000-8000-000000000000",
+     "estado": "resuelta",
+     "trail": [
+      {
+       "nivel": "panel",
+       "decision": "responder",
+       "respuesta": "Opción elegida: B.\nUsá B"
+      }
+     ],
+     "opciones": [
+      "A",
+      "B"
+     ],
+     "creada": 1797382800000,
+     "tipo": "consulta",
+     "nivel": "panel",
+     "con": null,
+     "pregunta": "¿A o B?",
+     "contexto": "c",
+     "categoria": "tecnica",
+     "enRuta": false,
+     "votos": [
+      {
+       "rol": "implementador",
+       "modelo": "opus",
+       "voto": "B",
+       "k": 2,
+       "respuesta": "Usá B",
+       "motivo": "es más simple"
+      },
+      {
+       "rol": "revisor",
+       "modelo": "sonnet",
+       "voto": "B",
+       "k": 2,
+       "respuesta": "Usá B",
+       "motivo": "es más simple"
+      },
+      {
+       "rol": "abogado del diablo",
+       "modelo": "opus",
+       "voto": "B",
+       "k": 2,
+       "respuesta": "Usá B",
+       "motivo": "es más simple"
+      }
+     ],
+     "respuesta": "Opción elegida: B.\nUsá B",
+     "por": "el panel",
+     "cerrada": 1797382800000
+    },
+    {
+     "id": "00000007-0000-4000-8000-000000000000",
+     "tareaId": "00000004-0000-4000-8000-000000000000",
+     "estado": "resuelta",
+     "trail": [],
+     "opciones": [],
+     "creada": 1797382800000,
+     "tipo": "permiso",
+     "nivel": "chad",
+     "items": [
+      {
+       "tool": "Bash",
+       "input": {
+        "command": "npm test"
+       }
+      }
+     ],
+     "texto": "No pude correr los tests",
+     "respuesta": "aprobado",
+     "por": "el Orquestador",
+     "cerrada": 1797382800000
+    }
+   ],
+   "uso": {
+    "h5": 0.3,
+    "d7": 0.4,
+    "r5": 1797000000000,
+    "r7": 1797500000000,
+    "t": 1797382800000
+   },
+   "orqSug": "seguí",
+   "orqHist": [
+    {
+     "id": "00000001-0000-4000-8000-000000000000",
+     "rol": "vos",
+     "texto": "Hacé Alfa",
+     "t": 1797382800000
+    },
+    {
+     "rol": "orq",
+     "texto": "Creo la tarea",
+     "acciones": [
+      {
+       "tipo": "crear_tarea",
+       "proyecto": "p1",
+       "titulo": "Alfa",
+       "detalle": "Hacé Alfa",
+       "rol": "general",
+       "iniciar": true,
+       "prioridad": "alta"
+      }
+     ],
+     "estado": "ejecutada",
+     "id": "00000003-0000-4000-8000-000000000000",
+     "t": 1797382800000,
+     "traza": [
+      {
+       "k": "pen",
+       "s": "pienso"
+      }
+     ],
+     "dur": 0,
+     "resultados": [
+      "ok"
+     ]
+    },
+    {
+     "rol": "orq",
+     "texto": "Aprobé el test",
+     "acciones": [
+      {
+       "tipo": "permiso",
+       "consulta": "00000007-0000-4000-8000-000000000000",
+       "aprobar": true
+      }
+     ],
+     "estado": "ejecutada",
+     "id": "00000008-0000-4000-8000-000000000000",
+     "t": 1797382800000,
+     "traza": [
+      {
+       "k": "pen",
+       "s": "pienso"
+      }
+     ],
+     "dur": 0,
+     "auto": true,
+     "tareas": [
+      "00000004-0000-4000-8000-000000000000"
+     ],
+     "resultados": [
+      "ok"
+     ]
+    },
+    {
+     "rol": "orq",
+     "texto": "La cierro",
+     "acciones": [
+      {
+       "tipo": "hecha",
+       "tarea": "00000004-0000-4000-8000-000000000000",
+       "forzar": true
+      }
+     ],
+     "estado": "ejecutada",
+     "id": "0000000b-0000-4000-8000-000000000000",
+     "t": 1797382800000,
+     "traza": [
+      {
+       "k": "pen",
+       "s": "pienso"
+      }
+     ],
+     "dur": 0,
+     "auto": true,
+     "tareas": [
+      "00000004-0000-4000-8000-000000000000"
+     ],
+     "resultados": [
+      "ok"
+     ]
+    }
+   ],
+   "orq": "00000002-0000-4000-8000-000000000000",
+   "decisiones": {
+    "p1": []
+   },
+   "orqCtx": 50,
+   "pwDirs": [],
+   "feed": [
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Empezó a trabajar."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "wt",
+     "s": "Consulta al panel (3 votos): ¿A o B?"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "al",
+     "s": "Consulta: ¿A o B?"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Respondió el panel: Opción elegida: B.\nUsá B"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Retomó con tu mensaje."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "al",
+     "s": "Pide permiso para: Bash: npm test"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "El Orquestador aprobó el permiso."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Retomó con tu mensaje."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Sumó a Agent-C2N · tester: Beta"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "wt",
+     "s": "Armó su equipo (1 más); espera resultados."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000009-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Empezó a trabajar."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000009-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Beta lista."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Retomó con tu mensaje."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000009-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Cerrada por Agent-8CJ."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Integrado."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "wt",
+     "s": "🐝 El comité de aprobación revisa (Seguridad, Calidad de código, Funcional)."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "al",
+     "s": "🐝 El comité pidió cambios. Seguridad: ❌ · Calidad de código: ✅ · Funcional: ✅"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Retomó con tu mensaje."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Saqué el secreto."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "wt",
+     "s": "🐝 El comité de aprobación revisa (Seguridad, Calidad de código, Funcional)."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "🐝 Comité aprobado. Seguridad: ✅ · Calidad de código: ✅ · Funcional: ✅"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Marcada hecha."
+    }
+   ]
+  },
+  "registro": [
+   [
+    "writeFile",
+    "~/.gestos/mcp-chad.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "00000002-0000-4000-8000-000000000000",
+     "--model",
+     "opus",
+     "--append-system-prompt",
+     "«9334:042d6a605c19» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "-n",
+     "Orquestador (HiveAgents)",
+     "--dangerously-skip-permissions",
+     "--disallowedTools",
+     "Bash(git push *)",
+     "Bash(git push)",
+     "Bash(gh *)",
+     "Bash(az *)",
+     "Bash(ssh *)",
+     "Bash(scp *)",
+     "Bash(docker push *)",
+     "Bash(npm publish *)",
+     "Bash(pnpm publish *)",
+     "Bash(kubectl *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-chad.json"
+    ],
+    {
+     "cwd": "C:\\Users\\demo"
+    },
+    "«767:0c1a7b0e99fc» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--append-system-prompt",
+     "«4886:6c650dde1f13» Te llamás Agent-8CJ. Trabajás en HiveAgents, el tablero con el que la persona re",
+     "-n",
+     "Agent-8CJ: Alfa",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "Tarea: Alfa\nProyecto: demo\n\nHacé Alfa\n\nSi no terminás con escalar, artifact o login y hay un próximo paso obvio, agregá al final el bloque ```siguiente {\"texto\": \"...\"} ``` con la instrucción que la persona probablemente te daría ahora, escrita como ella (imperativo, máximo 100 caracteres). Si no hay uno claro, no lo agregues."
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--no-session-persistence",
+     "--model",
+     "opus",
+     "--tools",
+     "Read,Glob,Grep",
+     "--permission-mode",
+     "default",
+     "--strict-mcp-config"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«845:6970aaf94024» (Mensaje automático de HiveAgents.) Sos parte de un panel de 3 agentes que decid"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--no-session-persistence",
+     "--model",
+     "sonnet",
+     "--tools",
+     "Read,Glob,Grep",
+     "--permission-mode",
+     "default",
+     "--strict-mcp-config"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«818:6da1dd19106e» (Mensaje automático de HiveAgents.) Sos parte de un panel de 3 agentes que decid"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--no-session-persistence",
+     "--model",
+     "opus",
+     "--tools",
+     "Read,Glob,Grep",
+     "--permission-mode",
+     "default",
+     "--strict-mcp-config"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«831:ecd1a51cf81c» (Mensaje automático de HiveAgents.) Sos parte de un panel de 3 agentes que decid"
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "Respuesta de el panel a tu consulta \"¿A o B?\":\nOpción elegida: B.\nUsá B\n\nSeguí con la tarea.\n\nSi no terminás con escalar, artifact o login y hay un próximo paso obvio, agregá al final el bloque ```siguiente {\"texto\": \"...\"} ``` con la instrucción que la persona probablemente te daría ahora, escrita como ella (imperativo, máximo 100 caracteres). Si no hay uno claro, no lo agregues."
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000002-0000-4000-8000-000000000000",
+     "--model",
+     "opus",
+     "--dangerously-skip-permissions",
+     "--disallowedTools",
+     "Bash(git push *)",
+     "Bash(git push)",
+     "Bash(gh *)",
+     "Bash(az *)",
+     "Bash(ssh *)",
+     "Bash(scp *)",
+     "Bash(docker push *)",
+     "Bash(npm publish *)",
+     "Bash(pnpm publish *)",
+     "Bash(kubectl *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-chad.json"
+    ],
+    {
+     "cwd": "C:\\Users\\demo"
+    },
+    "«2187:7b1b57f32dbd» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+   ],
+   [
+    "notify",
+    {
+     "body": "Orquestador: Aprobé el test"
+    }
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "Bash(npm test)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "El Orquestador aprobó estas acciones para este turno:\nBash: npm test\nEjecutalas ahora y seguí con la tarea.\n\nSi no terminás con escalar, artifact o login y hay un próximo paso obvio, agregá al final el bloque ```siguiente {\"texto\": \"...\"} ``` con la instrucción que la persona probablemente te daría ahora, escrita como ella (imperativo, máximo 100 caracteres). Si no hay uno claro, no lo agregues."
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "0000000a-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--append-system-prompt",
+     "«4962:6d3d451c8d59» Te llamás Agent-C2N. Trabajás en HiveAgents, el tablero con el que la persona re",
+     "-n",
+     "Agent-C2N: Beta",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«645:cb667012d8af» Tarea: Beta\nProyecto: demo\nResponsable: Agent-8CJ · general. Equipo: solo vos po"
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«712:e3182e3bdc97» Novedades:\n\nAgent-C2N · tester terminó su turno (\"Beta\"):\nBeta lista.\n\nSeguí: re"
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" status --porcelain",
+    {
+     "timeout": 20000
+    }
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--no-session-persistence",
+     "--model",
+     "sonnet",
+     "--tools",
+     "Read,Glob,Grep,Bash",
+     "--allowedTools",
+     "Bash(git diff*)",
+     "Bash(git status*)",
+     "Bash(git log*)",
+     "Bash(git show*)",
+     "--permission-mode",
+     "default",
+     "--strict-mcp-config"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«937:aeb329f30771» (Mensaje automático de HiveAgents.) Sos parte del comité de aprobación de HiveAg"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--no-session-persistence",
+     "--model",
+     "sonnet",
+     "--tools",
+     "Read,Glob,Grep,Bash",
+     "--allowedTools",
+     "Bash(git diff*)",
+     "Bash(git status*)",
+     "Bash(git log*)",
+     "Bash(git show*)",
+     "--permission-mode",
+     "default",
+     "--strict-mcp-config"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«909:926ce2ce3906» (Mensaje automático de HiveAgents.) Sos parte del comité de aprobación de HiveAg"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--no-session-persistence",
+     "--model",
+     "sonnet",
+     "--tools",
+     "Read,Glob,Grep,Bash",
+     "--allowedTools",
+     "Bash(git diff*)",
+     "Bash(git status*)",
+     "Bash(git log*)",
+     "Bash(git show*)",
+     "--permission-mode",
+     "default",
+     "--strict-mcp-config"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«879:4a7be9969e49» (Mensaje automático de HiveAgents.) Sos parte del comité de aprobación de HiveAg"
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«748:cadd2a8cda66» (Mensaje automático de HiveAgents.) El comité de aprobación pidió cambios antes "
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" status --porcelain",
+    {
+     "timeout": 20000
+    }
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--no-session-persistence",
+     "--model",
+     "sonnet",
+     "--tools",
+     "Read,Glob,Grep,Bash",
+     "--allowedTools",
+     "Bash(git diff*)",
+     "Bash(git status*)",
+     "Bash(git log*)",
+     "Bash(git show*)",
+     "--permission-mode",
+     "default",
+     "--strict-mcp-config"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«944:bbc9c47c0b1f» (Mensaje automático de HiveAgents.) Sos parte del comité de aprobación de HiveAg"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--no-session-persistence",
+     "--model",
+     "sonnet",
+     "--tools",
+     "Read,Glob,Grep,Bash",
+     "--allowedTools",
+     "Bash(git diff*)",
+     "Bash(git status*)",
+     "Bash(git log*)",
+     "Bash(git show*)",
+     "--permission-mode",
+     "default",
+     "--strict-mcp-config"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«916:5e547b97d4e9» (Mensaje automático de HiveAgents.) Sos parte del comité de aprobación de HiveAg"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--no-session-persistence",
+     "--model",
+     "sonnet",
+     "--tools",
+     "Read,Glob,Grep,Bash",
+     "--allowedTools",
+     "Bash(git diff*)",
+     "Bash(git status*)",
+     "Bash(git log*)",
+     "Bash(git show*)",
+     "--permission-mode",
+     "default",
+     "--strict-mcp-config"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«886:e8bc0feba954» (Mensaje automático de HiveAgents.) Sos parte del comité de aprobación de HiveAg"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000002-0000-4000-8000-000000000000",
+     "--model",
+     "opus",
+     "--dangerously-skip-permissions",
+     "--disallowedTools",
+     "Bash(git push *)",
+     "Bash(git push)",
+     "Bash(gh *)",
+     "Bash(az *)",
+     "Bash(ssh *)",
+     "Bash(scp *)",
+     "Bash(docker push *)",
+     "Bash(npm publish *)",
+     "Bash(pnpm publish *)",
+     "Bash(kubectl *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-chad.json"
+    ],
+    {
+     "cwd": "C:\\Users\\demo"
+    },
+    "«4087:4ab2f3ac77d4» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+   ],
+   [
+    "notify",
+    {
+     "body": "Orquestador: La cierro"
+    }
+   ]
+  ],
+  "logs": {
+   "~/.gestos/logs/orquestador.jsonl": [
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"{\\\"respuesta\\\":\\\"Creo la tarea\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"crear_tarea\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"titulo\\\":\\\"Alfa\\\",\\\"detalle\\\":\\\"Hacé Alfa\\\",\\\"rol\\\":\\\"general\\\",\\\"iniciar\\\":true,\\\"prioridad\\\":\\\"alta\\\"}],\\\"siguiente\\\":\\\"seguí\\\"}\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"{\\\"respuesta\\\":\\\"Creo la tarea\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"crear_tarea\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"titulo\\\":\\\"Alfa\\\",\\\"detalle\\\":\\\"Hacé Alfa\\\",\\\"rol\\\":\\\"general\\\",\\\"iniciar\\\":true,\\\"prioridad\\\":\\\"alta\\\"}],\\\"siguiente\\\":\\\"seguí\\\"}\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"{\\\"respuesta\\\":\\\"Aprobé el test\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"permiso\\\",\\\"consulta\\\":\\\"00000007-0000-4000-8000-000000000000\\\",\\\"aprobar\\\":true}]}\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"{\\\"respuesta\\\":\\\"Aprobé el test\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"permiso\\\",\\\"consulta\\\":\\\"00000007-0000-4000-8000-000000000000\\\",\\\"aprobar\\\":true}]}\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"{\\\"respuesta\\\":\\\"La cierro\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"hecha\\\",\\\"tarea\\\":\\\"00000004-0000-4000-8000-000000000000\\\",\\\"forzar\\\":true}]}\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"{\\\"respuesta\\\":\\\"La cierro\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"hecha\\\",\\\"tarea\\\":\\\"00000004-0000-4000-8000-000000000000\\\",\\\"forzar\\\":true}]}\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}"
+   ],
+   "~/.gestos/logs/00000004-0000-4000-8000-000000000000.jsonl": [
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"Tarea: Alfa\\nProyecto: demo\\n\\nHacé Alfa\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"```escalar\\n{\\\"pregunta\\\":\\\"¿A o B?\\\",\\\"contexto\\\":\\\"c\\\",\\\"opciones\\\":[\\\"A\\\",\\\"B\\\"],\\\"categoria\\\":\\\"tecnica\\\"}\\n```\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"```escalar\\n{\\\"pregunta\\\":\\\"¿A o B?\\\",\\\"contexto\\\":\\\"c\\\",\\\"opciones\\\":[\\\"A\\\",\\\"B\\\"],\\\"categoria\\\":\\\"tecnica\\\"}\\n```\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"Respuesta de el panel a tu consulta \\\"¿A o B?\\\":\\nOpción elegida: B.\\nUsá B\\n\\nSeguí con la tarea.\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":10},\"content\":[{\"type\":\"tool_use\",\"id\":\"u106-0\",\"name\":\"Edit\",\"input\":{\"file_path\":\"C:\\\\proyectos\\\\demo\\\\a.txt\",\"old_string\":\"x\",\"new_string\":\"y\"}}]},\"_t\":1797382800000}",
+    "{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"u106-0\",\"content\":\"hecho\",\"is_error\":false}]},\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":10},\"content\":[{\"type\":\"tool_use\",\"id\":\"u106-1\",\"name\":\"Bash\",\"input\":{\"command\":\"npm test\"}}]},\"_t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"permission_denied\",\"tool_use_id\":\"u106-1\",\"tool_name\":\"Bash\",\"_t\":1797382800000}",
+    "{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"u106-1\",\"content\":\"hecho\",\"is_error\":true}]},\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"No pude correr los tests\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"No pude correr los tests\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"El Orquestador aprobó estas acciones para este turno:\\nBash: npm test\\nEjecutalas ahora y seguí con la tarea.\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"Sumo gente\\n```equipo\\n{\\\"sumar\\\":[{\\\"nombre\\\":\\\"Tito\\\",\\\"rol\\\":\\\"tester\\\",\\\"titulo\\\":\\\"Beta\\\",\\\"detalle\\\":\\\"probá\\\"}],\\\"mensajes\\\":[],\\\"cerrar\\\":[]}\\n```\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"Sumo gente\\n```equipo\\n{\\\"sumar\\\":[{\\\"nombre\\\":\\\"Tito\\\",\\\"rol\\\":\\\"tester\\\",\\\"titulo\\\":\\\"Beta\\\",\\\"detalle\\\":\\\"probá\\\"}],\\\"mensajes\\\":[],\\\"cerrar\\\":[]}\\n```\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"Novedades:\\n\\nAgent-C2N · tester terminó su turno (\\\"Beta\\\"):\\nBeta lista.\\n\\nSeguí: respondé las consultas, integrá lo que terminó y sumá o cerrá gente si hace falta.\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"Integrado.\\n```equipo\\n{\\\"cerrar\\\":[\\\"Tito\\\"]}\\n```\\n```siguiente\\n{\\\"texto\\\":\\\"Publicalo\\\"}\\n```\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"Integrado.\\n```equipo\\n{\\\"cerrar\\\":[\\\"Tito\\\"]}\\n```\\n```siguiente\\n{\\\"texto\\\":\\\"Publicalo\\\"}\\n```\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"(Mensaje automático de HiveAgents.) El comité de aprobación pidió cambios antes de pasarle tu trabajo a la persona. Corregí esto y, al terminar, resumí qué cambiaste:\\n- [Seguridad, alta] a.txt:1: secreto\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"Saqué el secreto.\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"Saqué el secreto.\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}"
+   ],
+   "~/.gestos/logs/00000009-0000-4000-8000-000000000000.jsonl": [
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"Tarea: Beta\\nProyecto: demo\\nResponsable: Agent-8CJ · general. Equipo: solo vos por ahora.\\n\\nprobá\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"Beta lista.\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"Beta lista.\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}"
+   ]
+  }
+ },
+ "consulta crítica, respuesta desde notificaciones y mensaje": {
+  "estado": {
+   "version": 1,
+   "config": {
+    "claude": "",
+    "mEmp": "sonnet",
+    "mPm": "opus",
+    "modo": "acceptEdits",
+    "orqConfirma": false,
+    "permisos": "Bash(git status *)\nBash(git diff *)\nBash(git log *)\nBash(git branch *)",
+    "comite": false,
+    "autoChad": false
+   },
+   "proyectos": [
+    {
+     "id": "p1",
+     "nombre": "demo",
+     "path": "C:\\proyectos\\demo"
+    }
+   ],
+   "tareas": [
+    {
+     "id": "00000004-0000-4000-8000-000000000000",
+     "nombre": "Agent-8CJ",
+     "titulo": "Gama",
+     "detalle": "Hacé Gama",
+     "proyectoId": "p1",
+     "rol": "general",
+     "ticket": "123",
+     "usarWt": true,
+     "modelo": "",
+     "prio": "normal",
+     "estado": "revisar",
+     "creada": 1797382800000,
+     "act": 1797382800000,
+     "colaT": 1797382800000,
+     "origen": "orquestador",
+     "worktree": "C:\\proyectos\\demo.wt\\123-gama",
+     "rama": "feature/123-gama",
+     "sesion": "00000005-0000-4000-8000-000000000000",
+     "mensaje": null,
+     "sugerencia": null,
+     "error": null,
+     "modeloReal": "claude-simulado",
+     "met": {
+      "turnos": 3,
+      "durMs": 195000,
+      "tokOut": 60,
+      "tokIn": 300
+     },
+     "permisosTurno": [],
+     "turnos": 3,
+     "final": "Cambiado.",
+     "comite": null
+    }
+   ],
+   "esc": [
+    {
+     "id": "00000006-0000-4000-8000-000000000000",
+     "tareaId": "00000004-0000-4000-8000-000000000000",
+     "estado": "resuelta",
+     "trail": [
+      {
+       "nivel": "gestos",
+       "decision": "escalar",
+       "motivo": "crítica: Borrar o modificar datos"
+      }
+     ],
+     "opciones": [
+      "Sí",
+      "No"
+     ],
+     "creada": 1797382800000,
+     "tipo": "consulta",
+     "nivel": "vos",
+     "pregunta": "¿Borro la tabla?",
+     "contexto": "",
+     "categoria": "datos",
+     "critica": "Borrar o modificar datos",
+     "con": null,
+     "respuesta": "No",
+     "por": "la persona",
+     "cerrada": 1797382800000
+    }
+   ],
+   "uso": {
+    "h5": 0.3,
+    "d7": 0.4,
+    "r5": 1797000000000,
+    "r7": 1797500000000,
+    "t": 1797382800000
+   },
+   "orqSug": "seguí",
+   "orqHist": [
+    {
+     "id": "00000001-0000-4000-8000-000000000000",
+     "rol": "vos",
+     "texto": "Hacé Gama",
+     "t": 1797382800000
+    },
+    {
+     "rol": "orq",
+     "texto": "Va",
+     "acciones": [
+      {
+       "tipo": "crear_tarea",
+       "proyecto": "p1",
+       "titulo": "Gama",
+       "detalle": "Hacé Gama",
+       "rol": "general",
+       "iniciar": true,
+       "ticket": "123",
+       "worktree": true
+      }
+     ],
+     "estado": "ejecutada",
+     "id": "00000003-0000-4000-8000-000000000000",
+     "t": 1797382800000,
+     "traza": [
+      {
+       "k": "pen",
+       "s": "pienso"
+      }
+     ],
+     "dur": 0,
+     "resultados": [
+      "ok"
+     ]
+    },
+    {
+     "id": "00000007-0000-4000-8000-000000000000",
+     "rol": "orq",
+     "texto": "⚠️ **Crítica** (Borrar o modificar datos) · **Agent-8CJ · general** pregunta (demo · Gama):\n¿Borro la tabla?\n\n- Sí\n- No\n\nRespondeme acá y se lo paso.",
+     "acciones": [],
+     "estado": "info",
+     "t": 1797382800000,
+     "esc": "00000006-0000-4000-8000-000000000000"
+    }
+   ],
+   "orq": "00000002-0000-4000-8000-000000000000",
+   "decisiones": {
+    "p1": [
+     {
+      "t": 1797382800000,
+      "txt": "¿Borro la tabla? → No"
+     }
+    ]
+   },
+   "orqCtx": 50,
+   "pwDirs": [],
+   "feed": [
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Empezó a trabajar."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "al",
+     "s": "Consulta crítica para vos: ¿Borro la tabla?"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Respondió la persona: No"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Retomó con tu mensaje."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Listo."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Retomó con tu mensaje."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Cambiado."
+    }
+   ]
+  },
+  "registro": [
+   [
+    "writeFile",
+    "~/.gestos/mcp-chad.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "00000002-0000-4000-8000-000000000000",
+     "--model",
+     "opus",
+     "--append-system-prompt",
+     "«9334:042d6a605c19» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "-n",
+     "Orquestador (HiveAgents)",
+     "--dangerously-skip-permissions",
+     "--disallowedTools",
+     "Bash(git push *)",
+     "Bash(git push)",
+     "Bash(gh *)",
+     "Bash(az *)",
+     "Bash(ssh *)",
+     "Bash(scp *)",
+     "Bash(docker push *)",
+     "Bash(npm publish *)",
+     "Bash(pnpm publish *)",
+     "Bash(kubectl *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-chad.json"
+    ],
+    {
+     "cwd": "C:\\Users\\demo"
+    },
+    "«767:92c0edb46b89» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" worktree add \"C:\\proyectos\\demo.wt\\123-gama\" -b \"feature/123-gama\"",
+    {
+     "timeout": 60000
+    }
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--append-system-prompt",
+     "«4899:e7e89a5c52b7» Te llamás Agent-8CJ. Trabajás en HiveAgents, el tablero con el que la persona re",
+     "-n",
+     "Agent-8CJ: #123 Gama",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo.wt\\123-gama"
+    },
+    "Tarea: Gama (ticket 123)\nProyecto: demo\nTrabajás en el worktree C:\\proyectos\\demo.wt\\123-gama, rama feature/123-gama.\n\nHacé Gama\n\nSi no terminás con escalar, artifact o login y hay un próximo paso obvio, agregá al final el bloque ```siguiente {\"texto\": \"...\"} ``` con la instrucción que la persona probablemente te daría ahora, escrita como ella (imperativo, máximo 100 caracteres). Si no hay uno claro, no lo agregues."
+   ],
+   [
+    "notify",
+    {
+     "body": "Consulta para vos: ¿Borro la tabla?"
+    }
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo.wt\\123-gama"
+    },
+    "Respuesta de la persona a tu consulta \"¿Borro la tabla?\":\nNo\n\nSeguí con la tarea.\n\nSi no terminás con escalar, artifact o login y hay un próximo paso obvio, agregá al final el bloque ```siguiente {\"texto\": \"...\"} ``` con la instrucción que la persona probablemente te daría ahora, escrita como ella (imperativo, máximo 100 caracteres). Si no hay uno claro, no lo agregues."
+   ],
+   [
+    "notify",
+    {
+     "body": "Terminó su turno: Gama"
+    }
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo.wt\\123-gama\" rev-parse --show-toplevel",
+    {
+     "timeout": 15000
+    }
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo.wt\\123-gama\" symbolic-ref --short -q HEAD",
+    {
+     "timeout": 15000
+    }
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo.wt\\123-gama"
+    },
+    "Cambiá algo\n\nSi no terminás con escalar, artifact o login y hay un próximo paso obvio, agregá al final el bloque ```siguiente {\"texto\": \"...\"} ``` con la instrucción que la persona probablemente te daría ahora, escrita como ella (imperativo, máximo 100 caracteres). Si no hay uno claro, no lo agregues."
+   ],
+   [
+    "notify",
+    {
+     "body": "Terminó su turno: Gama"
+    }
+   ]
+  ],
+  "logs": {
+   "~/.gestos/logs/orquestador.jsonl": [
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"{\\\"respuesta\\\":\\\"Va\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"crear_tarea\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"titulo\\\":\\\"Gama\\\",\\\"detalle\\\":\\\"Hacé Gama\\\",\\\"rol\\\":\\\"general\\\",\\\"iniciar\\\":true,\\\"ticket\\\":\\\"123\\\",\\\"worktree\\\":true}],\\\"siguiente\\\":\\\"seguí\\\"}\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"{\\\"respuesta\\\":\\\"Va\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"crear_tarea\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"titulo\\\":\\\"Gama\\\",\\\"detalle\\\":\\\"Hacé Gama\\\",\\\"rol\\\":\\\"general\\\",\\\"iniciar\\\":true,\\\"ticket\\\":\\\"123\\\",\\\"worktree\\\":true}],\\\"siguiente\\\":\\\"seguí\\\"}\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}"
+   ],
+   "~/.gestos/logs/00000004-0000-4000-8000-000000000000.jsonl": [
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"Tarea: Gama (ticket 123)\\nProyecto: demo\\nTrabajás en el worktree C:\\\\proyectos\\\\demo.wt\\\\123-gama, rama feature/123-gama.\\n\\nHacé Gama\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"```escalar\\n{\\\"pregunta\\\":\\\"¿Borro la tabla?\\\",\\\"contexto\\\":\\\"\\\",\\\"opciones\\\":[\\\"Sí\\\",\\\"No\\\"],\\\"categoria\\\":\\\"datos\\\"}\\n```\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"```escalar\\n{\\\"pregunta\\\":\\\"¿Borro la tabla?\\\",\\\"contexto\\\":\\\"\\\",\\\"opciones\\\":[\\\"Sí\\\",\\\"No\\\"],\\\"categoria\\\":\\\"datos\\\"}\\n```\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"Respuesta de la persona a tu consulta \\\"¿Borro la tabla?\\\":\\nNo\\n\\nSeguí con la tarea.\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"Listo.\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"Listo.\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"Cambiá algo\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"Cambiado.\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"Cambiado.\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}"
+   ]
+  }
+ },
+ "permiso rechazado, error, reanudar, detener y quitar": {
+  "estado": {
+   "version": 1,
+   "config": {
+    "claude": "",
+    "mEmp": "sonnet",
+    "mPm": "opus",
+    "modo": "acceptEdits",
+    "orqConfirma": false,
+    "permisos": "Bash(git status *)\nBash(git diff *)\nBash(git log *)\nBash(git branch *)",
+    "comite": false,
+    "autoChad": false
+   },
+   "proyectos": [
+    {
+     "id": "p1",
+     "nombre": "demo",
+     "path": "C:\\proyectos\\demo"
+    }
+   ],
+   "tareas": [],
+   "esc": [],
+   "uso": {
+    "h5": 0.3,
+    "d7": 0.4,
+    "r5": 1797000000000,
+    "r7": 1797500000000,
+    "t": 1797382800000
+   },
+   "orqSug": "seguí",
+   "orqHist": [
+    {
+     "id": "00000001-0000-4000-8000-000000000000",
+     "rol": "vos",
+     "texto": "Hacé Delta",
+     "t": 1797382800000
+    },
+    {
+     "rol": "orq",
+     "texto": "Va",
+     "acciones": [
+      {
+       "tipo": "crear_tarea",
+       "proyecto": "p1",
+       "titulo": "Delta",
+       "detalle": "Hacé Delta",
+       "rol": "general",
+       "iniciar": true
+      }
+     ],
+     "estado": "ejecutada",
+     "id": "00000003-0000-4000-8000-000000000000",
+     "t": 1797382800000,
+     "traza": [
+      {
+       "k": "pen",
+       "s": "pienso"
+      }
+     ],
+     "dur": 0,
+     "resultados": [
+      "ok"
+     ]
+    },
+    {
+     "id": "00000007-0000-4000-8000-000000000000",
+     "rol": "orq",
+     "texto": "**Agent-8CJ · general** necesita tu OK (demo · Delta) para:\n- Bash: git push\n\n¿Lo apruebo?",
+     "acciones": [],
+     "estado": "info",
+     "t": 1797382800000,
+     "esc": "00000006-0000-4000-8000-000000000000"
+    }
+   ],
+   "orq": "00000002-0000-4000-8000-000000000000",
+   "decisiones": {
+    "p1": []
+   },
+   "orqCtx": 50,
+   "pwDirs": [],
+   "feed": [
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Empezó a trabajar."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "al",
+     "s": "Pide permiso para: Bash: git push"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "wt",
+     "s": "Rechazaste el permiso: todavía no"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Retomó con tu mensaje."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "al",
+     "s": "Se cortó: explotó"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Retomó la tarea."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "wt",
+     "s": "Detenida por vos."
+    }
+   ]
+  },
+  "registro": [
+   [
+    "writeFile",
+    "~/.gestos/mcp-chad.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "00000002-0000-4000-8000-000000000000",
+     "--model",
+     "opus",
+     "--append-system-prompt",
+     "«9334:042d6a605c19» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "-n",
+     "Orquestador (HiveAgents)",
+     "--dangerously-skip-permissions",
+     "--disallowedTools",
+     "Bash(git push *)",
+     "Bash(git push)",
+     "Bash(gh *)",
+     "Bash(az *)",
+     "Bash(ssh *)",
+     "Bash(scp *)",
+     "Bash(docker push *)",
+     "Bash(npm publish *)",
+     "Bash(pnpm publish *)",
+     "Bash(kubectl *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-chad.json"
+    ],
+    {
+     "cwd": "C:\\Users\\demo"
+    },
+    "«768:1b1b5e4d1b36» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--append-system-prompt",
+     "«4887:c6bc7e4bead7» Te llamás Agent-8CJ. Trabajás en HiveAgents, el tablero con el que la persona re",
+     "-n",
+     "Agent-8CJ: Delta",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "Tarea: Delta\nProyecto: demo\n\nHacé Delta\n\nSi no terminás con escalar, artifact o login y hay un próximo paso obvio, agregá al final el bloque ```siguiente {\"texto\": \"...\"} ``` con la instrucción que la persona probablemente te daría ahora, escrita como ella (imperativo, máximo 100 caracteres). Si no hay uno claro, no lo agregues."
+   ],
+   [
+    "notify",
+    {
+     "body": "Pide permiso: Delta"
+    }
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "La persona rechazó:\nBash: git push\nMotivo: todavía no\nNo las ejecutes. Seguí con lo que se pueda o cerrá el turno explicando qué falta.\n\nSi no terminás con escalar, artifact o login y hay un próximo paso obvio, agregá al final el bloque ```siguiente {\"texto\": \"...\"} ``` con la instrucción que la persona probablemente te daría ahora, escrita como ella (imperativo, máximo 100 caracteres). Si no hay uno claro, no lo agregues."
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "Seguí con la tarea donde quedaste.\n\nSi no terminás con escalar, artifact o login y hay un próximo paso obvio, agregá al final el bloque ```siguiente {\"texto\": \"...\"} ``` con la instrucción que la persona probablemente te daría ahora, escrita como ella (imperativo, máximo 100 caracteres). Si no hay uno claro, no lo agregues."
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" rev-parse --show-toplevel",
+    {
+     "timeout": 15000
+    }
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" symbolic-ref --short -q HEAD",
+    {
+     "timeout": 15000
+    }
+   ],
+   [
+    "kill"
+   ]
+  ],
+  "logs": {
+   "~/.gestos/logs/orquestador.jsonl": [
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"{\\\"respuesta\\\":\\\"Va\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"crear_tarea\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"titulo\\\":\\\"Delta\\\",\\\"detalle\\\":\\\"Hacé Delta\\\",\\\"rol\\\":\\\"general\\\",\\\"iniciar\\\":true}],\\\"siguiente\\\":\\\"seguí\\\"}\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"{\\\"respuesta\\\":\\\"Va\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"crear_tarea\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"titulo\\\":\\\"Delta\\\",\\\"detalle\\\":\\\"Hacé Delta\\\",\\\"rol\\\":\\\"general\\\",\\\"iniciar\\\":true}],\\\"siguiente\\\":\\\"seguí\\\"}\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}"
+   ],
+   "~/.gestos/logs/00000004-0000-4000-8000-000000000000.jsonl": [
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"Tarea: Delta\\nProyecto: demo\\n\\nHacé Delta\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":10},\"content\":[{\"type\":\"tool_use\",\"id\":\"u102-0\",\"name\":\"Bash\",\"input\":{\"command\":\"git push\"}}]},\"_t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"permission_denied\",\"tool_use_id\":\"u102-0\",\"tool_name\":\"Bash\",\"_t\":1797382800000}",
+    "{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"u102-0\",\"content\":\"hecho\",\"is_error\":true}]},\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"Bloqueado\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"Bloqueado\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"La persona rechazó:\\nBash: git push\\nMotivo: todavía no\\nNo las ejecutes. Seguí con lo que se pueda o cerrá el turno explicando qué falta.\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"explotó\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"explotó\",\"is_error\":true,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"Seguí con la tarea donde quedaste.\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"gestos\",\"k\":\"sis\",\"s\":\"Detenida por vos.\",\"t\":1797382800000}"
+   ]
+  }
+ },
+ "login, artifact y archivo abierto": {
+  "estado": {
+   "version": 1,
+   "config": {
+    "claude": "",
+    "mEmp": "sonnet",
+    "mPm": "opus",
+    "modo": "acceptEdits",
+    "orqConfirma": false,
+    "permisos": "Bash(git status *)\nBash(git diff *)\nBash(git log *)\nBash(git branch *)",
+    "comite": false,
+    "autoChad": false,
+    "cuentaDef": "ana_x_test"
+   },
+   "proyectos": [
+    {
+     "id": "p1",
+     "nombre": "demo",
+     "path": "C:\\proyectos\\demo"
+    }
+   ],
+   "tareas": [
+    {
+     "id": "00000004-0000-4000-8000-000000000000",
+     "nombre": "Agent-8CJ",
+     "titulo": "Epsilon",
+     "detalle": "Hacé Epsilon",
+     "proyectoId": "p1",
+     "rol": "general",
+     "ticket": "",
+     "usarWt": false,
+     "modelo": "",
+     "prio": "normal",
+     "estado": "revisar",
+     "creada": 1797382800000,
+     "act": 1797382800000,
+     "colaT": 1797382800000,
+     "origen": "orquestador",
+     "sesion": "00000005-0000-4000-8000-000000000000",
+     "mensaje": null,
+     "sugerencia": null,
+     "error": null,
+     "modeloReal": "claude-simulado",
+     "met": {
+      "turnos": 3,
+      "durMs": 195000,
+      "tokOut": 60,
+      "tokIn": 300
+     },
+     "permisosTurno": [],
+     "turnos": 3,
+     "cuenta": "ana_x_test",
+     "final": "Mirá esto"
+    }
+   ],
+   "esc": [],
+   "uso": {
+    "h5": 0.3,
+    "d7": 0.4,
+    "r5": 1797000000000,
+    "r7": 1797500000000,
+    "t": 1797382800000
+   },
+   "orqSug": "seguí",
+   "orqHist": [
+    {
+     "id": "00000001-0000-4000-8000-000000000000",
+     "rol": "vos",
+     "texto": "Hacé Epsilon",
+     "t": 1797382800000
+    },
+    {
+     "rol": "orq",
+     "texto": "Va",
+     "acciones": [
+      {
+       "tipo": "crear_tarea",
+       "proyecto": "p1",
+       "titulo": "Epsilon",
+       "detalle": "Hacé Epsilon",
+       "rol": "general",
+       "iniciar": true
+      }
+     ],
+     "estado": "ejecutada",
+     "id": "00000003-0000-4000-8000-000000000000",
+     "t": 1797382800000,
+     "traza": [
+      {
+       "k": "pen",
+       "s": "pienso"
+      }
+     ],
+     "dur": 0,
+     "resultados": [
+      "ok"
+     ]
+    },
+    {
+     "id": "00000007-0000-4000-8000-000000000000",
+     "rol": "orq",
+     "texto": "🔐 **Agent-8CJ · general** necesita que inicies sesión con **ana@x.test**. Te abro Edge con su perfil en:\n- https://login.microsoft.com.\n\nTildá **Mantener la sesión iniciada**: la sesión queda guardada para todos los agentes.\n\nCuando termines, **cerrá esa ventana** y le aviso que siga (o tocá *Listo*).",
+     "acciones": [],
+     "estado": "info",
+     "t": 1797382800000,
+     "login": "00000006-0000-4000-8000-000000000000"
+    },
+    {
+     "id": "00000008-0000-4000-8000-000000000000",
+     "rol": "orq",
+     "texto": "**Agent-8CJ · general** (Epsilon) te abrió este archivo. Si no lo ves, usá el botón.",
+     "acciones": [],
+     "estado": "info",
+     "t": 1797382800000,
+     "archivos": [
+      "C:\\x\\informe.html"
+     ]
+    },
+    {
+     "id": "00000009-0000-4000-8000-000000000000",
+     "rol": "orq",
+     "texto": "No pude abrir lo que mandó Agent-8CJ · general: mala (ruta no válida)",
+     "acciones": [],
+     "estado": "info",
+     "t": 1797382800000
+    }
+   ],
+   "orq": "00000002-0000-4000-8000-000000000000",
+   "decisiones": {
+    "p1": []
+   },
+   "orqCtx": 50,
+   "pwDirs": [
+    {
+     "t": "00000004-0000-4000-8000-000000000000",
+     "p": "p1"
+    }
+   ],
+   "feed": [
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Empezó a trabajar."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "wt",
+     "s": "Espera que inicies sesión."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Retomó con tu mensaje."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "wt",
+     "s": "Espera artifacts de claude.ai."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "1 artifact(s) leídos"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Retomó con tu mensaje."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Mirá esto"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Te abrió: C:\\x\\informe.html"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "al",
+     "s": "No pude abrir: mala (ruta no válida)"
+    }
+   ],
+   "logins": [
+    {
+     "id": "00000006-0000-4000-8000-000000000000",
+     "perfil": "C:\\Users\\demo\\.gestos\\sesiones\\ana_x_test",
+     "urls": [
+      "https://login.microsoft.com"
+     ],
+     "cuenta": "ana@x.test",
+     "nav": "msedge",
+     "sesion": "ana_x_test",
+     "tareas": [
+      "00000004-0000-4000-8000-000000000000"
+     ],
+     "estado": "hecha",
+     "creada": 1797382800000,
+     "cerrada": 1797382800000,
+     "como": "me avisaste",
+     "avisados": [
+      "Agent-8CJ · general"
+     ]
+    }
+   ],
+   "cuentas": [
+    {
+     "cuenta": "ana@x.test",
+     "slug": "ana_x_test",
+     "estado": "ok",
+     "desde": 1797382800000
+    }
+   ],
+   "artLeidos": [
+    {
+     "link": "https://claude.ai/a/artifact/1",
+     "path": "C:\\Users\\demo\\.gestos\\artifacts\\x.html",
+     "t": 1797382800000
+    }
+   ]
+  },
+  "registro": [
+   [
+    "writeFile",
+    "~/.gestos/mcp-chad.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "00000002-0000-4000-8000-000000000000",
+     "--model",
+     "opus",
+     "--append-system-prompt",
+     "«9334:042d6a605c19» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "-n",
+     "Orquestador (HiveAgents)",
+     "--dangerously-skip-permissions",
+     "--disallowedTools",
+     "Bash(git push *)",
+     "Bash(git push)",
+     "Bash(gh *)",
+     "Bash(az *)",
+     "Bash(ssh *)",
+     "Bash(scp *)",
+     "Bash(docker push *)",
+     "Bash(npm publish *)",
+     "Bash(pnpm publish *)",
+     "Bash(kubectl *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-chad.json"
+    ],
+    {
+     "cwd": "C:\\Users\\demo"
+    },
+    "«770:be972a13276e» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--append-system-prompt",
+     "«4889:4d7cfc46b790» Te llamás Agent-8CJ. Trabajás en HiveAgents, el tablero con el que la persona re",
+     "-n",
+     "Agent-8CJ: Epsilon",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "Tarea: Epsilon\nProyecto: demo\n\nHacé Epsilon\n\nSi no terminás con escalar, artifact o login y hay un próximo paso obvio, agregá al final el bloque ```siguiente {\"texto\": \"...\"} ``` con la instrucción que la persona probablemente te daría ahora, escrita como ella (imperativo, máximo 100 caracteres). Si no hay uno claro, no lo agregues."
+   ],
+   [
+    "notify",
+    {
+     "body": "Iniciá sesión en la ventana que te abro (ana@x.test)"
+    }
+   ],
+   [
+    "exists",
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+   ],
+   [
+    "launch",
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    [
+     "--user-data-dir=C:\\Users\\demo\\.gestos\\sesiones\\ana_x_test",
+     "--new-window",
+     "--no-first-run",
+     "--no-default-browser-check",
+     "https://login.microsoft.com"
+    ]
+   ],
+   [
+    "perfilCopia",
+    "C:\\Users\\demo\\.gestos\\sesiones\\ana_x_test",
+    "C:\\Users\\demo\\.gestos\\pw\\00000004-0000-4000-8000-000000000000\\ana_x_test"
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1-00000004-0000-4000-8000-000000000000.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1-00000004-0000-4000-8000-000000000000.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«802:bd568ac5af94» La persona ya inició sesión con ana@x.test: desde este turno tu navegador tiene "
+   ],
+   [
+    "artifact",
+    "https://claude.ai/a/artifact/1",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe"
+   ],
+   [
+    "perfilCopia",
+    "C:\\Users\\demo\\.gestos\\sesiones\\ana_x_test",
+    "C:\\Users\\demo\\.gestos\\pw\\00000004-0000-4000-8000-000000000000\\ana_x_test"
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1-00000004-0000-4000-8000-000000000000.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000005-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1-00000004-0000-4000-8000-000000000000.json",
+     "--add-dir",
+     "C:\\Users\\demo\\.gestos\\artifacts"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "«826:2e800292beb9» Ya tenés los artifacts como archivo HTML completo (leelos con Read):\n- https://c"
+   ],
+   [
+    "notify",
+    {
+     "body": "Terminó su turno: Epsilon"
+    }
+   ],
+   [
+    "openPath",
+    "C:\\x\\informe.html"
+   ]
+  ],
+  "logs": {
+   "~/.gestos/logs/orquestador.jsonl": [
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"{\\\"respuesta\\\":\\\"Va\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"crear_tarea\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"titulo\\\":\\\"Epsilon\\\",\\\"detalle\\\":\\\"Hacé Epsilon\\\",\\\"rol\\\":\\\"general\\\",\\\"iniciar\\\":true}],\\\"siguiente\\\":\\\"seguí\\\"}\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"{\\\"respuesta\\\":\\\"Va\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"crear_tarea\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"titulo\\\":\\\"Epsilon\\\",\\\"detalle\\\":\\\"Hacé Epsilon\\\",\\\"rol\\\":\\\"general\\\",\\\"iniciar\\\":true}],\\\"siguiente\\\":\\\"seguí\\\"}\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}"
+   ],
+   "~/.gestos/logs/00000004-0000-4000-8000-000000000000.jsonl": [
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"Tarea: Epsilon\\nProyecto: demo\\n\\nHacé Epsilon\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"```login\\n{\\\"cuenta\\\":\\\"ana@x.test\\\",\\\"urls\\\":[\\\"https://login.microsoft.com\\\"]}\\n```\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"```login\\n{\\\"cuenta\\\":\\\"ana@x.test\\\",\\\"urls\\\":[\\\"https://login.microsoft.com\\\"]}\\n```\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"La persona ya inició sesión con ana@x.test: desde este turno tu navegador tiene esa sesión (ver la nota de HiveAgents). Seguí con la tarea.\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"```artifact\\n{\\\"links\\\":[\\\"https://claude.ai/a/artifact/1\\\"]}\\n```\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"```artifact\\n{\\\"links\\\":[\\\"https://claude.ai/a/artifact/1\\\"]}\\n```\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"Ya tenés los artifacts como archivo HTML completo (leelos con Read):\\n- https://claude.ai/a/artifact/1 → C:\\\\Users\\\\demo\\\\.gestos\\\\artifacts\\\\x.html\\n\\nSeguí con la tarea.\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"Mirá esto\\n```abrir\\n{\\\"rutas\\\":[\\\"C:\\\\\\\\x\\\\\\\\informe.html\\\",\\\"mala\\\"]}\\n```\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"Mirá esto\\n```abrir\\n{\\\"rutas\\\":[\\\"C:\\\\\\\\x\\\\\\\\informe.html\\\",\\\"mala\\\"]}\\n```\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}"
+   ]
+  }
+ },
+ "ephemeral, pedido de OK, decisión, proyecto y cola del chat": {
+  "estado": {
+   "version": 1,
+   "config": {
+    "claude": "",
+    "mEmp": "sonnet",
+    "mPm": "opus",
+    "modo": "acceptEdits",
+    "orqConfirma": false,
+    "permisos": "Bash(git status *)\nBash(git diff *)\nBash(git log *)\nBash(git branch *)",
+    "comite": false
+   },
+   "proyectos": [
+    {
+     "id": "p1",
+     "nombre": "demo",
+     "path": "C:\\proyectos\\demo"
+    },
+    {
+     "id": "00000008-0000-4000-8000-000000000000",
+     "nombre": "nuevo",
+     "path": "C:\\proyectos\\nuevo"
+    }
+   ],
+   "tareas": [],
+   "esc": [],
+   "uso": {
+    "h5": 0.3,
+    "d7": 0.4,
+    "r5": 1797000000000,
+    "r7": 1797500000000,
+    "t": 1797382800000
+   },
+   "orqSug": "seguí",
+   "orqHist": [
+    {
+     "id": "00000001-0000-4000-8000-000000000000",
+     "rol": "vos",
+     "texto": "Averiguá X",
+     "t": 1797382800000
+    },
+    {
+     "id": "00000003-0000-4000-8000-000000000000",
+     "rol": "vos",
+     "texto": "Y otra cosa",
+     "citaEsc": null,
+     "t": 1797382800000
+    },
+    {
+     "rol": "orq",
+     "texto": "Lo averiguo",
+     "acciones": [
+      {
+       "tipo": "ephemeral",
+       "proyecto": "p1",
+       "pedido": "Buscá X"
+      },
+      {
+       "tipo": "decision",
+       "proyecto": "p1",
+       "texto": "Usar tabs"
+      },
+      {
+       "tipo": "agregar_proyecto",
+       "carpeta": "C:\\proyectos\\nuevo",
+       "nombre": "nuevo"
+      },
+      {
+       "tipo": "pedir_ok",
+       "que": "Pushear",
+       "como": "git push"
+      },
+      {
+       "tipo": "inventada"
+      }
+     ],
+     "estado": "ejecutada",
+     "id": "00000004-0000-4000-8000-000000000000",
+     "t": 1797382800000,
+     "traza": [
+      {
+       "k": "pen",
+       "s": "pienso"
+      }
+     ],
+     "dur": 0,
+     "resultados": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "Acción desconocida."
+     ]
+    },
+    {
+     "id": "00000006-0000-4000-8000-000000000000",
+     "rol": "orq",
+     "texto": "⚡ **Ephemeral task** · demo: Buscá X\n\nX está en **y**",
+     "acciones": [],
+     "estado": "info",
+     "t": 1797382800000,
+     "dur": 0
+    },
+    {
+     "rol": "orq",
+     "texto": "Respondo lo encolado",
+     "acciones": [],
+     "estado": "info",
+     "id": "0000000a-0000-4000-8000-000000000000",
+     "t": 1797382800000,
+     "traza": [
+      {
+       "k": "pen",
+       "s": "pienso"
+      }
+     ],
+     "dur": 0
+    },
+    {
+     "id": "0000000b-0000-4000-8000-000000000000",
+     "rol": "vos",
+     "texto": "OK de la persona para: Pushear\ngit push\nEjecutalo ahora.",
+     "t": 1797382800000
+    },
+    {
+     "rol": "orq",
+     "texto": "Pusheado",
+     "acciones": [],
+     "estado": "info",
+     "id": "0000000c-0000-4000-8000-000000000000",
+     "t": 1797382800000,
+     "traza": [
+      {
+       "k": "pen",
+       "s": "pienso"
+      }
+     ],
+     "dur": 0
+    }
+   ],
+   "orq": "00000002-0000-4000-8000-000000000000",
+   "decisiones": {
+    "p1": [
+     {
+      "t": 1797382800000,
+      "txt": "Usar tabs"
+     }
+    ],
+    "00000008-0000-4000-8000-000000000000": []
+   },
+   "orqCtx": 50,
+   "okOrq": [
+    {
+     "id": "00000009-0000-4000-8000-000000000000",
+     "que": "Pushear",
+     "como": "git push",
+     "estado": "aprobada",
+     "t": 1797382800000
+    }
+   ],
+   "efiRec": [
+    {
+     "id": "efi-00000005",
+     "proyectoId": "p1",
+     "pedido": "Buscá X",
+     "resultado": "X está en **y**",
+     "t": 1797382800000
+    }
+   ],
+   "pwDirs": []
+  },
+  "registro": [
+   [
+    "writeFile",
+    "~/.gestos/mcp-chad.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "00000002-0000-4000-8000-000000000000",
+     "--model",
+     "opus",
+     "--append-system-prompt",
+     "«9334:042d6a605c19» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "-n",
+     "Orquestador (HiveAgents)",
+     "--dangerously-skip-permissions",
+     "--disallowedTools",
+     "Bash(git push *)",
+     "Bash(git push)",
+     "Bash(gh *)",
+     "Bash(az *)",
+     "Bash(ssh *)",
+     "Bash(scp *)",
+     "Bash(docker push *)",
+     "Bash(npm publish *)",
+     "Bash(pnpm publish *)",
+     "Bash(kubectl *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-chad.json"
+    ],
+    {
+     "cwd": "C:\\Users\\demo"
+    },
+    "«768:97d6fca8cad6» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "00000007-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--append-system-prompt",
+     "«621:764a9002be44» Sos un agente de HiveAgents resolviendo una Ephemeral task: un pedido corto que ",
+     "-n",
+     "Ephemeral: Buscá X",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--disallowedTools",
+     "Edit",
+     "Write",
+     "NotebookEdit",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json",
+     "--no-session-persistence"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "Buscá X"
+   ],
+   [
+    "exists",
+    "C:\\proyectos\\nuevo"
+   ],
+   [
+    "notify",
+    {
+     "body": "El Orquestador pide tu OK: Pushear"
+    }
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000002-0000-4000-8000-000000000000",
+     "--model",
+     "opus",
+     "--dangerously-skip-permissions",
+     "--disallowedTools",
+     "Bash(git push *)",
+     "Bash(git push)",
+     "Bash(gh *)",
+     "Bash(az *)",
+     "Bash(ssh *)",
+     "Bash(scp *)",
+     "Bash(docker push *)",
+     "Bash(npm publish *)",
+     "Bash(pnpm publish *)",
+     "Bash(kubectl *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-chad.json"
+    ],
+    {
+     "cwd": "C:\\Users\\demo"
+    },
+    "«1064:19c224e1a333» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--resume",
+     "00000002-0000-4000-8000-000000000000",
+     "--model",
+     "opus",
+     "--dangerously-skip-permissions",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-chad.json"
+    ],
+    {
+     "cwd": "C:\\Users\\demo"
+    },
+    "«1109:3eff06dac895» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+   ]
+  ],
+  "logs": {
+   "~/.gestos/logs/orquestador.jsonl": [
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"{\\\"respuesta\\\":\\\"Lo averiguo\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"ephemeral\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"pedido\\\":\\\"Buscá X\\\"},{\\\"tipo\\\":\\\"decision\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"texto\\\":\\\"Usar tabs\\\"},{\\\"tipo\\\":\\\"agregar_proyecto\\\",\\\"carpeta\\\":\\\"C:\\\\\\\\proyectos\\\\\\\\nuevo\\\",\\\"nombre\\\":\\\"nuevo\\\"},{\\\"tipo\\\":\\\"pedir_ok\\\",\\\"que\\\":\\\"Pushear\\\",\\\"como\\\":\\\"git push\\\"},{\\\"tipo\\\":\\\"inventada\\\"}],\\\"siguiente\\\":\\\"seguí\\\"}\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"{\\\"respuesta\\\":\\\"Lo averiguo\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"ephemeral\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"pedido\\\":\\\"Buscá X\\\"},{\\\"tipo\\\":\\\"decision\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"texto\\\":\\\"Usar tabs\\\"},{\\\"tipo\\\":\\\"agregar_proyecto\\\",\\\"carpeta\\\":\\\"C:\\\\\\\\proyectos\\\\\\\\nuevo\\\",\\\"nombre\\\":\\\"nuevo\\\"},{\\\"tipo\\\":\\\"pedir_ok\\\",\\\"que\\\":\\\"Pushear\\\",\\\"como\\\":\\\"git push\\\"},{\\\"tipo\\\":\\\"inventada\\\"}],\\\"siguiente\\\":\\\"seguí\\\"}\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"{\\\"respuesta\\\":\\\"Respondo lo encolado\\\",\\\"acciones\\\":[],\\\"siguiente\\\":\\\"seguí\\\"}\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"{\\\"respuesta\\\":\\\"Respondo lo encolado\\\",\\\"acciones\\\":[],\\\"siguiente\\\":\\\"seguí\\\"}\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"{\\\"respuesta\\\":\\\"Pusheado\\\",\\\"acciones\\\":[],\\\"siguiente\\\":\\\"seguí\\\"}\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"{\\\"respuesta\\\":\\\"Pusheado\\\",\\\"acciones\\\":[],\\\"siguiente\\\":\\\"seguí\\\"}\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}"
+   ]
+  }
+ },
+ "plan con confirmación, prioridades, límite en paralelo y ajustes": {
+  "estado": {
+   "version": 1,
+   "config": {
+    "claude": "",
+    "mEmp": "sonnet",
+    "mPm": "opus",
+    "modo": "acceptEdits",
+    "orqConfirma": true,
+    "permisos": "Bash(git status *)\nBash(git diff *)\nBash(git log *)\nBash(git branch *)",
+    "maxPar": 3,
+    "comite": false,
+    "autoChad": false,
+    "vigilar": true,
+    "criticas": {
+     "cats": [
+      "prd",
+      "datos",
+      "credenciales",
+      "publicar",
+      "alcance",
+      "plata"
+     ],
+     "re": ""
+    },
+    "panel": true,
+    "comiteSec": [
+     "seguridad",
+     "calidad",
+     "funcional",
+     "tests"
+    ],
+    "comiteMod": "sonnet",
+    "panelMods": "opus,sonnet,opus",
+    "panelTope": 75
+   },
+   "proyectos": [
+    {
+     "id": "p1",
+     "nombre": "demo",
+     "path": "C:\\proyectos\\demo"
+    }
+   ],
+   "tareas": [
+    {
+     "id": "00000004-0000-4000-8000-000000000000",
+     "nombre": "Agent-8CJ",
+     "titulo": "Uno",
+     "detalle": "Hacé Uno",
+     "proyectoId": "p1",
+     "rol": "general",
+     "ticket": "",
+     "usarWt": false,
+     "modelo": "",
+     "prio": "baja",
+     "estado": "revisar",
+     "creada": 1797382800000,
+     "act": 1797382800000,
+     "colaT": 1797382800000,
+     "origen": "orquestador",
+     "sesion": "00000007-0000-4000-8000-000000000000",
+     "mensaje": null,
+     "sugerencia": null,
+     "error": null,
+     "modeloReal": "claude-simulado",
+     "met": {
+      "turnos": 1,
+      "durMs": 65000,
+      "tokOut": 20,
+      "tokIn": 100
+     },
+     "permisosTurno": [],
+     "turnos": 1,
+     "final": "Uno listo"
+    },
+    {
+     "id": "00000005-0000-4000-8000-000000000000",
+     "nombre": "Agent-C2N",
+     "titulo": "Dos",
+     "detalle": "Hacé Dos",
+     "proyectoId": "p1",
+     "rol": "general",
+     "ticket": "",
+     "usarWt": false,
+     "modelo": "",
+     "prio": "alta",
+     "estado": "hecha",
+     "creada": 1797382800000,
+     "act": 1797382800000,
+     "colaT": 1797382800000,
+     "origen": "orquestador",
+     "sesion": "00000006-0000-4000-8000-000000000000",
+     "mensaje": null,
+     "sugerencia": null,
+     "error": null,
+     "modeloReal": "claude-simulado",
+     "met": {
+      "turnos": 1,
+      "durMs": 65000,
+      "tokOut": 20,
+      "tokIn": 100
+     },
+     "permisosTurno": [],
+     "turnos": 1,
+     "final": "Dos listo",
+     "cierre": false
+    }
+   ],
+   "esc": [],
+   "uso": {
+    "h5": 0.3,
+    "d7": 0.4,
+    "r5": 1797000000000,
+    "r7": 1797500000000,
+    "t": 1797382800000
+   },
+   "orqSug": "seguí",
+   "orqHist": [
+    {
+     "id": "00000001-0000-4000-8000-000000000000",
+     "rol": "vos",
+     "texto": "Dos cosas",
+     "t": 1797382800000
+    },
+    {
+     "rol": "orq",
+     "texto": "Propongo",
+     "acciones": [
+      {
+       "tipo": "crear_tarea",
+       "proyecto": "p1",
+       "titulo": "Uno",
+       "detalle": "Hacé Uno",
+       "rol": "general",
+       "iniciar": true,
+       "prioridad": "baja"
+      },
+      {
+       "tipo": "crear_tarea",
+       "proyecto": "p1",
+       "titulo": "Dos",
+       "detalle": "Hacé Dos",
+       "rol": "general",
+       "iniciar": true,
+       "prioridad": "alta"
+      }
+     ],
+     "estado": "ejecutada",
+     "id": "00000003-0000-4000-8000-000000000000",
+     "t": 1797382800000,
+     "traza": [
+      {
+       "k": "pen",
+       "s": "pienso"
+      }
+     ],
+     "dur": 0,
+     "resultados": [
+      "ok",
+      "ok"
+     ]
+    }
+   ],
+   "orq": "00000002-0000-4000-8000-000000000000",
+   "decisiones": {
+    "p1": []
+   },
+   "orqCtx": 50,
+   "pwDirs": [],
+   "feed": [
+    {
+     "t": 1797382800000,
+     "id": "00000005-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Empezó a trabajar."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000005-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Dos listo"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "on",
+     "s": "Empezó a trabajar."
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000004-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Uno listo"
+    },
+    {
+     "t": 1797382800000,
+     "id": "00000005-0000-4000-8000-000000000000",
+     "k": "ok",
+     "s": "Marcada hecha."
+    }
+   ]
+  },
+  "registro": [
+   [
+    "writeFile",
+    "~/.gestos/mcp-chad.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "00000002-0000-4000-8000-000000000000",
+     "--model",
+     "opus",
+     "--append-system-prompt",
+     "«9334:042d6a605c19» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "-n",
+     "Orquestador (HiveAgents)",
+     "--dangerously-skip-permissions",
+     "--disallowedTools",
+     "Bash(git push *)",
+     "Bash(git push)",
+     "Bash(gh *)",
+     "Bash(az *)",
+     "Bash(ssh *)",
+     "Bash(scp *)",
+     "Bash(docker push *)",
+     "Bash(npm publish *)",
+     "Bash(pnpm publish *)",
+     "Bash(kubectl *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-chad.json"
+    ],
+    {
+     "cwd": "C:\\Users\\demo"
+    },
+    "«767:b513ad3af2b2» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "00000006-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--append-system-prompt",
+     "«4885:bceba8ee3cb7» Te llamás Agent-C2N. Trabajás en HiveAgents, el tablero con el que la persona re",
+     "-n",
+     "Agent-C2N: Dos",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "Tarea: Dos\nProyecto: demo\n\nHacé Dos\n\nSi no terminás con escalar, artifact o login y hay un próximo paso obvio, agregá al final el bloque ```siguiente {\"texto\": \"...\"} ``` con la instrucción que la persona probablemente te daría ahora, escrita como ella (imperativo, máximo 100 caracteres). Si no hay uno claro, no lo agregues."
+   ],
+   [
+    "notify",
+    {
+     "body": "Terminó su turno: Dos"
+    }
+   ],
+   [
+    "writeFile",
+    "~/.gestos/mcp-p1.json",
+    "{\n \"mcpServers\": {}\n}"
+   ],
+   [
+    "spawn",
+    "C:\\Users\\demo\\.local\\bin\\claude.exe",
+    [
+     "-p",
+     "--output-format",
+     "stream-json",
+     "--verbose",
+     "--permission-prompts",
+     "none",
+     "--session-id",
+     "00000007-0000-4000-8000-000000000000",
+     "--model",
+     "sonnet",
+     "--append-system-prompt",
+     "«4885:7a98b5fcde3b» Te llamás Agent-8CJ. Trabajás en HiveAgents, el tablero con el que la persona re",
+     "-n",
+     "Agent-8CJ: Uno",
+     "--permission-mode",
+     "acceptEdits",
+     "--allowedTools",
+     "Bash(git status *)",
+     "Bash(git diff *)",
+     "Bash(git log *)",
+     "Bash(git branch *)",
+     "--strict-mcp-config",
+     "--mcp-config",
+     "C:\\Users\\demo\\.gestos\\mcp-p1.json"
+    ],
+    {
+     "cwd": "C:\\proyectos\\demo"
+    },
+    "Tarea: Uno\nProyecto: demo\n\nHacé Uno\n\nSi no terminás con escalar, artifact o login y hay un próximo paso obvio, agregá al final el bloque ```siguiente {\"texto\": \"...\"} ``` con la instrucción que la persona probablemente te daría ahora, escrita como ella (imperativo, máximo 100 caracteres). Si no hay uno claro, no lo agregues."
+   ],
+   [
+    "notify",
+    {
+     "body": "Terminó su turno: Uno"
+    }
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" rev-parse --show-toplevel",
+    {
+     "timeout": 15000
+    }
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" symbolic-ref --short -q HEAD",
+    {
+     "timeout": 15000
+    }
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" rev-parse --is-inside-work-tree",
+    {
+     "timeout": 20000
+    }
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" rev-parse --abbrev-ref HEAD",
+    {
+     "timeout": 20000
+    }
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" remote get-url origin",
+    {
+     "timeout": 20000
+    }
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" rev-parse --show-toplevel",
+    {
+     "timeout": 20000
+    }
+   ],
+   [
+    "exec",
+    "git -c core.quotepath=off -C \"C:\\proyectos\\demo\" status --porcelain -uall",
+    {
+     "timeout": 20000
+    }
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" rev-list --count --since=\"2026-12-16T01:00:00.000Z\" HEAD",
+    {
+     "timeout": 20000
+    }
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" rev-list --count @{u}..HEAD",
+    {
+     "timeout": 20000
+    }
+   ]
+  ],
+  "logs": {
+   "~/.gestos/logs/orquestador.jsonl": [
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"{\\\"respuesta\\\":\\\"Propongo\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"crear_tarea\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"titulo\\\":\\\"Uno\\\",\\\"detalle\\\":\\\"Hacé Uno\\\",\\\"rol\\\":\\\"general\\\",\\\"iniciar\\\":true,\\\"prioridad\\\":\\\"baja\\\"},{\\\"tipo\\\":\\\"crear_tarea\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"titulo\\\":\\\"Dos\\\",\\\"detalle\\\":\\\"Hacé Dos\\\",\\\"rol\\\":\\\"general\\\",\\\"iniciar\\\":true,\\\"prioridad\\\":\\\"alta\\\"}],\\\"siguiente\\\":\\\"seguí\\\"}\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"{\\\"respuesta\\\":\\\"Propongo\\\",\\\"acciones\\\":[{\\\"tipo\\\":\\\"crear_tarea\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"titulo\\\":\\\"Uno\\\",\\\"detalle\\\":\\\"Hacé Uno\\\",\\\"rol\\\":\\\"general\\\",\\\"iniciar\\\":true,\\\"prioridad\\\":\\\"baja\\\"},{\\\"tipo\\\":\\\"crear_tarea\\\",\\\"proyecto\\\":\\\"p1\\\",\\\"titulo\\\":\\\"Dos\\\",\\\"detalle\\\":\\\"Hacé Dos\\\",\\\"rol\\\":\\\"general\\\",\\\"iniciar\\\":true,\\\"prioridad\\\":\\\"alta\\\"}],\\\"siguiente\\\":\\\"seguí\\\"}\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}"
+   ],
+   "~/.gestos/logs/00000005-0000-4000-8000-000000000000.jsonl": [
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"Tarea: Dos\\nProyecto: demo\\n\\nHacé Dos\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"Dos listo\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"Dos listo\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}"
+   ],
+   "~/.gestos/logs/00000004-0000-4000-8000-000000000000.jsonl": [
+    "{\"type\":\"gestos\",\"k\":\"yo\",\"s\":\"Tarea: Uno\\nProyecto: demo\\n\\nHacé Uno\",\"t\":1797382800000}",
+    "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-simulado\",\"_t\":1797382800000}",
+    "{\"type\":\"assistant\",\"message\":{\"model\":\"claude-simulado\",\"usage\":{\"input_tokens\":50},\"content\":[{\"type\":\"thinking\",\"thinking\":\"pienso\"},{\"type\":\"text\",\"text\":\"Uno listo\"}]},\"_t\":1797382800000}",
+    "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"unifiedWindows\":{\"five_hour\":{\"utilization\":0.3,\"resetsAt\":1797000000},\"seven_day\":{\"utilization\":0.4,\"resetsAt\":1797500000}}},\"_t\":1797382800000}",
+    "{\"type\":\"result\",\"result\":\"Uno listo\",\"is_error\":false,\"num_turns\":3,\"duration_ms\":65000,\"total_cost_usd\":0,\"duration_api_ms\":1,\"usage\":{\"input_tokens\":100,\"output_tokens\":20},\"_t\":1797382800000}"
+   ]
+  }
+ },
+ "retomar un estado guardado a mitad de trabajo": {
+  "estado": {
+   "version": 1,
+   "config": {
+    "claude": "",
+    "mEmp": "sonnet",
+    "mPm": "opus",
+    "modo": "acceptEdits",
+    "orqConfirma": false,
+    "permisos": "Bash(git status *)\nBash(git diff *)\nBash(git log *)\nBash(git branch *)"
+   },
+   "proyectos": [
+    {
+     "id": "p1",
+     "nombre": "demo",
+     "path": "C:\\proyectos\\demo"
+    }
+   ],
+   "tareas": [
+    {
+     "id": "aaaaaaaa-1",
+     "titulo": "Vieja",
+     "detalle": "",
+     "proyectoId": "p1",
+     "rol": "general",
+     "estado": "interrumpida",
+     "sesion": "s",
+     "creada": 1,
+     "act": 1,
+     "nombre": "Agent-8CJ"
+    },
+    {
+     "id": "bbbbbbbb-1",
+     "titulo": "En comité",
+     "detalle": "",
+     "proyectoId": "p1",
+     "rol": "general",
+     "estado": "revisar",
+     "sesion": "s2",
+     "creada": 1,
+     "act": 1,
+     "comite": {
+      "estado": "cortado",
+      "ronda": 1,
+      "votos": []
+     },
+     "nombre": "Agent-C2N"
+    }
+   ],
+   "esc": [],
+   "uso": null,
+   "okOrq": [
+    {
+     "id": "o",
+     "que": "viejo",
+     "como": "",
+     "estado": "vencida",
+     "t": 5
+    }
+   ],
+   "orqHist": [
+    {
+     "id": "00000001-0000-4000-8000-000000000000",
+     "rol": "orq",
+     "texto": "Vencieron 1 pedidos del Orquestador sin tu OK (más de 24 h): viejo. Si todavía hace falta alguno, pedíselo de nuevo.",
+     "acciones": [],
+     "estado": "info",
+     "t": 1797382800000
+    }
+   ]
+  },
+  "registro": [
+   [
+    "writeFile",
+    "~/.gestos/mcp-chad.json",
+    "{\n \"mcpServers\": {}\n}"
+   ]
+  ],
+  "logs": {}
+ }
+}

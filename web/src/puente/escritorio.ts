@@ -1,0 +1,25 @@
+// Único lugar que usa window.claude. D es el puente con Windows; está disponible después de conectar().
+import { esperar } from '../base/tiempo.ts';
+import type { Escritorio } from './contrato.ts';
+
+declare global {
+  interface Window {
+    claude?: { use(nombre: string): Promise<Escritorio | null> };
+  }
+}
+
+export let D: Escritorio;
+
+/** Al elegir Salir en la bandeja, la app espera a que termine f (hasta 3 s). */
+export const alSalir = (f: () => Promise<unknown>) => D.app.alSalir(f);
+/** La ventana está escondida o minimizada. */
+export const oculta = () => document.hidden;
+
+/** Espera hasta 15 s a que esté el puente. Devuelve false si no aparece. */
+export async function conectar() {
+  for (let i = 0; i < 75 && !window.claude?.use; i++) await esperar(200);
+  const d = await window.claude?.use('desktop').catch(() => null);
+  if (!d?.fs) return false;
+  D = d;
+  return true;
+}

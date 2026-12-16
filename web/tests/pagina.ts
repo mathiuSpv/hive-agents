@@ -1,0 +1,88 @@
+// Sirve la interfaz compilada igual que web.go y la abre en un navegador sin ventana con el puente simulado.
+import { readFileSync, existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname, join } from 'node:path';
+import { chromium, type Page } from 'playwright-core';
+// @ts-expect-error se inyecta tal cual en el navegador, sin tipos
+import { puenteSimulado } from './puente-simulado.js';
+
+const RAIZ = join(import.meta.dirname, '..');
+const TIPOS: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8'
+};
+/** Navegador a usar: CHROME si está definida; si no, el que instala `npx playwright-core install chromium-headless-shell`. */
+export const navegador = process.env.CHROME || chromium.executablePath();
+export const hayNavegador = existsSync(navegador);
+/** Rasterizado repetible: sin esto, los desenfoques varían unos píxeles entre corridas. */
+const ESTABLE = [
+  '--num-raster-threads=1',
+  '--disable-partial-raster',
+  '--disable-threaded-animation',
+  '--disable-threaded-scrolling',
+  '--disable-checker-imaging',
+  '--force-color-profile=srgb',
+  '--disable-lcd-text'
+];
+export const AHORA = new Date('2026-12-15T22:00:00-03:00').getTime();
+
+export interface Opciones {
+  estado: unknown;
+  archivos?: Record<string, string>;
+  guion?: unknown;
+  lento?: { lectura?: number; escritura?: number };
+}
+export interface Abierta {
+  page: Page;
+  errores: string[];
+  cerrar: () => Promise<void>;
+}
+
+export async function abrir(o: Opciones): Promise<Abierta> {
+  const indice = process.env.INDICE || join(RAIZ, 'index.html');
+  const sv = createServer((q, r) => {
+    const ruta = q.url === '/' ? indice : join(RAIZ, 'dist', q.url || '');
+    if (!existsSync(ruta)) {
+      r.statusCode = 404;
+      return r.end();
+    }
+    r.setHeader('content-type', TIPOS[extname(ruta)] || 'text/plain');
+    r.end(readFileSync(ruta));
+  });
+  await new Promise<void>(r => sv.listen(0, '127.0.0.1', r));
+  const b = await chromium.launch({ headless: true, executablePath: navegador, args: ESTABLE });
+  const ctx = await b.newContext({
+    viewport: { width: 1440, height: 900 },
+    locale: 'es-AR',
+    timezoneId: 'America/Argentina/Buenos_Aires',
+    reducedMotion: 'reduce'
+  });
+  const page = await ctx.newPage(),
+    errores: string[] = [];
+  page.on('pageerror', e => errores.push(e.message));
+  page.on('console', m => {
+    if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) errores.push(m.text());
+  });
+  await page.route(/fonts\.g/, r => r.abort());
+  await page.clock.setFixedTime(AHORA);
+  await page.addInitScript(puenteSimulado, {
+    estado: o.estado,
+    archivos: o.archivos,
+    guion: { orquestador: [], agentes: {}, comite: {}, panel: [], ephemeral: [], ...(o.guion as object) },
+    lento: o.lento
+  });
+  await page.goto(`http://127.0.0.1:${(sv.address() as AddressInfo).port}/`);
+  return {
+    page,
+    errores,
+    cerrar: async () => {
+      await b.close();
+      sv.close();
+    }
+  };
+}
+
+/** Espera a que una condición evaluada en la página sea verdadera. */
+export const hasta = (p: Page, f: string, ms = 8000) => p.waitForFunction(f, undefined, { timeout: ms, polling: 50 });

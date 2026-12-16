@@ -1,0 +1,6 @@
+/* El orden importa: cada hoja pisa a las anteriores. */
+@import "./tema.css";
+@import "./comun.css";
+@import "./detalle.css";
+@import "./dialogos.css";
+@import "./vidrio.css";

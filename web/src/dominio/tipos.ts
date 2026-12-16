@@ -1,0 +1,285 @@
+// Tipos del estado que se guarda en ~/.gestos/state.json y de lo que se muestra de cada tarea.
+// Los campos opcionales pueden faltar: el estado guardado por versiones anteriores se carga tal cual.
+import type { BloqueMsg, EntradaTool, Marca } from '../base/eventos.ts';
+
+export type Modelo = 'sonnet' | 'opus' | 'haiku' | 'fable';
+export type EstadoTarea = 'nueva' | 'encola' | 'curso' | 'esperando' | 'revisar' | 'interrumpida' | 'hecha';
+export type Columna = 'porhacer' | 'trabajando' | 'revisar' | 'hecha';
+export type Prioridad = 'alta' | 'normal' | 'baja';
+export type Nivel = 'jefe' | 'panel' | 'chad' | 'vos' | 'gestos';
+export type Categoria = 'prd' | 'datos' | 'credenciales' | 'publicar' | 'alcance' | 'plata' | 'tecnica' | 'dato';
+export type Sector = 'seguridad' | 'calidad' | 'funcional' | 'tests' | 'rendimiento' | 'datos';
+
+export interface Tarea {
+  id: string;
+  nombre?: string;
+  alias?: string;
+  titulo: string;
+  detalle: string;
+  proyectoId: string;
+  rol: string;
+  ticket?: string;
+  modelo?: Modelo | '';
+  prio?: Prioridad;
+  estado: EstadoTarea;
+  creada: number;
+  act: number;
+  colaT?: number;
+  origen?: 'orquestador' | 'equipo';
+  jefeId?: string;
+  usarWt?: boolean;
+  worktree?: string | null;
+  rama?: string | null;
+  sesion?: string | null;
+  modeloReal?: string;
+  cuenta?: string;
+  mensaje?: string | null;
+  sugerencia?: string | null;
+  error?: string | null;
+  final?: string;
+  permisosTurno?: string[];
+  turnos?: number;
+  met?: Metricas;
+  comite?: Comite | null;
+  bandeja?: Aviso[];
+  frena?: 'uso' | 'max';
+  cierre?: boolean;
+  porChad?: boolean;
+  revAuto?: number;
+  sinComite?: boolean;
+  /** Solo en memoria: al guardar se descarta lo que empieza con "_". */
+  _det?: boolean;
+  _trabada?: string;
+}
+interface Metricas {
+  turnos?: number;
+  durMs?: number;
+  tokIn?: number;
+  tokOut?: number;
+}
+export interface Aviso {
+  k: 'msg' | 'fin' | 'consulta';
+  s: string;
+  t: number;
+}
+export type EstadoComite = 'revisando' | 'aprobado' | 'cambios' | 'rechazado' | 'sin cambios' | 'cortado';
+export interface Comite {
+  estado: EstadoComite;
+  ronda: number;
+  votos: VotoComite[];
+}
+export interface VotoComite {
+  sector: Sector;
+  modelo: Modelo;
+  aprueba: boolean | null;
+  severidad: 'alta' | 'media' | 'baja';
+  hallazgos: string[];
+}
+
+interface EscalacionBase {
+  id: string;
+  tareaId: string;
+  estado: 'abierta' | 'resuelta';
+  nivel: Nivel;
+  con?: string | null;
+  creada: number;
+  cerrada?: number;
+  trail: Paso[];
+  respuesta?: string;
+  por?: string;
+  enRuta?: boolean;
+  critica?: string;
+  votos?: VotoPanel[];
+}
+interface Paso {
+  nivel: Nivel;
+  quien?: string;
+  decision: 'responder' | 'escalar';
+  motivo?: string;
+  respuesta?: string;
+}
+export interface Permiso extends EscalacionBase {
+  tipo: 'permiso';
+  items: Item[];
+  texto: string;
+}
+export interface Consulta extends EscalacionBase {
+  tipo: 'consulta';
+  pregunta: string;
+  contexto: string;
+  opciones: string[];
+  categoria?: Categoria | '';
+}
+export type Escalacion = Permiso | Consulta;
+export interface VotoPanel {
+  rol: string;
+  modelo: Modelo;
+  voto: string | null;
+  k?: number | null;
+  respuesta?: string;
+  motivo: string;
+}
+
+export interface Config {
+  claude: string;
+  mEmp: Modelo;
+  mPm: Modelo;
+  modo: 'default' | 'acceptEdits' | 'auto' | 'plan' | 'skip';
+  permisos: string;
+  orqConfirma: boolean;
+  maxPar?: number;
+  vigilar?: boolean;
+  autoChad?: boolean;
+  panel?: boolean;
+  panelMods?: string;
+  panelTope?: number;
+  comite?: boolean;
+  comiteSec?: Sector[];
+  comiteMod?: Modelo;
+  criticas?: { cats: Categoria[]; re: string };
+  tema?: 'claro' | 'oscuro' | 'sistema';
+  cuentaDef?: string;
+  chatFr?: number;
+  chatAparte?: boolean;
+}
+export interface Proyecto {
+  id: string;
+  nombre: string;
+  path: string;
+}
+/** Uso del plan: fracción consumida de las ventanas de 5 horas y 7 días, y cuándo se reinician. */
+interface Uso {
+  h5?: number;
+  d7?: number;
+  r5?: number | null;
+  r7?: number | null;
+  t?: number;
+}
+/** Una acción recibida antes de saber si su tipo existe; así queda guardada en el chat. */
+export type AccionGuardada = { tipo: string; tarea?: unknown };
+export interface Mensaje {
+  id: string;
+  rol: 'vos' | 'orq';
+  texto: string;
+  t: number;
+  estado?: 'propuesta' | 'ejecutando' | 'ejecutada' | 'descartada' | 'info' | 'error';
+  acciones?: AccionGuardada[];
+  resultados?: string[];
+  traza?: PasoOrq[];
+  dur?: number;
+  cita?: string;
+  citaEsc?: string | null;
+  cola?: boolean;
+  esc?: string;
+  login?: string;
+  archivos?: string[];
+  tareaId?: string;
+  tareas?: string[];
+  auto?: boolean;
+  efi?: string;
+}
+export interface PasoOrq {
+  k: 'pen' | 'tool' | 'sub' | 'txt' | 'err';
+  s: string;
+}
+interface PedidoOk {
+  id: string;
+  que: string;
+  como: string;
+  estado: 'abierta' | 'aprobada' | 'rechazada' | 'descartada' | 'vencida';
+  t: number;
+}
+export interface Login {
+  id: string;
+  perfil: string;
+  urls: string[];
+  cuenta: string;
+  nav: 'chrome' | 'msedge';
+  sesion?: string;
+  tareas: string[];
+  estado: 'abierta' | 'hecha';
+  creada: number;
+  cerrada?: number;
+  avisado?: boolean;
+  como?: string;
+  avisados?: string[];
+}
+interface Cuenta {
+  cuenta: string;
+  slug: string;
+  estado: 'pendiente' | 'ok';
+  desde: number;
+}
+interface Decision {
+  t: number;
+  txt: string;
+}
+export interface Efimera {
+  id: string;
+  proyectoId: string;
+  pedido: string;
+  resultado: string;
+  t: number;
+}
+export interface Novedad {
+  t: number;
+  id: string;
+  k: 'on' | 'ok' | 'wt' | 'al';
+  s: string;
+}
+export interface Estado {
+  version: number;
+  config: Config;
+  proyectos: Proyecto[];
+  tareas: Tarea[];
+  esc: Escalacion[];
+  uso: Uso | null;
+  /** Sesión, contexto usado y cantidad de rotaciones del Orquestador. */
+  orq?: string | null;
+  orqCtx?: number;
+  orqRot?: number;
+  orqSug?: string | null;
+  orqHist?: Mensaje[];
+  okOrq?: PedidoOk[];
+  logins?: Login[];
+  cuentas?: Cuenta[];
+  decisiones?: Record<string, Decision[]>;
+  efiRec?: Efimera[];
+  artLeidos?: { link: string; path: string; t: number }[];
+  feed?: Novedad[];
+  /** Carpetas con copias de sesiones de navegador, para borrarlas cuando la tarea termina. */
+  pwDirs?: { t: string; p: string }[];
+}
+/** Agente instalado en ~/.claude/agents: nombre y descripción. */
+export interface Rol {
+  n: string;
+  d: string;
+}
+/** Sesión de navegador preparada para un agente. */
+export interface SesionNav {
+  cuenta: string;
+  slug: string;
+  dir: string;
+}
+
+// Actividad de una tarea
+
+export interface Item {
+  tool: string;
+  input: EntradaTool;
+}
+/** Lo que se dibuja en la actividad de una tarea. */
+export interface Entrada {
+  k: Marca;
+  s: string;
+  t: number | null;
+  id?: string;
+  tool?: string;
+  input?: EntradaTool;
+  out?: string;
+  err?: boolean;
+}
+export interface Contexto {
+  tools: Record<string, BloqueMsg>;
+  by: Record<string, Entrada>;
+}

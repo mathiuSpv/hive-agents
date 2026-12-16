@@ -1,0 +1,221 @@
+// Ejecuta las acciones que propone el Orquestador.
+import { emitir } from '../base/bus.ts';
+import { uid, lista } from '../base/texto.ts';
+import { MOD, esPrio } from '../dominio/constantes.ts';
+import { anotarDecision, decis } from '../dominio/decisiones.ts';
+import { cerrarEsc, escDe, escId } from '../dominio/escalaciones.ts';
+import { S, roles } from '../dominio/estado.ts';
+import { permLocal } from '../dominio/eventos.ts';
+import { buscarProy, encolar, hijos, nombrar, tarea } from '../dominio/tareas.ts';
+import { D } from '../puente/escritorio.ts';
+import { detener } from './agentes.ts';
+import type { Mensaje, Modelo, Tarea } from '../dominio/tipos.ts';
+import { sinManejar, type Recibida } from '../dominio/acciones.ts';
+import { abrirArchivos } from './archivos.ts';
+import { artifactParaChad, leerArtifacts } from './artifacts.ts';
+import { avisar } from './avisos.ts';
+import { marcarHecha, pendGit } from './cierre.ts';
+import { aPersona, permiso, responderEsc } from './consultas.ts';
+import { efimera } from './efimeras.ts';
+import { guardar } from './guardado.ts';
+import { loginListo, pedirLogin } from './sesiones.ts';
+
+/** Devuelve 'ok' o el motivo por el que no se pudo, para mostrarlo en el chat. */
+async function ejecutar(a: Recibida): Promise<string> {
+  const t = 'tarea' in a && a.tarea ? tarea(a.tarea) : null;
+  switch (a.tipo) {
+    case 'permiso': {
+      const x = escId(a.consulta);
+      if (!x || x.estado !== 'abierta' || x.tipo !== 'permiso') return 'Ese permiso ya no está pendiente.';
+      if (x.nivel === 'chad') {
+        if (a.aprobar && !x.items.every(permLocal)) {
+          aPersona(x);
+          return 'Eso no es local: se lo pasé a la persona.';
+        }
+        permiso(x, !!a.aprobar, String(a.motivo || ''), 'el Orquestador');
+        return 'ok';
+      }
+      permiso(x, !!a.aprobar, String(a.motivo || ''));
+      return 'ok';
+    }
+    case 'pedir_ok': {
+      const que = String(a.que || '').trim();
+      if (!que) return 'Falta qué hacer.';
+      const nq = (v: unknown) =>
+          String(v || '')
+            .toLowerCase()
+            .replace(/\s+/g, ' ')
+            .trim(),
+        ya = (S.okOrq || []).find(o => o.estado === 'abierta' && nq(o.que) === nq(que));
+      if (ya) {
+        ya.como = String(a.como || ya.como || '');
+        ya.t = Date.now();
+        return 'ok (ya estaba pedido; sigue esperando el OK de la persona)';
+      }
+      (S.okOrq || (S.okOrq = [])).push({ id: uid(), que, como: String(a.como || ''), estado: 'abierta', t: Date.now() });
+      avisar('El Orquestador pide tu OK: ' + que);
+      return 'ok';
+    }
+    case 'agregar_proyecto': {
+      const path = String(a.carpeta || '')
+        .trim()
+        .replace(/[\\/]+$/, '');
+      if (!path) return 'Falta la carpeta.';
+      if (!(await D.fs.exists(path))) return 'No existe esa carpeta.';
+      if (S.proyectos.some(p => p.path.toLowerCase() === path.toLowerCase())) return 'Ese proyecto ya está.';
+      S.proyectos.push({ id: uid(), nombre: String(a.nombre || '').trim() || path.split(/[\\/]/).pop()!, path });
+      return 'ok';
+    }
+    case 'quitar_proyecto': {
+      const p = buscarProy(a.proyecto);
+      if (!p) return 'No existe ese proyecto.';
+      if (S.tareas.some(x => x.proyectoId === p.id && x.estado !== 'hecha')) return 'Tiene tareas abiertas.';
+      S.proyectos = S.proyectos.filter(x => x.id !== p.id);
+      return 'ok';
+    }
+    case 'crear_tarea': {
+      const p = buscarProy(a.proyecto);
+      if (!p) return 'No existe ese proyecto.';
+      const titulo = String(a.titulo || '').trim();
+      if (!titulo) return 'Falta el título.';
+      const ticket = String(a.ticket || '').replace(/\D/g, '');
+      const now = Date.now();
+      S.tareas.push({
+        id: uid(),
+        nombre: nombrar(),
+        ...(a.nombre ? { alias: String(a.nombre).trim().slice(0, 40) } : {}),
+        titulo,
+        detalle: String(a.detalle || ''),
+        proyectoId: p.id,
+        rol: roles.some(r => r.n === a.rol) ? (a.rol as string) : 'general',
+        ticket,
+        usarWt: !!a.worktree && !!ticket,
+        modelo: MOD.includes(a.modelo as Modelo) ? (a.modelo as Modelo) : '',
+        prio: esPrio(a.prioridad) ? a.prioridad : 'normal',
+        estado: a.iniciar ? 'encola' : 'nueva',
+        creada: now,
+        act: now,
+        colaT: now,
+        origen: 'orquestador'
+      });
+      return a.worktree && !ticket ? 'Creada sin worktree: falta el ticket.' : 'ok';
+    }
+    case 'iniciar':
+      if (!t) return 'No existe la tarea.';
+      if (!['nueva', 'interrumpida'].includes(t.estado)) return 'No está para iniciar.';
+      encolar(t);
+      return 'ok';
+    case 'detener':
+      return detener(t) ? 'ok' : 'No está trabajando.';
+    case 'mensaje': {
+      if (!t?.sesion) return 'La tarea todavía no arrancó.';
+      if (['curso', 'encola'].includes(t.estado)) return 'Está trabajando: probá cuando termine el turno.';
+      const x = escDe(t.id);
+      if (x) cerrarEsc(x, String(a.texto || ''), 'vos');
+      encolar(t, String(a.texto || ''));
+      return 'ok';
+    }
+    case 'hecha': {
+      if (!t) return 'No existe la tarea.';
+      if (!a.forzar) {
+        const f = await pendGit(t);
+        if (f?.items.length) {
+          emitir('cierrePendiente', t.id, f);
+          return (
+            'No la marqué: le falta ' + f.items.join(', ') + '. Le pregunté a la persona si lo cierro (commit, push y PR) o la marco hecha igual.'
+          );
+        }
+      }
+      marcarHecha(t);
+      return 'ok';
+    }
+    case 'ephemeral':
+      return efimera(a);
+    case 'abrir': {
+      const R = lista(a.rutas || a.ruta);
+      if (!R.length) return 'Faltan las rutas.';
+      return await abrirArchivos(R, null);
+    }
+    case 'leer_artifact': {
+      if (!a.link) return 'Falta el link.';
+      if (t) {
+        t.estado = 'esperando';
+        leerArtifacts(t, [a.link]);
+      } else artifactParaChad(a.link);
+      return 'ok';
+    }
+    case 'abrir_login': {
+      const ts = (Array.isArray(a.tareas) ? a.tareas : []).map(tarea).filter((x): x is Tarea => !!x);
+      const L = pedirLogin(a, ts[0] || null);
+      if (!L) return 'Falta la cuenta o el perfil.';
+      for (const x of ts.slice(1)) if (!L.tareas.includes(x.id)) L.tareas.push(x.id);
+      return 'ok';
+    }
+    case 'login_listo': {
+      const L = (S.logins || []).find(l => l.id === a.login && l.estado === 'abierta');
+      if (!L) return 'No hay ese login abierto.';
+      loginListo(L, 'me avisaste');
+      return 'ok';
+    }
+    case 'prioridad':
+      if (!t) return 'No existe la tarea.';
+      if (!esPrio(a.nivel)) return 'Nivel inválido.';
+      t.prio = a.nivel;
+      for (const h of hijos(t)) h.prio = a.nivel;
+      return 'ok';
+    case 'decision': {
+      const p = buscarProy(a.proyecto);
+      if (!p) return 'No existe ese proyecto.';
+      return anotarDecision(p.id, a.texto) ? 'ok' : 'Ya estaba o vino vacía.';
+    }
+    case 'olvidar_decision': {
+      const p = buscarProy(a.proyecto);
+      if (!p) return 'No existe ese proyecto.';
+      const L = decis(p.id),
+        i = (Number(a.n) || 0) - 1;
+      if (!L[i]) return 'No existe esa decisión.';
+      L.splice(i, 1);
+      return 'ok';
+    }
+    case 'a_la_persona': {
+      if (a.tarea) {
+        const tt = tarea(a.tarea);
+        if (tt?.porChad) {
+          delete tt.porChad;
+          avisar(`Para revisar: ${tt.titulo}`);
+        }
+        return 'ok';
+      }
+      const x = escId(a.consulta);
+      if (!x || x.estado !== 'abierta') return 'Esa consulta ya no está abierta.';
+      if (x.nivel === 'chad') aPersona(x);
+      return 'ok';
+    }
+    case 'responder': {
+      const x = escId(a.consulta);
+      if (!x || x.estado !== 'abierta') return 'Esa consulta ya no está abierta.';
+      if (x.tipo === 'permiso') return 'Para un permiso usá la acción permiso.';
+      responderEsc(x, String(a.texto || ''), x.nivel === 'chad' ? 'el Orquestador' : 'la persona');
+      return 'ok';
+    }
+    default:
+      sinManejar(a);
+      return 'Acción desconocida.';
+  }
+}
+export async function ejecutarPlan(m: Mensaje) {
+  m.estado = 'ejecutando';
+  const r = [];
+  for (const a of m.acciones || []) {
+    try {
+      r.push(await ejecutar(a as Recibida));
+    } catch (e) {
+      r.push((e as Error).message);
+    }
+  }
+  m.resultados = r;
+  m.estado = 'ejecutada';
+  guardar();
+  emitir('todo');
+  emitir('planificar');
+}

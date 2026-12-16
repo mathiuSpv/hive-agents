@@ -1,0 +1,356 @@
+// Turnos de los agentes: arranque, eventos, cierre del turno y vigilancia de los trabados.
+import { emitir } from '../base/bus.ts';
+import { isRes, bloquesMsg } from '../base/eventos.ts';
+import { uid, lista } from '../base/texto.ts';
+import { bloques, sacarEsc, sinBloques, sugDe } from '../dominio/bloques.ts';
+import { chatSis, feed } from '../dominio/chat.ts';
+import { VIG } from '../dominio/constantes.ts';
+import { escDeJefe, motivoCritica } from '../dominio/escalaciones.ts';
+import { S, permBase, procs, roles } from '../dominio/estado.ts';
+import { descItem, entradas, resTool } from '../dominio/eventos.ts';
+import { usaComite } from '../dominio/limites.ts';
+import { SIG_EMP, notaEquipo, notaSes, promptTarea, sisEmp } from '../dominio/prompts.ts';
+import { aBandeja, agente, equipoDe, crearHijo, entregar, hijos, jefeDe, linaje, porNombre, proy, tarea } from '../dominio/tareas.ts';
+import { args, liberarSesion } from '../puente/claude.ts';
+import { nuevoWorktree } from '../puente/git.ts';
+import type { Evento } from '../base/eventos.ts';
+import type { Consulta, Contexto, Item, Permiso, Proyecto, Tarea } from '../dominio/tipos.ts';
+import type { FinClaude } from '../puente/claude.ts';
+import { abrirArchivos, dirsAdjuntos } from './archivos.ts';
+import { leerArtifacts } from './artifacts.ts';
+import { avisar } from './avisos.ts';
+import { marcarHecha, pendGit } from './cierre.ts';
+import { correr } from './claude.ts';
+import { comite, revisarOChad } from './comite.ts';
+import { aCritica, nuevaEsc, responderEsc, subirEsc } from './consultas.ts';
+import { guardar, marca, push } from './guardado.ts';
+import { notaRelacionadas } from './historial.ts';
+import { mcpEmp } from './mcp.ts';
+import { limpiarPw, pedirLogin, prepSesiones } from './sesiones.ts';
+
+/** Lo que se va juntando mientras un agente trabaja. */
+interface Turno extends Contexto {
+  den: Item[];
+  final: string | null;
+  err?: boolean;
+  init: boolean;
+  nueva: boolean;
+  t0: number;
+  /** Última señal de vida y hora del result, si ya llegó. */
+  ult: number;
+  res?: number | null;
+  /** Últimas herramientas usadas, para detectar repeticiones. */
+  sigs: string[];
+  avisoLargo?: boolean;
+}
+const turnos = new Map<string, Turno>();
+export function vigilar() {
+  if (S.config.vigilar === false) return;
+  const now = Date.now();
+  for (const [id, c] of turnos) {
+    const t = tarea(id),
+      pr = procs.get(id);
+    if (!t || !pr || c.res) continue;
+    const last = c.sigs.slice(-15),
+      rep = last.length >= 8 ? Math.max(...last.map(x => last.filter(y => y === x).length)) : 0;
+    let mot = null;
+    if (now - c.ult > VIG.quieto) mot = `no dio señales en ${Math.round((now - c.ult) / 60000)} min`;
+    else if (rep >= VIG.rep)
+      mot = `repite la misma acción (${rep} de sus últimas ${last.length}): ${last.find(x => last.filter(y => y === x).length === rep)}`;
+    else if (now - c.t0 > VIG.largo && !c.avisoLargo) {
+      c.avisoLargo = true;
+      chatSis(
+        `**${agente(t)}** lleva ${Math.round((now - c.t0) / 60000)} min en un solo turno ("${t.titulo}"). Sigue avanzando; si querés lo freno.`
+      );
+      emitir('todo');
+      continue;
+    }
+    if (mot) {
+      t._trabada = mot;
+      pr.kill().catch(() => {});
+    }
+  }
+}
+async function crearWt(t: Tarea, p: Proyecto) {
+  const n = String(t.ticket || '').replace(/\D/g, '');
+  if (!n) throw new Error('falta el número de ticket');
+  const slug = t.titulo
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40);
+  const rama = `feature/${n}-${slug}`,
+    dir = `${p.path.replace(/[\\/]+$/, '')}.wt\\${n}-${slug}`;
+  await nuevoWorktree(p.path, dir, rama);
+  t.worktree = dir;
+  t.rama = rama;
+}
+/** Prepara el arranque (worktree, sesiones de navegador, MCP) y lanza claude. Mientras prepara, procs tiene null. */
+export async function iniciar(t: Tarea) {
+  procs.set(t.id, null);
+  const mensaje = t.mensaje;
+  const p = proy(t.proyectoId);
+  const nueva = !t.sesion;
+  await liberarSesion(t.sesion);
+  try {
+    if (nueva && t.usarWt && !t.worktree) await crearWt(t, p);
+  } catch (e) {
+    procs.delete(t.id);
+    t.estado = 'interrumpida';
+    t.error = 'No pude crear el worktree: ' + (e as Error).message;
+    guardar();
+    emitir('todo');
+    return;
+  }
+  limpiarPw();
+  const ses = await prepSesiones(t).catch(() => []);
+  const sm = ses.find(x => x.slug === t.cuenta) || ses.find(x => x.slug === S.config.cuentaDef) || ses[0];
+  const mcp = await mcpEmp(p, t, sm).catch(() => null);
+  const pedidoVis = nueva ? promptTarea(t, p) : mensaje || 'Seguí con la tarea donde quedaste.',
+    prompt = pedidoVis + notaSes(ses, sm),
+    rel = nueva ? await notaRelacionadas(t, equipoDe(t)) : '';
+  const dirs = await dirsAdjuntos(prompt, t.worktree || p.path);
+  // Mientras preparaba pudieron quitarla, sacarla de la cola, detenerla o volver a encolarla con otro mensaje.
+  if (!S.tareas.includes(t) || t.estado !== 'encola' || t.mensaje !== mensaje) {
+    procs.delete(t.id);
+    emitir('tablero');
+    emitir('planificar');
+    return;
+  }
+  if (nueva) t.sesion = uid();
+  marca(t, 'yo', pedidoVis);
+  feed(t, 'on', nueva ? 'Empezó a trabajar.' : mensaje ? 'Retomó con tu mensaje.' : 'Retomó la tarea.');
+  const permisos = [...permBase(), ...(t.permisosTurno || [])];
+  t.mensaje = null;
+  t.sugerencia = null;
+  t.estado = 'curso';
+  t.error = null;
+  t.act = Date.now();
+  const ctx: Turno = { tools: {}, by: {}, den: [], final: null, init: false, nueva, t0: Date.now(), ult: Date.now(), sigs: [] };
+  turnos.set(t.id, ctx);
+  try {
+    procs.set(
+      t.id,
+      correr({
+        cwd: t.worktree || p.path,
+        a: args({
+          nueva,
+          sesion: t.sesion!,
+          modelo: t.modelo || S.config.mEmp,
+          agente: roles.some(r => r.n === t.rol) ? t.rol : null,
+          sistema: sisEmp(t),
+          nombre: `${t.nombre ? t.nombre + ': ' : ''}${t.ticket ? '#' + t.ticket + ' ' : ''}${t.titulo}`.slice(0, 60),
+          modo: S.config.modo,
+          permisos,
+          mcp,
+          dirs
+        }),
+        prompt: prompt + rel + notaEquipo(t) + '\n\n' + SIG_EMP,
+        log: t.id,
+        onEvent: o => evEmp(t, o, ctx),
+        onFin: r => finEmp(t, ctx, r)
+      })
+    );
+  } catch (e) {
+    finEmp(t, ctx, { code: -1, err: (e as Error).message, suelto: false });
+  }
+  guardar();
+  emitir('todo');
+}
+function evEmp(t: Tarea, o: Evento, ctx: Turno) {
+  ctx.ult = Date.now();
+  if (isRes(o)) ctx.res = ctx.ult;
+  else if (o.type !== 'rate_limit_event') ctx.res = null;
+  if (o.type === 'assistant')
+    for (const b of bloquesMsg(o))
+      if (b.type === 'tool_use') {
+        ctx.sigs.push(resTool(b));
+        if (ctx.sigs.length > 30) ctx.sigs.shift();
+      }
+  if (o.type === 'system' && o.subtype === 'init') {
+    ctx.init = true;
+    if (o.model) t.modeloReal = o.model;
+  }
+  if (o.type === 'assistant' && !o.parent_tool_use_id && o.message?.model && o.message.model !== t.modeloReal) {
+    t.modeloReal = o.message.model;
+    emitir('tarea', t.id);
+  }
+  for (const e of entradas(o, ctx)) push(t.id, e);
+  if (o.type === 'user') emitir('registro', t.id);
+  if (isRes(o)) {
+    const m = t.met || (t.met = {});
+    const u = o.usage || {};
+    m.turnos = (m.turnos || 0) + 1;
+    m.durMs = (m.durMs || 0) + (o.duration_ms || 0);
+    m.tokOut = (m.tokOut || 0) + (u.output_tokens || 0);
+    m.tokIn = (m.tokIn || 0) + (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
+  }
+  if (o.type === 'system' && o.subtype === 'permission_denied') {
+    const b = ctx.tools[o.tool_use_id!];
+    const it: Item = { tool: o.tool_name!, input: b?.input || {} };
+    if (!ctx.den.some(d => descItem(d) === descItem(it))) ctx.den.push(it);
+  }
+  if (isRes(o)) {
+    ctx.final = o.result ?? '';
+    ctx.err = !!o.is_error;
+  }
+  t.act = Date.now();
+}
+function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
+  procs.delete(t.id);
+  turnos.delete(t.id);
+  if (!S.tareas.includes(t)) {
+    emitir('planificar');
+    return;
+  }
+  t.permisosTurno = [];
+  t.act = Date.now();
+  t.turnos = (t.turnos || 0) + 1;
+  if (t._trabada) {
+    const m = t._trabada;
+    delete t._trabada;
+    delete t._det;
+    t.estado = 'interrumpida';
+    t.error = 'HiveAgents la frenó: ' + m;
+    marca(t, 'sis', t.error);
+    feed(t, 'al', t.error);
+    avisar('Frené a ' + (t.nombre || t.titulo) + ': ' + m);
+    chatSis(`Frené a **${agente(t)}** ("${t.titulo}"): ${m}. Decime si la retomo (con alguna indicación) o la cierro.`);
+    const j = jefeDe(t);
+    if (j) aBandeja(j, 'fin', `${agente(t)} quedó frenada por HiveAgents: ${m}`);
+  } else if (t._det) {
+    delete t._det;
+    t.estado = 'interrumpida';
+    marca(t, 'sis', 'Detenida por vos.');
+    feed(t, 'wt', 'Detenida por vos.');
+  } else if (ctx.den.length) {
+    t.estado = 'esperando';
+    nuevaEsc<Permiso>(t, { tipo: 'permiso', nivel: 'vos', items: ctx.den, texto: ctx.final || '' });
+    feed(t, 'al', 'Pide permiso para: ' + ctx.den.map(descItem).join('; '));
+  } else if (ctx.final == null || ctx.err) {
+    t.estado = 'interrumpida';
+    t.error = (ctx.err && ctx.final) || (r.err || '').trim().slice(-400) || `El proceso terminó con código ${r.code}.`;
+    if (ctx.nueva && !ctx.init) t.sesion = null;
+    feed(t, 'al', 'Se cortó: ' + t.error);
+    const j = jefeDe(t);
+    if (j) aBandeja(j, 'fin', `${agente(t)} se cortó ("${t.titulo}"): ${t.error}`);
+  } else {
+    const fin = ctx.final,
+      j = jefeDe(t);
+    t.sugerencia = sugDe(fin);
+    for (const b of bloques(fin, 'responder')) {
+      const x = escDeJefe(t, b.consulta);
+      if (x && b.respuesta) responderEsc(x, String(b.respuesta), t.nombre || 'tu responsable');
+    }
+    for (const b of bloques(fin, 'abrir')) abrirArchivos(lista(b.rutas || b.ruta), t);
+    for (const b of bloques(fin, 'subir')) {
+      const x = escDeJefe(t, b.consulta);
+      if (!x) continue;
+      if (b.critica === true) {
+        x.trail.push({ nivel: 'jefe', quien: t.nombre, decision: 'escalar', motivo: 'la marcó crítica' });
+        aCritica(x, 'marcada por ' + (t.nombre || 'su responsable'));
+      } else subirEsc(x, t);
+    }
+    let nuevos = 0;
+    for (const b of bloques(fin, 'equipo')) {
+      if (linaje(t).length < 2) for (const h of (Array.isArray(b.sumar) ? b.sumar : []).slice(0, 8)) if (crearHijo(t, h)) nuevos++;
+      for (const mm of Array.isArray(b.mensajes) ? b.mensajes : []) {
+        const h = porNombre(hijos(t), mm.a);
+        if (!h || !mm.texto || h.estado === 'hecha') continue;
+        const tx = 'Mensaje de ' + (t.nombre || 'tu responsable') + ':\n' + mm.texto;
+        entregar(h, tx);
+      }
+      for (const n of Array.isArray(b.cerrar) ? b.cerrar : []) {
+        const h = porNombre(hijos(t), n);
+        if (h && !procs.has(h.id) && h.estado !== 'encola') {
+          h.estado = 'hecha';
+          h.act = Date.now();
+          feed(h, 'ok', 'Cerrada por ' + (t.nombre || 'su responsable') + '.');
+        }
+      }
+    }
+    const e = sacarEsc(fin),
+      activos = hijos(t).some(h => ['curso', 'encola', 'esperando'].includes(h.estado));
+    const lg = bloques(fin, 'login')[0],
+      af = bloques(fin, 'artifact')[0];
+    if (af && (af.links || af.link)) {
+      t.estado = 'esperando';
+      leerArtifacts(t, lista(af.links || af.link));
+      feed(t, 'wt', 'Espera artifacts de claude.ai.');
+    } else if (lg && (lg.perfil || lg.cuenta)) {
+      t.estado = 'esperando';
+      pedirLogin(lg, t);
+      feed(t, 'wt', 'Espera que inicies sesión.');
+    } else if (e) {
+      t.estado = 'esperando';
+      const cr = motivoCritica(e);
+      if (cr) {
+        const x = nuevaEsc<Consulta>(t, { tipo: 'consulta', nivel: 'gestos', ...e });
+        aCritica(x, cr);
+      } else {
+        const vivo = j && !['hecha', 'interrumpida'].includes(j.estado);
+        nuevaEsc<Consulta>(t, { tipo: 'consulta', nivel: vivo ? 'jefe' : 'vos', con: vivo ? j.id : null, ...e });
+        if (!vivo) feed(t, 'al', 'Consulta: ' + e.pregunta);
+      }
+    } else if (activos) {
+      t.estado = 'esperando';
+      feed(t, 'wt', nuevos ? `Armó su equipo (${nuevos} más); espera resultados.` : 'Espera a su equipo.');
+    } else if (!j && usaComite(t)) {
+      t.final = sinBloques(fin).slice(0, 3000);
+      feed(t, 'ok', sinBloques(fin) || 'Terminó su turno.');
+      comite(t);
+    } else {
+      t.estado = 'revisar';
+      if (!j) {
+        t.final = sinBloques(fin).slice(0, 3000);
+        revisarOChad(t);
+      }
+      feed(t, 'ok', sinBloques(fin) || 'Terminó su turno.');
+      if (j) aBandeja(j, 'fin', `${agente(t)} terminó su turno ("${t.titulo}"):\n${sinBloques(fin).slice(0, 3000)}`);
+    }
+  }
+  if (t.cierre && t.estado === 'revisar') {
+    t.cierre = false;
+    pendGit(t)
+      .then(f => {
+        if (!f?.items.length) {
+          marcarHecha(t);
+          avisar('Cerrado: ' + t.titulo);
+        } else {
+          feed(t, 'al', 'Sigue pendiente: ' + f.det.join(', '));
+          avisar('Sigue pendiente en ' + t.titulo + ': ' + f.det.join(', '));
+        }
+      })
+      .catch(() => {});
+  }
+  guardar();
+  emitir('todo');
+  emitir('planificar');
+}
+export function detener(t?: Tarea | null) {
+  if (!t) return false;
+  const c = procs.get(t.id);
+  if (c === null && t.estado === 'encola') {
+    t.estado = 'interrumpida';
+    marca(t, 'sis', 'Detenida por vos.');
+    feed(t, 'wt', 'Detenida por vos.');
+    guardar();
+    emitir('todo');
+    return true;
+  }
+  if (!c) return false;
+  t._det = true;
+  c.kill().catch(() => {});
+  return true;
+}
+export function quitarTarea(id: string) {
+  procs
+    .get(id)
+    ?.kill()
+    .catch(() => {});
+  liberarSesion(tarea(id)?.sesion);
+  S.tareas = S.tareas.filter(t => t.id !== id);
+  S.esc = S.esc.filter(x => x.tareaId !== id);
+}

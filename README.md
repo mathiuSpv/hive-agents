@@ -19,19 +19,33 @@ Each agent is a `claude -p` process running in its project's folder.
 - Windows 10 or 11 with the Microsoft Edge WebView2 runtime
 - [Claude Code](https://docs.anthropic.com/claude-code) installed and signed in
 - Go (only to build from source)
+- Node 24 or later (only to change the interface: type checking and tests)
 
 `HiveAgents.exe` is self-contained: the interface and the icon are embedded, so it runs on its own without the source code.
 
 ## Build
 
 ```
+go generate ./web
 go build -trimpath -ldflags "-H windowsgui -s -w" -o HiveAgents.exe .
 ```
 
 To build it from Linux, macOS or WSL, set the target first:
 
 ```
+go generate ./web
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o HiveAgents.exe .
+```
+
+`go generate ./web` compiles the interface (TypeScript and CSS) into `web/dist`, which is embedded in the executable. It only needs Go. Run it again whenever you change the interface.
+
+To check the interface, run this in `web/`:
+
+```
+npm ci
+npm run tipos
+npx playwright-core install chromium-headless-shell
+npm test
 ```
 
 The executable's icon comes from `rsrc_windows_amd64.syso`. If you change `assets/icon.png`, regenerate it with:
@@ -46,14 +60,28 @@ Everything stays on your machine, in `~/.gestos`: state (`state.json`), logs for
 
 ## Structure
 
-- `main.go`, `win.go`: WebView2 window, system tray and single instance
-- `bridge.go`, `shim.js`: bridge between the page and Windows (files, processes, notifications)
-- `drop.go`: real paths of dropped or pasted files
-- `indice.go`: local history index (SQLite with full-text search) used to relate tasks and projects
-- `sesiones.go`: browser sessions shared with the agents (local copy of the profile)
-- `lector/`, `pty/`: reading claude.ai artifacts through a hidden interactive Claude Code session
-- `web/index.html`: interface and orchestrator logic
-- `assets/icon.png`: icon (also the tray's fallback icon)
+`main.go` puts the pieces together. The Windows side is in `internal/`:
+
+- `ventana`: WebView2 window, single instance, system tray, icons, notifications and real paths of dropped files
+- `puente`: the methods the page can call. Its test compares them with `web/src/puente/contrato.ts`
+- `procesos`: commands and long-running processes
+- `archivos`: file operations
+- `indice`: local history index (SQLite with full-text search) used to relate tasks and projects
+- `navegador`: browser sessions shared with the agents (local copy of the profile)
+- `lector`, `pty`: reading claude.ai artifacts through a hidden interactive Claude Code session
+- `win32`, `errno`: helpers shared by the rest
+
+The interface is in `web/`: `index.html`, `css/` and `src/`. Each layer only imports the ones listed before it, which a test checks:
+
+- `src/base`: text, dates, Markdown and the event bus
+- `src/dominio`: types, state and rules, with no access to the page or the disk
+- `src/puente`: typed calls to Go. `src/shim.ts` is the script that connects them to the window
+- `src/servicios`: agents, queue, orchestrator, saving and history
+- `src/vista`: rendering and user events
+
+`tests/` has the interface tests. They run the page in a headless browser against a simulated bridge.
+
+`assets/icon.png` is the icon, also used as the tray's fallback.
 
 ## License
 

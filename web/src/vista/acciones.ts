@@ -1,0 +1,256 @@
+// Botones: el data-a de cada botón es el nombre de una función de A que recibe su data-id.
+import { uid } from '../base/texto.ts';
+import { escId } from '../dominio/escalaciones.ts';
+import { S } from '../dominio/estado.ts';
+import { encolar, proy, tarea } from '../dominio/tareas.ts';
+import { ejecutarPlan } from '../servicios/acciones.ts';
+import { detener, quitarTarea } from '../servicios/agentes.ts';
+import { abrirRuta, mostrarRuta } from '../servicios/archivos.ts';
+import { marcarHecha } from '../servicios/cierre.ts';
+import { permiso, responderEsc } from '../servicios/consultas.ts';
+import { cargarLog, guardar } from '../servicios/guardado.ts';
+import { orq, orquestar } from '../servicios/orquestador.ts';
+import { abrirLogin, loginListo, olvidarSesion } from '../servicios/sesiones.ts';
+import { aplicarTema, modalAjustes } from './ajustes.ts';
+import { pintarCita } from './chat.ts';
+import { cerrarDlg, modalCred, pedirHecha } from './dialogos.ts';
+import { $, irFinal, toast } from './dom.ts';
+import { ui, ventanaChat, type Filtro, type Solapa } from './ui.ts';
+import { chatAparte, chatVolver } from './ventana-chat.ts';
+
+type Accion = (id: string, b: HTMLElement) => unknown;
+/** Lo escrito en el motivo de un permiso (m) o en la respuesta de una consulta (r). */
+const campo = (k: 'm' | 'r', id: string) => document.getElementById(k + '-' + id) as HTMLInputElement | null;
+const motivoEn = (id: string) => campo('m', id)?.value.trim();
+const permisoDe = (id: string) => {
+  const x = escId(id);
+  return x?.tipo === 'permiso' ? x : undefined;
+};
+export const A = {
+  okSi: id => {
+    const o = (S.okOrq || []).find(x => x.id === id);
+    if (!o || o.estado !== 'abierta') return;
+    if (orq.ocupado) return toast('El Orquestador está pensando: aprobalo cuando termine.');
+    o.estado = 'aprobada';
+    orquestar('OK de la persona para: ' + o.que + (o.como ? '\n' + o.como : '') + '\nEjecutalo ahora.', { libre: true });
+  },
+  okNo: id => {
+    const o = (S.okOrq || []).find(x => x.id === id);
+    if (!o || o.estado !== 'abierta') return;
+    o.estado = 'rechazada';
+    (S.orqHist ||= []).push({ id: uid(), rol: 'vos', texto: 'Rechacé: ' + o.que, t: Date.now() });
+  },
+  citar: id => {
+    const m = (S.orqHist || []).find(x => x.id === id);
+    if (!m) return;
+    const sel = ui.seleccion && ui.seleccion.id === id ? ui.seleccion.txt : '';
+    ui.cita = { id, txt: (sel || String(m.texto || '')).replace(/\s+/g, ' ').trim().slice(0, 600), esc: m.esc || null };
+    ui.seleccion = null;
+    pintarCita();
+    setTimeout(() => $('#chm').focus(), 0);
+  },
+  sinCita: () => {
+    ui.cita = null;
+    pintarCita();
+  },
+  sacarCola: id => {
+    S.orqHist = (S.orqHist || []).filter(m => !(m.id === id && m.cola));
+  },
+  oqVer: () => {
+    ui.verOrq = !ui.verOrq;
+  },
+  verTraza: id => {
+    ui.trazas.has(id) ? ui.trazas.delete(id) : ui.trazas.add(id);
+  },
+  loginListo: id =>
+    loginListo(
+      (S.logins || []).find(l => l.id === id),
+      'me avisaste'
+    ),
+  loginAbrir: id => {
+    const L = (S.logins || []).find(l => l.id === id);
+    if (L && L.estado === 'abierta') abrirLogin(L);
+  },
+  resumen: () => {
+    ui.resumen = !ui.resumen;
+    ui.dwKey = '';
+  },
+  tabR: id => {
+    ui.solapa = id as Solapa;
+  },
+  notif: () => {
+    ui.notif = !ui.notif;
+    ui.sel = null;
+    ui.inKey = '';
+  },
+  abrir: id => {
+    if (ui.sel !== id) {
+      ui.filtro = 'todo';
+      ui.limite = 250;
+      ui.abajo = true;
+      ui.solapa = 'arch';
+    }
+    ui.sel = id;
+    ui.notif = false;
+    ui.quitarArm = null;
+    ui.dwKey = '';
+    const t = tarea(id);
+    if (t) cargarLog(t);
+    setTimeout(() => {
+      const m = $('#msg');
+      if (ui.sel === id && !m.disabled) m.focus();
+    }, 0);
+  },
+  cerrar: () => {
+    ui.resumen = false;
+    ui.sel = null;
+    ui.notif = false;
+    ui.inKey = '';
+  },
+  oqEjecutar: async id => {
+    const m = (S.orqHist || []).find(x => x.id === id);
+    if (m?.estado === 'propuesta') await ejecutarPlan(m);
+  },
+  chatAparte: () => {
+    if (ventanaChat()) chatVolver();
+    else chatAparte();
+  },
+  hechaIgual: () => {
+    const t = tarea(ui.cerrando);
+    cerrarDlg();
+    if (t) marcarHecha(t);
+  },
+  credencial: id => {
+    const t = tarea(id);
+    if (t) modalCred(t);
+  },
+  tema: id => {
+    S.config.tema = id as typeof S.config.tema;
+    aplicarTema();
+    guardar();
+    document.querySelectorAll<HTMLElement>('#dlg .tema').forEach(b => {
+      b.classList.toggle('on', b.dataset.id === id);
+      b.setAttribute('aria-checked', String(b.dataset.id === id));
+    });
+  },
+  irFinal: id => irFinal(id),
+  ajTab: id => {
+    const d = $('#dlg');
+    d.querySelectorAll<HTMLElement>('.ajt').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+    d.querySelectorAll<HTMLElement>('.ajs').forEach(x => x.classList.toggle('on', x.dataset.s === id));
+  },
+  copiarId: id => {
+    navigator.clipboard.writeText(id).then(
+      () => toast('UUID copiado: ' + id),
+      () => toast('No pude copiarlo: ' + id)
+    );
+  },
+  abrirArch: id => {
+    abrirRuta(id).catch(e => toast('No pude abrirlo: ' + e.message));
+  },
+  okTodo: () => {
+    const O = (S.okOrq || []).filter(o => o.estado === 'abierta'),
+      P = (S.orqHist || []).filter(m => m.estado === 'propuesta');
+    O.forEach(o => (o.estado = 'descartada'));
+    P.forEach(m => (m.estado = 'descartada'));
+    if (O.length) (S.orqHist ||= []).push({ id: uid(), rol: 'vos', texto: 'Descarté sin ejecutar: ' + O.map(o => o.que).join('; '), t: Date.now() });
+  },
+  oqDescartar: id => {
+    const m = (S.orqHist || []).find(x => x.id === id);
+    if (m?.estado === 'propuesta') m.estado = 'descartada';
+  },
+  fp: id => {
+    ui.proyecto = id || null;
+  },
+  filtro: id => {
+    ui.filtro = id as Filtro;
+    ui.limite = 250;
+  },
+  mas: () => {
+    ui.limite += 250;
+  },
+  copiar: id =>
+    navigator.clipboard.writeText(tarea(id)?.sesion || '').then(
+      () => toast('Id de sesión copiado.'),
+      () => toast('No pude copiar.')
+    ),
+  carpeta: id => {
+    const t = tarea(id);
+    if (t) abrirRuta(t.worktree || proy(t.proyectoId).path).catch(e => toast(e.message));
+  },
+  mostrar: f => mostrarRuta(f).catch(e => toast(e.message)),
+  ajustes: modalAjustes,
+  cerrarDlg,
+  opcion: (id, b) => {
+    const x = escId(id);
+    const el = campo('r', id);
+    if (x?.tipo === 'consulta' && el) el.value = x.opciones[Number(b.dataset.i)] || '';
+  },
+  iniciar: id => encolar(tarea(id)),
+  sacar: id => {
+    const t = tarea(id);
+    if (t) t.estado = t.sesion ? 'interrumpida' : 'nueva';
+  },
+  detener: id => {
+    detener(tarea(id));
+  },
+  reanudar: id => encolar(tarea(id)),
+  reanudarTodas: () => S.tareas.filter(t => t.estado === 'interrumpida').forEach(t => encolar(t)),
+  hecha: id => {
+    const t = tarea(id);
+    if (t) pedirHecha(t);
+  },
+  reabrir: id => {
+    const t = tarea(id);
+    if (t) t.estado = 'revisar';
+  },
+  olvidarCuenta: id => {
+    olvidarSesion(id);
+    toast('Sesión olvidada.');
+    cerrarDlg();
+  },
+  quitar: id => {
+    if (ui.quitarArm !== id) {
+      ui.quitarArm = id;
+      return;
+    }
+    quitarTarea(id);
+    ui.sel = null;
+    ui.quitarArm = null;
+  },
+  aprobar: id => permiso(permisoDe(id), true, motivoEn(id)),
+  rechazar: id => permiso(permisoDe(id), false, motivoEn(id)),
+  responder: id => {
+    const x = escId(id);
+    const s = campo('r', id)?.value.trim();
+    if (!s) return toast('Escribí la respuesta.');
+    if (x?.tipo === 'consulta') responderEsc(x, s, 'la persona');
+  },
+  reintentar: () => location.reload()
+} satisfies Record<string, Accion>;
+export type Boton = keyof typeof A;
+/** Los que no cambian el estado: después de ellos no se guarda ni se planifica. */
+export const LIBRES = new Set<Boton>([
+  'irFinal',
+  'tema',
+  'ajTab',
+  'chatAparte',
+  'abrirArch',
+  'abrir',
+  'cerrar',
+  'ajustes',
+  'cerrarDlg',
+  'opcion',
+  'filtro',
+  'mas',
+  'copiar',
+  'fp',
+  'notif',
+  'citar',
+  'sinCita',
+  'sacarCola',
+  'resumen',
+  'tabR',
+  'oqVer',
+  'verTraza'
+]);
