@@ -103,7 +103,7 @@ const botonesArch = (L: string[]) =>
   `<div class="bt">${L.map(r => `<button data-a="abrirArch" data-id="${esc(r)}" title="${esc(r)}">📄 ${esc(String(r).split(/[\\/]/).pop() || r)}</button>`).join('')}</div>`;
 /** Un pedido de OK pendiente, igual en el chat y en 🔔. */
 export const tarjetaOk = (o: PedidoOk, donde: string) =>
-  `<article class="ec"><b class="eh">ORQUESTADOR · fuera de esta máquina</b><div class="eq md">${md(o.que)}</div>${o.como ? `<pre class="cmd">${esc(o.como)}</pre>` : ''}<div class="bt"><button class="pri" data-a="okSi" data-id="${esc(o.id)}" title="Aprobar y ejecutar">✓ Aprobar</button><button data-a="okNo" data-id="${esc(o.id)}" title="Rechazar sin ejecutar">✕ Rechazar</button></div><p class="hint">${donde}</p></article>`;
+  `<article class="ec"><b class="eh">ORQUESTADOR · ${o.acciones ? 'antes de arrancar' : 'fuera de esta máquina'}</b><div class="eq md">${md(o.que)}</div>${o.como ? `<pre class="cmd">${esc(o.como)}</pre>` : ''}<div class="bt"><button class="pri" data-a="okSi" data-id="${esc(o.id)}" title="Aprobar y ejecutar">✓ Aprobar</button><button data-a="okNo" data-id="${esc(o.id)}" title="Rechazar sin ejecutar">✕ Rechazar</button></div><p class="hint">${donde}</p></article>`;
 const OK_TXT: Record<PedidoOk['estado'], string> = { abierta: '', aprobada: '✓ Aprobado', rechazada: '✕ Rechazado', descartada: 'Descartado', vencida: 'Venció sin tu OK' };
 function tarjetaDe(id: string) {
   const o = (S.okOrq || []).find(x => x.id === id);

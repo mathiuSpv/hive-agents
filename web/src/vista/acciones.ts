@@ -3,7 +3,7 @@ import { uid } from '../base/texto.ts';
 import { efimera } from '../dominio/efimeras.ts';
 import { escId } from '../dominio/escalaciones.ts';
 import { S } from '../dominio/estado.ts';
-import { encolar, proy, tarea } from '../dominio/tareas.ts';
+import { congelada, encolar, proy, tarea } from '../dominio/tareas.ts';
 import { ejecutarPlan } from '../servicios/acciones.ts';
 import { detener, quitarTarea } from '../servicios/agentes.ts';
 import { abrirRuta, mostrarRuta } from '../servicios/archivos.ts';
@@ -11,6 +11,7 @@ import { marcarHecha } from '../servicios/cierre.ts';
 import { permiso, responderEsc } from '../servicios/consultas.ts';
 import { detenerEfimera, finalizarEfimera, reintentarEfimera } from '../servicios/efimeras.ts';
 import { cargarLog, guardar } from '../servicios/guardado.ts';
+import { ahoraLoop, cortarLoop, pausarLoop, quitarPermisoLoop, reanudarLoop } from '../servicios/loops.ts';
 import { resolverOk } from '../servicios/orquestador.ts';
 import { abrirLogin, loginListo, olvidarSesion } from '../servicios/sesiones.ts';
 import { abrirTerminal } from '../servicios/terminal.ts';
@@ -34,6 +35,9 @@ const resolver = (id: string, aprobar: boolean) => {
     (S.okOrq || []).find(x => x.id === id),
     aprobar
   );
+  if (mal) toast(mal);
+};
+const avisarSi = (mal: string) => {
   if (mal) toast(mal);
 };
 export const A = {
@@ -91,7 +95,7 @@ export const A = {
       ui.filtro = 'todo';
       ui.limite = 250;
       ui.abajo = true;
-      ui.solapa = 'arch';
+      ui.solapa = tarea(id)?.loop ? 'loop' : 'arch';
     }
     ui.sel = id;
     ui.notif = false;
@@ -205,7 +209,7 @@ export const A = {
     detener(tarea(id));
   },
   reanudar: id => encolar(tarea(id)),
-  reanudarTodas: () => S.tareas.filter(t => t.estado === 'interrumpida').forEach(t => encolar(t)),
+  reanudarTodas: () => S.tareas.filter(t => t.estado === 'interrumpida' && !congelada(t)).forEach(t => encolar(t)),
   hecha: id => {
     const t = tarea(id);
     if (t) pedirHecha(t);
@@ -245,6 +249,19 @@ export const A = {
     ui.sel = null;
   },
   aprobar: id => permiso(permisoDe(id), true, motivoEn(id)),
+  aprobarTodas: id => permiso(permisoDe(id), true, '', 'vos', true),
+  loopPausar: id => avisarSi(pausarLoop(tarea(id))),
+  loopReanudar: id => avisarSi(reanudarLoop(tarea(id))),
+  loopAhora: id => avisarSi(ahoraLoop(tarea(id))),
+  loopCortar: id => {
+    if (ui.quitarArm !== 'loop:' + id) {
+      ui.quitarArm = 'loop:' + id;
+      return;
+    }
+    ui.quitarArm = null;
+    avisarSi(cortarLoop(tarea(id)));
+  },
+  loopQuitarPermiso: (id, b) => quitarPermisoLoop(tarea(id), Number(b.dataset.i)),
   rechazar: id => permiso(permisoDe(id), false, motivoEn(id)),
   responder: id => {
     const x = escId(id);

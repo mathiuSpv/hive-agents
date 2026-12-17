@@ -10,7 +10,8 @@ import { S } from '../dominio/estado.ts';
 import { descItem, regla } from '../dominio/eventos.ts';
 import { panelMods, usaPanel } from '../dominio/limites.ts';
 import { basePanel } from '../dominio/prompts.ts';
-import { aBandeja, agente, encolar, jefeDe, tarea } from '../dominio/tareas.ts';
+import { esComando, publica } from '../dominio/publicar.ts';
+import { aBandeja, agente, encolar, jefeDe, loopDe, tarea } from '../dominio/tareas.ts';
 import { avisar } from './avisos.ts';
 import { guardar } from './guardado.ts';
 import { votar } from './lectura.ts';
@@ -191,9 +192,20 @@ export function cerrarHuerfanas() {
       if (!t || t.estado === 'hecha') cerrarEsc(x, '(tarea cerrada)', 'sistema');
     }
 }
-export function permiso(x: Permiso | undefined, ok: boolean, motivo?: string, quien = 'vos') {
+/**
+ * Si se puede aprobar para todas las vueltas de su loop: solo comandos exactos que no publiquen. Uno con * no sirve, porque en la regla
+ * dejaría pasar otros.
+ */
+export const sirveParaTodas = (x: Escalacion): x is Permiso =>
+  x.tipo === 'permiso' && x.estado === 'abierta' && !!loopDe(tarea(x.tareaId)!) && x.items.every(i => esComando(i) && !!i.input.command && !i.input.command.includes('*') && !publica(i));
+/** El permiso vale para el turno que sigue o, en un loop, para la vuelta en curso. */
+export function permiso(x: Permiso | undefined, ok: boolean, motivo?: string, quien = 'vos', todas = false) {
   if (!x) return;
-  const t = tarea(x.tareaId);
+  const t = tarea(x.tareaId),
+    l = t && loopDe(t);
+  // Solo lo da la persona, con su botón.
+  if (todas && !(ok && quien === 'vos' && sirveParaTodas(x))) return;
+  if (todas && l) l.permisos = [...new Set([...(l.permisos || []), ...x.items.map(regla)])];
   cerrarEsc(x, ok ? 'aprobado' : 'rechazado', quien);
   if (!t) return;
   const yo = quien === 'vos';
@@ -202,13 +214,14 @@ export function permiso(x: Permiso | undefined, ok: boolean, motivo?: string, qu
     ok ? 'ok' : 'wt',
     (ok ? (yo ? 'Aprobaste' : 'El Orquestador aprobó') : yo ? 'Rechazaste' : 'El Orquestador rechazó') +
       ' el permiso' +
+      (todas ? ' para todas las vueltas' : '') +
       (!ok && motivo ? ': ' + motivo : '.')
   );
   const lista = x.items.map(descItem).join('\n');
   if (ok)
     encolar(
       t,
-      `${yo ? 'La persona' : 'El Orquestador'} aprobó estas acciones para este turno:\n${lista}\nEjecutalas ahora y seguí con la tarea.`,
+      `${yo ? 'La persona' : 'El Orquestador'} aprobó estas acciones para ${todas ? 'todas las vueltas del loop' : t.loop && l ? 'esta vuelta' : 'este turno'}:\n${lista}\nEjecutalas ahora y seguí con la tarea.`,
       x.items.map(regla)
     );
   else

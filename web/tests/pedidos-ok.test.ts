@@ -145,7 +145,7 @@ async function conPedido(...acciones: object[]) {
 }
 const estados = () => S.okOrq!.map(o => o.estado);
 /** Si el último turno puede usar comandos que salen de la máquina. */
-const libre = () => !d.procs.at(-1)!.args.includes('--disallowedTools');
+const libre = () => !d.procs.at(-1)!.args.includes('Bash(gh *)');
 
 test('"Ok leelos" aprueba el pedido y lo ejecuta igual que el botón', async () => {
   await conPedido(pedirOk('Leer los issues', 'gh issue list'));

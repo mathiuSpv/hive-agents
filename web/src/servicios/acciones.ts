@@ -12,10 +12,11 @@ import { distroEn, distros, entGeneral, entProy, leerEnt, nomEnt, sirve } from '
 import { S, rolesDe } from '../dominio/estado.ts';
 import { lecturaExterna } from '../dominio/externas.ts';
 import { permLocal } from '../dominio/eventos.ts';
+import { leerLoop, loopVivo, ritmoTxt } from '../dominio/loop.ts';
 import { buscarProy, encolar, escribirle, hijos, nombrar, sumarMensaje, tarea } from '../dominio/tareas.ts';
 import { D } from '../puente/escritorio.ts';
 import { detener } from './agentes.ts';
-import type { Escalacion, Mensaje, Modelo, Tarea } from '../dominio/tipos.ts';
+import type { AccionGuardada, Escalacion, Mensaje, Modelo, Tarea } from '../dominio/tipos.ts';
 import { sinManejar, type Recibida } from '../dominio/acciones.ts';
 import { abrirArchivos } from './archivos.ts';
 import { artifactParaChad, leerArtifacts } from './artifacts.ts';
@@ -26,11 +27,39 @@ import { crearEfimera, detenerEfimera, finalizarEfimera, reintentarEfimera } fro
 import { avisarFaltantes, cargarRoles, entornoPara } from './entornos.ts';
 import { entregarLecturas, leerExterna } from './externas.ts';
 import { guardar } from './guardado.ts';
+import { ahoraLoop, cortarLoop, limitesDe, pausarLoop, ponerLimites, reanudarLoop, subeLimites } from './loops.ts';
 import { loginListo, pedirLogin } from './sesiones.ts';
 
 const ES_SUYA = 'Eso lo contesta la persona: en un turno automático no se responde por ella.';
+const SOLO_PERSONA = 'Un loop solo se crea o se maneja a pedido de la persona, no en un turno automático.';
+/**
+ * Deja un pedido esperando el OK de la persona, en el mensaje m. Con acciones, aprobarlo ejecuta justo esas; si no, abre un turno del
+ * Orquestador con lo que dice como.
+ */
+function pedirOk(m: Mensaje, que: string, como: string, acciones?: AccionGuardada[]) {
+  const nq = (v: unknown) =>
+      String(v || '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim(),
+    ya = (S.okOrq || []).find(o => o.estado === 'abierta' && !o.acciones === !acciones && nq(o.que) === nq(que));
+  if (ya) {
+    ya.como = como || ya.como || '';
+    if (acciones) ya.acciones = acciones;
+    ya.t = Date.now();
+    (m.oks ||= []).push(ya.id);
+    return false;
+  }
+  const o = { id: uid(), que, como, ...(acciones && { acciones }), estado: 'abierta' as const, t: Date.now() };
+  (S.okOrq ||= []).push(o);
+  (m.oks ||= []).push(o.id);
+  avisar('El Orquestador pide tu OK: ' + que);
+  return true;
+}
+/** Esa acción no hace nada todavía: solo pregunta. */
+export const soloPideOk = (a: AccionGuardada & { loop?: unknown }) => a.tipo === 'crear_tarea' && !!a.loop;
 /** Devuelve 'ok' o el motivo por el que no se pudo, para mostrarlo en el chat. */
-async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], persona: boolean): Promise<string> {
+async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], persona: boolean, aprobado: boolean): Promise<string> {
   const t = 'tarea' in a && a.tarea ? tarea(a.tarea) : null,
     e = 'tarea' in a && !t ? efimera(a.tarea) : undefined,
     ajena = (x: Escalacion) => !persona && x.nivel !== 'chad';
@@ -53,23 +82,7 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
     case 'pedir_ok': {
       const que = String(a.que || '').trim();
       if (!que) return 'Falta qué hacer.';
-      const nq = (v: unknown) =>
-          String(v || '')
-            .toLowerCase()
-            .replace(/\s+/g, ' ')
-            .trim(),
-        ya = (S.okOrq || []).find(o => o.estado === 'abierta' && nq(o.que) === nq(que));
-      if (ya) {
-        ya.como = String(a.como || ya.como || '');
-        ya.t = Date.now();
-        (m.oks ||= []).push(ya.id);
-        return 'ok (ya estaba pedido; sigue esperando el OK de la persona)';
-      }
-      const o = { id: uid(), que, como: String(a.como || ''), estado: 'abierta' as const, t: Date.now() };
-      (S.okOrq || (S.okOrq = [])).push(o);
-      (m.oks ||= []).push(o.id);
-      avisar('El Orquestador pide tu OK: ' + que);
-      return 'ok';
+      return pedirOk(m, que, String(a.como || '')) ? 'ok' : 'ok (ya estaba pedido; sigue esperando el OK de la persona)';
     }
     case 'leer_externo': {
       const p = a.proyecto ? buscarProy(a.proyecto) : undefined;
@@ -112,10 +125,27 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
     case 'crear_tarea': {
       const p = buscarProy(a.proyecto);
       if (!p) return 'No existe ese proyecto.';
-      const titulo = String(a.titulo || '').trim();
+      const titulo = String(a.titulo || '').replace(/\s+/g, ' ').trim();
       if (!titulo) return 'Falta el título.';
       const ticket = String(a.ticket || '').replace(/\D/g, '');
       const now = Date.now();
+      const rol = rolesDe(entProy(p)).some(r => r.n === a.rol) ? (a.rol as string) : 'general',
+        modelo = MOD.includes(a.modelo as Modelo) ? (a.modelo as Modelo) : '';
+      const loop = a.loop ? leerLoop(a.loop) : undefined;
+      if (typeof loop === 'string') return 'No creé el loop. ' + loop;
+      if (loop && !persona) return SOLO_PERSONA;
+      if (loop && !aprobado) {
+        const como = [
+          ['Condición', loop.hasta],
+          ['Ritmo', ritmoTxt(loop)],
+          ['Máximo', loop.max === 1 ? '1 vuelta' : loop.max + ' vueltas'],
+          ['Modelo', modelo || S.config.mEmp],
+          ['Agente', rol + (a.worktree && ticket ? ', en su propio worktree' : '')],
+          ['Pedido', String(a.detalle || '-')]
+        ];
+        pedirOk(m, `Crear el loop “${titulo}” en ${p.nombre}`, como.map(([k, v]) => `${k}: ${v}`).join('\n'), [{ ...a, proyecto: p.id, titulo, rol, modelo: modelo || S.config.mEmp } as AccionGuardada]);
+        return 'ok';
+      }
       S.tareas.push({
         id: uid(),
         nombre: nombrar(),
@@ -123,22 +153,38 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
         titulo,
         detalle: String(a.detalle || ''),
         proyectoId: p.id,
-        rol: rolesDe(entProy(p)).some(r => r.n === a.rol) ? (a.rol as string) : 'general',
+        rol,
         ticket,
         usarWt: !!a.worktree && !!ticket,
-        modelo: MOD.includes(a.modelo as Modelo) ? (a.modelo as Modelo) : '',
+        modelo,
         prio: esPrio(a.prioridad) ? a.prioridad : 'normal',
-        estado: a.iniciar ? 'encola' : 'nueva',
+        estado: a.iniciar || loop ? 'encola' : 'nueva',
         creada: now,
         act: now,
         colaT: now,
-        origen: 'orquestador'
+        origen: 'orquestador',
+        ...(loop && { loop })
       });
       return a.worktree && !ticket ? 'Creada sin worktree: falta el ticket.' : 'ok';
+    }
+    case 'loop': {
+      if (!t) return 'No existe la tarea.';
+      if (!persona) return SOLO_PERSONA;
+      const hacer = { pausar: pausarLoop, reanudar: reanudarLoop, cortar: cortarLoop, ahora: ahoraLoop }[String(a.hacer)];
+      if (hacer) return hacer(t) || 'ok';
+      if (a.hacer !== 'limites') return 'No sé qué hacer con el loop: pausar, reanudar, cortar, ahora o limites.';
+      const x = limitesDe(t, a);
+      if (typeof x === 'string') return x;
+      const l = loopVivo(t)!;
+      if (aprobado || !subeLimites(l, x)) return ponerLimites(t, x) || 'ok';
+      const de = (o: typeof x) => [o.max && `${o.max} vueltas como máximo`, o.cadaMin && `una cada ${o.cadaMin} min`].filter(Boolean).join(', ');
+      pedirOk(m, `Subir los límites del loop “${t.titulo}”`, `Ahora: ${de(l)}\nQueda: ${de({ ...l, ...x })}\nVa por la vuelta ${l.vuelta}. Condición: ${l.hasta}`, [a]);
+      return 'ok';
     }
     case 'iniciar':
       if (e) return reintentarEfimera(e) ? 'ok' : 'Esa Ephemeral task no está para reintentar.';
       if (!t) return 'No existe la tarea.';
+      if (loopVivo(t)) return 'Es un loop: usá la acción loop con reanudar o ahora.';
       // Un mensaje del mismo plan pudo ponerla en la cola antes.
       if (t.estado === 'encola') return 'ok';
       // Sin sesión y esperando: se cerró la app mientras leía un artifact.
@@ -153,17 +199,20 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
       const texto = String(a.texto || '').trim();
       if (!texto) return 'Falta el texto.';
       if (t.estado === 'curso') return 'Está trabajando: probá cuando termine el turno.';
-      if (!t.sesion && ['revisar', 'hecha'].includes(t.estado)) return 'La tarea nunca arrancó y ya no está para iniciar.';
+      // Un loop que se cortó antes de que su primera vuelta empezara arranca con esto, como tarea común.
+      if (!t.sesion && (t.estado === 'hecha' || (t.estado === 'revisar' && !t.loop))) return 'La tarea nunca arrancó y ya no está para iniciar.';
       const x = escDe(t.id);
       if (x && ajena(x)) return ES_SUYA;
       if (x) cerrarEsc(x, texto, 'vos');
-      if (t.sesion && t.estado !== 'encola') escribirle(t, texto);
+      if ((t.sesion || t.loop) && t.estado !== 'encola') escribirle(t, texto);
       else sumarMensaje(t, texto);
       return 'ok';
     }
     case 'hecha': {
       if (e) return 'Es una Ephemeral task: se cierra con finalizar_ephemeral.';
       if (!t) return 'No existe la tarea.';
+      // Lo que falta en git no se puede hacer adentro: push y PR están bloqueados.
+      if (loopVivo(t)) return 'Es un loop en marcha: cortalo primero.';
       if (!a.forzar) {
         const f = await cerrar(t);
         if (!f) return 'ok';
@@ -258,14 +307,17 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
       return 'Acción desconocida.';
   }
 }
-/** persona: el plan sale de un mensaje de la persona o ella lo confirmó. Si no, pudo influirlo algo leído de afuera o de un agente. */
-export async function ejecutarPlan(m: Mensaje, persona: boolean) {
+/**
+ * persona: el plan sale de un mensaje de la persona o ella lo confirmó. Si no, pudo influirlo algo leído de afuera o de un agente.
+ * aprobado: son las acciones guardadas en un pedido de OK, que ya aprobó.
+ */
+export async function ejecutarPlan(m: Mensaje, persona: boolean, aprobado = false) {
   m.estado = 'ejecutando';
   const r = [],
     lecturas: Promise<string>[] = [];
   for (const a of m.acciones || []) {
     try {
-      r.push(await ejecutar(a as Recibida, m, lecturas, persona));
+      r.push(await ejecutar(a as Recibida, m, lecturas, persona, aprobado));
     } catch (e) {
       r.push((e as Error).message);
     }

@@ -12,9 +12,11 @@ import { distroEn, entDe, lugarDe, lugarProy } from '../dominio/entornos.ts';
 import { S, permBase, procs, rolesDe } from '../dominio/estado.ts';
 import { descItem, entradas, resTool } from '../dominio/eventos.ts';
 import { usaComite } from '../dominio/limites.ts';
-import { SIG_EMP, notaEquipo, notaSes, promptTarea, sisEmp } from '../dominio/prompts.ts';
-import { aBandeja, agente, cancelarPermisos, devolver, equipoDe, crearHijo, entregar, hijos, jefeDe, linaje, porNombre, proy, tarea } from '../dominio/tareas.ts';
-import { args, liberarSesion, SESION_GRACIA } from '../puente/claude.ts';
+import { abrirTurno, aPrevia, cancelar, enVuelta, loopVivo, pausar, recibido } from '../dominio/loop.ts';
+import { SIG_EMP, notaEquipo, notaLoop, notaSes, notaVuelta, promptTarea, sisEmp } from '../dominio/prompts.ts';
+import { publica, reglasPublicar } from '../dominio/publicar.ts';
+import { aBandeja, agente, cancelarPermisos, devolver, equipoDe, crearHijo, entregar, equipoActual, hijos, jefeDe, linaje, loopDe, porNombre, proy, tarea } from '../dominio/tareas.ts';
+import { args, esNativa, liberarSesion, SESION_GRACIA } from '../puente/claude.ts';
 import { nuevoWorktree } from '../puente/git.ts';
 import { avisarFaltantes, finDeSesion, resolverDudoso } from './entornos.ts';
 import type { Evento } from '../base/eventos.ts';
@@ -31,6 +33,7 @@ import { guardar, guardarPendiente, marca, push } from './guardado.ts';
 import { notaRelacionadas } from './historial.ts';
 import { mcpEmp } from './mcp.ts';
 import { limpiarPw, pedirLogin, prepSesiones } from './sesiones.ts';
+import { cerrarVuelta, quedaPendiente } from './vueltas.ts';
 
 /** Lo que se va juntando mientras un agente trabaja. */
 interface Turno extends Contexto {
@@ -113,6 +116,7 @@ export async function iniciar(t: Tarea) {
     if (t.estado === 'encola') {
       t.estado = 'interrumpida';
       t.error = 'No pude mirar en la sesión de Claude si le había llegado lo último que se le mandó: ' + falla;
+      pausar(t, 'No pude arrancar la vuelta.');
     }
     guardar();
     emitir('todo');
@@ -121,7 +125,9 @@ export async function iniciar(t: Tarea) {
   }
   const { mensaje, detalle } = t;
   const p = proy(t.proyectoId);
-  const nueva = !t.sesion,
+  // Cada vuelta de un loop empieza en una sesión nueva. La de la anterior queda en la tarea hasta que arranca.
+  const l = loopVivo(t),
+    nueva = !t.sesion || (!!l && !enVuelta(l)),
     ent = (t.entorno = entDe(t));
   avisarFaltantes(ent);
   await liberarSesion(t.sesion);
@@ -131,6 +137,7 @@ export async function iniciar(t: Tarea) {
     procs.delete(t.id);
     t.estado = 'interrumpida';
     t.error = 'No pude crear el worktree: ' + (e as Error).message;
+    pausar(t, 'No pude arrancar la vuelta.');
     guardar();
     emitir('todo');
     return;
@@ -139,16 +146,16 @@ export async function iniciar(t: Tarea) {
   const ses = await prepSesiones(t, ent).catch(() => []);
   const sm = ses.find(x => x.slug === t.cuenta) || ses.find(x => x.slug === S.config.cuentaDef) || ses[0];
   const mcp = await mcpEmp(p, ent, t, sm).catch(() => null);
-  const pedidoVis = nueva ? promptTarea(t, p) : mensaje || 'Seguí con la tarea donde quedaste.',
+  const pedidoVis = nueva ? promptTarea(t, p) + (l ? notaLoop(l, mensaje) : '') : mensaje || 'Seguí con la tarea donde quedaste.',
     prompt = pedidoVis + notaSes(ses, sm),
     rel = nueva ? await notaRelacionadas(t, equipoDe(t)) : '';
   const dirs = await dirsAdjuntos(prompt, lugarDe(t));
-  const sesion = t.sesion || uid(),
-    texto = prompt + rel + notaEquipo(t) + '\n\n' + SIG_EMP,
+  const sesion = nueva ? uid() : t.sesion!,
+    texto = prompt + rel + notaEquipo(t) + '\n\n' + (l ? notaVuelta() : SIG_EMP),
     // Sin poder medirla no se va a reconocer nada: en la duda se repite, no se pierde.
-    desde = await finDeSesion(t).catch(() => Number.MAX_SAFE_INTEGER);
+    desde = nueva ? 0 : await finDeSesion(t).catch(() => Number.MAX_SAFE_INTEGER);
   // Queda en el disco antes de mandarlo: si la app se corta, al volver se sabe qué buscar y en qué sesión.
-  t.sinLeer = { nueva, mensaje, permisosTurno: t.permisosTurno, novedades: t.novedades, buscar: { sesion, texto, desde }, largo: detalle.length };
+  t.sinLeer = { nueva, mensaje, permisosTurno: t.permisosTurno, novedades: t.novedades, buscar: { sesion, texto, desde }, largo: detalle.length, ...(l?.escrito && { escrito: l.escrito }) };
   guardar();
   await guardarPendiente();
   // Mientras preparaba pudieron quitarla, sacarla de la cola, detenerla o sumarle un mensaje.
@@ -163,7 +170,9 @@ export async function iniciar(t: Tarea) {
   t.sesion = sesion;
   marca(t, 'yo', pedidoVis);
   feed(t, 'on', nueva ? 'Empezó a trabajar.' : mensaje ? 'Retomó con tu mensaje.' : 'Retomó la tarea.');
-  const permisos = [...permBase(), ...(t.permisosTurno || [])];
+  const delTurno = t.permisosTurno || [],
+    deLoop = l ? abrirTurno(l, delTurno) : loopDe(t)?.permisos || [];
+  const permisos = [...new Set([...permBase(), ...delTurno, ...deLoop])];
   t.permisosTurno = [];
   delete t.novedades;
   t.mensaje = null;
@@ -187,6 +196,7 @@ export async function iniciar(t: Tarea) {
           nombre: `${t.nombre ? t.nombre + ': ' : ''}${t.ticket ? '#' + t.ticket + ' ' : ''}${t.titulo}`.slice(0, 60),
           modo: S.config.modo,
           permisos,
+          denegar: loopDe(t) ? reglasPublicar(ent) : null,
           mcp,
           dirs
         }),
@@ -239,7 +249,9 @@ function evEmp(t: Tarea, o: Evento, ctx: Turno) {
   if (o.type === 'system' && o.subtype === 'permission_denied') {
     const b = ctx.tools[o.tool_use_id!];
     const it: Item = { tool: o.tool_name!, input: b?.input || {} };
-    if (!ctx.den.some(d => descItem(d) === descItem(it))) ctx.den.push(it);
+    // Estas no se pueden aprobar: preguntarlas no serviría. El agente ya recibió que están bloqueadas.
+    if (loopDe(t) && publica(it)) feed(t, 'al', 'HiveAgents lo bloqueó, en un loop no se publica: ' + descItem(it));
+    else if (!esNativa(it.tool, it.input) && !ctx.den.some(d => descItem(d) === descItem(it))) ctx.den.push(it);
   }
   if (isRes(o)) {
     ctx.final = o.result ?? '';
@@ -255,8 +267,16 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
     return;
   }
   clearTimeout(ctx.leido);
+  // Si además la detuvieron a mano, manda eso.
+  if ((t.loop || t._cerrar) && t._det) delete t._trabada;
+  const l = loopVivo(t),
+    // Una vuelta que falla se cierra: lo que le habían escrito va en la que sigue, en una sesión nueva.
+    fallo = !l || t._det ? '' : t._trabada ? 'HiveAgents la frenó: ' + t._trabada : ctx.den.length ? '' : ctx.final == null || ctx.err ? errorDe(ctx, r) : '';
   // Si contestó y cerró el turno, aunque sea con un error, lo recibió.
-  if (ctx.final == null || (ctx.err && !ctx.leido)) {
+  const empezo = !t.sinLeer?.nueva || !!ctx.leido;
+  if (!t.sinLeer || (ctx.final != null && (!ctx.err || ctx.leido))) {
+    if (l) recibido(l);
+  } else if (!fallo) {
     devolver(t);
     resolverDudoso(t);
   }
@@ -264,7 +284,12 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
   if (t._det) cancelarPermisos(t);
   t.act = Date.now();
   t.turnos = (t.turnos || 0) + 1;
-  if (t._trabada) {
+  if (fallo) {
+    delete t._trabada;
+    marca(t, 'sis', fallo);
+    feed(t, 'al', fallo);
+    cerrarVuelta(t, { falla: fallo, empezo });
+  } else if (t._trabada) {
     const m = t._trabada;
     delete t._trabada;
     delete t._det;
@@ -278,16 +303,26 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
     if (j) aBandeja(j, 'fin', `${agente(t)} quedó frenada por HiveAgents: ${m}`);
   } else if (t._det) {
     delete t._det;
-    t.estado = 'interrumpida';
-    marca(t, 'sis', 'Detenida por vos.');
-    feed(t, 'wt', 'Detenida por vos.');
+    t.estado = t._cerrar ? 'hecha' : t._cortado ? 'revisar' : 'interrumpida';
+    if (t._cortado) {
+      t.mensaje = null;
+      delete t.novedades;
+    }
+    delete t._cortado;
+    aPrevia(t);
+    cancelar(t);
+    const q = t._cerrar ? 'Cortada: terminó la vuelta.' : 'Detenida por vos.';
+    delete t._cerrar;
+    marca(t, 'sis', q);
+    feed(t, 'wt', q);
+    pausar(t, 'La detuviste.');
   } else if (ctx.den.length) {
     t.estado = 'esperando';
     nuevaEsc<Permiso>(t, { tipo: 'permiso', nivel: 'vos', items: ctx.den, texto: ctx.final || '' });
     feed(t, 'al', 'Pide permiso para: ' + ctx.den.map(descItem).join('; '));
   } else if (ctx.final == null || ctx.err) {
     t.estado = 'interrumpida';
-    t.error = (ctx.err && ctx.final) || (r.err || '').trim().slice(-400) || `El proceso terminó con código ${r.code}.`;
+    t.error = errorDe(ctx, r);
     feed(t, 'al', 'Se cortó: ' + t.error);
     const j = jefeDe(t);
     if (j) aBandeja(j, 'fin', `${agente(t)} se cortó ("${t.titulo}"): ${t.error}`);
@@ -312,13 +347,13 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
     for (const b of bloques(fin, 'equipo')) {
       if (linaje(t).length < 2) for (const h of (Array.isArray(b.sumar) ? b.sumar : []).slice(0, 8)) if (crearHijo(t, h)) nuevos++;
       for (const mm of Array.isArray(b.mensajes) ? b.mensajes : []) {
-        const h = porNombre(hijos(t), mm.a);
+        const h = porNombre(equipoActual(t), mm.a);
         if (!h || !mm.texto || h.estado === 'hecha') continue;
         const tx = 'Mensaje de ' + (t.nombre || 'tu responsable') + ':\n' + mm.texto;
         entregar(h, tx);
       }
       for (const n of Array.isArray(b.cerrar) ? b.cerrar : []) {
-        const h = porNombre(hijos(t), n);
+        const h = porNombre(equipoActual(t), n);
         if (h && !procs.has(h.id) && h.estado !== 'encola') {
           h.estado = 'hecha';
           h.act = Date.now();
@@ -352,6 +387,10 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
     } else if (activos) {
       t.estado = 'esperando';
       feed(t, 'wt', nuevos ? `Armó su equipo (${nuevos} más); espera resultados.` : 'Espera a su equipo.');
+    } else if (l) {
+      // Con algo sin resolver o sin leer, la vuelta sigue.
+      if (quedaPendiente(t)) t.estado = 'esperando';
+      else cerrarVuelta(t, { texto: fin });
     } else if (!j && usaComite(t)) {
       t.final = sinBloques(fin).slice(0, 3000);
       feed(t, 'ok', sinBloques(fin) || 'Terminó su turno.');
@@ -386,11 +425,15 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
   emitir('todo');
   emitir('planificar');
 }
+const errorDe = (ctx: Turno, r: FinClaude) =>
+  (ctx.err && ctx.final) || (r.err || '').trim().slice(-400) || `El proceso terminó con código ${r.code}.`;
 export function detener(t?: Tarea | null) {
   if (!t) return false;
   const c = procs.get(t.id);
-  if (c === null && t.estado === 'encola') {
+  if ((c === null || (!c && loopVivo(t))) && t.estado === 'encola') {
     t.estado = 'interrumpida';
+    cancelar(t);
+    pausar(t, 'La detuviste.');
     marca(t, 'sis', 'Detenida por vos.');
     feed(t, 'wt', 'Detenida por vos.');
     guardar();

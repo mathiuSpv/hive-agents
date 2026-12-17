@@ -14,7 +14,9 @@ type Accion =
       iniciar?: boolean;
       prioridad?: Prioridad;
       nombre?: string;
+      loop?: PedidoLoop;
     }
+  | { tipo: 'loop'; tarea: string; hacer: 'pausar' | 'reanudar' | 'cortar' | 'ahora' | 'limites'; max_vueltas?: number; cada_min?: number }
   | { tipo: 'ephemeral'; proyecto?: string; pedido: string; modelo?: Modelo | '' }
   | { tipo: 'leer_ephemeral'; tarea: string }
   | { tipo: 'finalizar_ephemeral'; tarea: string }
@@ -36,6 +38,12 @@ type Accion =
   | { tipo: 'leer_externo'; comando: string; proyecto?: string }
   | { tipo: 'agregar_proyecto'; carpeta: string; nombre: string; entorno?: string }
   | { tipo: 'quitar_proyecto'; proyecto: string };
+interface PedidoLoop {
+  hasta: string;
+  ritmo: 'seguido' | 'intervalo';
+  cada_min?: number;
+  max_vueltas: number;
+}
 export type TipoAccion = Accion['tipo'];
 
 /** Lo que llega del modelo: se conoce el tipo de acción, pero cada campo hay que convertirlo o validarlo al usarlo. */
@@ -55,6 +63,7 @@ export interface Bloques {
   abrir: { rutas?: unknown; ruta?: unknown };
   siguiente: { texto?: unknown };
   voto: { opcion?: unknown; respuesta?: unknown; motivo?: unknown; aprueba?: unknown };
+  vuelta: { cumplido?: unknown; avance?: unknown; evidencia?: unknown; notas?: unknown };
   veredicto: { aprueba?: unknown; severidad?: unknown; hallazgos?: unknown };
 }
 export interface PedidoLogin {

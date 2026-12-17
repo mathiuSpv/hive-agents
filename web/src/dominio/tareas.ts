@@ -5,6 +5,7 @@ import { feed } from './chat.ts';
 import { MOD } from './constantes.ts';
 import { S, home, procs, vivos } from './estado.ts';
 import { cat } from './eventos.ts';
+import { abrirTurno, anotar, detenido, loopVivo, pausar, recibido, sacar } from './loop.ts';
 import type { PedidoEquipo } from './acciones.ts';
 import type { Aviso, Envio, Modelo, Proyecto, Tarea } from './tipos.ts';
 
@@ -60,6 +61,7 @@ export function nombrar() {
 }
 export const agente = (t: Tarea) => (t.nombre ? t.nombre + ' · ' : '') + (t.rol || 'general');
 export const hijos = (t: Tarea) => S.tareas.filter(h => h.jefeId === t.id);
+export const descendientes = (t: Tarea): Tarea[] => hijos(t).flatMap(h => [h, ...descendientes(h)]);
 export const jefeDe = (t?: Tarea | null) => (t?.jefeId ? tarea(t.jefeId) : null);
 export function linaje(t: Tarea) {
   const L: Tarea[] = [];
@@ -71,11 +73,17 @@ export function linaje(t: Tarea) {
   }
   return L;
 }
+/** Su equipo de ahora. Cada vuelta de un loop arma el suyo: el de las anteriores ya se cerró. */
+export const equipoActual = (j: Tarea) => hijos(j).filter(h => !j.loop || h.estado !== 'hecha');
 export function equipoDe(t: Tarea) {
   const j = jefeDe(t),
-    lid = j || (hijos(t).length ? t : null);
-  return lid ? [lid, ...hijos(lid)] : [];
+    lid = j || (equipoActual(t).length ? t : null);
+  return lid ? [lid, ...equipoActual(lid)] : [];
 }
+/** El loop en el que trabaja: el suyo o el de su responsable. */
+export const loopDe = (t: Tarea) => [t, ...linaje(t)].map(loopVivo).find(l => !!l);
+/** Su loop está quieto hasta que lo reanuden: ni ella ni su equipo arrancan. */
+export const congelada = (t: Tarea) => [t, ...linaje(t)].some(detenido);
 export function aBandeja(j: Tarea, k: Aviso['k'], s: string, permisos?: string[]) {
   (j.bandeja || (j.bandeja = [])).push({ k, s, t: Date.now(), ...(permisos && { permisos }) });
 }
@@ -83,6 +91,7 @@ const sinPermisos = (L: Aviso[]) => L.filter(b => !b.permisos);
 /** Lo aprobado que todavía no se usó deja de valer, junto con el aviso que lo anuncia. */
 export function cancelarPermisos(t: Tarea) {
   if (t.permisosTurno?.length) t.permisosTurno = [];
+  if (t.loop) delete t.loop.deVuelta;
   if (t.bandeja) t.bandeja = sinPermisos(t.bandeja);
 }
 /** Lo que se aprobó durante un turno que se cortó va en el que sigue: si no, el agente lo volvería a pedir. */
@@ -93,15 +102,18 @@ export function sumarAprobados(t: Tarea) {
   t.mensaje = [t.mensaje || 'Seguí con la tarea donde quedaste.', ...L.map(b => b.s)].join('\n\n');
   t.permisosTurno = [...(t.permisosTurno || []), ...L.flatMap(b => b.permisos!)];
 }
-/** La detuvieron o la sacaron de la cola: las fallas dejan error. */
-const cancelada = (t: Tarea) => t.estado === 'interrumpida' && !t.error;
+/** La detuvieron o la sacaron de la cola: las fallas dejan error. Un loop también queda quieto entre vueltas o al reabrir, y ahí nadie canceló nada. */
+const cancelada = (t: Tarea) => {
+  const l = loopVivo(t);
+  return t.estado === 'interrumpida' && !t.error && (!l || !!l.cancelado);
+};
 /** Un aviso automático. Si está trabajando lo recibe al terminar el turno; si no, sigue ahora con ese mensaje, salvo que arrastre algo que se canceló. */
 export function entregar(t: Tarea, msg: string) {
   if (procs.has(t.id) || ['curso', 'encola'].includes(t.estado) || (cancelada(t) && (t.mensaje || t.permisosTurno?.length))) aBandeja(t, 'msg', msg);
   else encolar(t, msg);
 }
 export function crearHijo(j: Tarea, h: PedidoEquipo | null | undefined) {
-  if (!h || hijos(j).length >= 12) return null;
+  if (!h || equipoActual(j).length >= 12) return null;
   const now = Date.now();
   const pide = String(h.nombre || '').trim();
   const t: Tarea = {
@@ -143,22 +155,27 @@ export const porNombre = (L: Tarea[], n: unknown) => {
   return L.find(h => (h.nombre || '').toLowerCase() === q) || L.find(h => (h.alias || '').toLowerCase() === q);
 };
 const AGREGADO = 'Agregado antes de arrancar:\n\n';
-/** Deja el mensaje para el próximo turno, después de los que ya esperaban. Sin sesión, ese turno es el pedido inicial: va al detalle. */
-export function sumarMensaje(t: Tarea, msg: string) {
-  if (t.sesion) t.mensaje = t.mensaje ? t.mensaje + '\n\n' + msg : msg;
-  else t.detalle = (t.detalle ? t.detalle + '\n\n' : '') + AGREGADO + msg;
+/** Deja el mensaje para el próximo turno, después de los que ya esperaban. Sin sesión, ese turno es el pedido inicial: va al detalle. El de un loop que ya arrancó no se toca: lo reciben todas las vueltas. escrito: la parte que no es un aviso automático. */
+export function sumarMensaje(t: Tarea, msg: string, escrito = msg) {
+  const l = loopVivo(t);
+  if (t.sesion || l?.vuelta) {
+    t.mensaje = t.mensaje ? t.mensaje + '\n\n' + msg : msg;
+    if (l && escrito) anotar(l, escrito);
+  } else t.detalle = (t.detalle ? t.detalle + '\n\n' : '') + AGREGADO + msg;
   t.act = Date.now();
 }
-/** permisos: los que anuncia el mensaje. Viajan con él, así valen en ese turno y en ningún otro. */
-export function encolar(t: Tarea | null | undefined, msg?: string, permisos?: string[]) {
+/** permisos: los que anuncia el mensaje. Viajan con él, así valen en ese turno y en ningún otro. escrito: como en sumarMensaje. */
+export function encolar(t: Tarea | null | undefined, msg?: string, permisos?: string[], escrito = permisos ? '' : msg) {
   if (!t) return;
   // Con el proceso vivo, al terminar el turno se pisaría el estado y el mensaje no saldría nunca.
   if (procs.get(t.id)) {
     if (msg) aBandeja(t, 'msg', msg, permisos);
     return;
   }
-  if (msg) sumarMensaje(t, msg);
+  if (msg) sumarMensaje(t, msg, escrito);
   if (permisos) t.permisosTurno = [...(t.permisosTurno || []), ...permisos];
+  // Un loop quieto lo guarda para cuando lo reanuden.
+  if (detenido(t)) return;
   t.estado = 'encola';
   t.colaT = Date.now();
   t.error = null;
@@ -167,8 +184,14 @@ export function encolar(t: Tarea | null | undefined, msg?: string, permisos?: st
 /** Un mensaje de la persona o del Orquestador. Reemplaza lo que se canceló. Lo aprobado antes ya no vale: puede ser "mejor no". */
 export function escribirle(t: Tarea, msg: string) {
   cancelarPermisos(t);
+  const l = loopVivo(t);
   if (cancelada(t)) {
-    t.mensaje = null;
+    // En un loop, lo que llegó después de detenerlo no se canceló.
+    t.mensaje = (l && sacar(t.mensaje, l.cancelado!.mensaje)) || null;
+    if (l) {
+      l.escrito = sacar(l.escrito, l.cancelado!.escrito);
+      delete l.cancelado;
+    }
     t.cierre = false;
     // Las novedades del equipo no las canceló nadie: le llegan después.
     if (t.novedades) t.bandeja = [...sinPermisos(t.novedades), ...(t.bandeja || [])];
@@ -185,17 +208,25 @@ export function devolver(t: Tarea) {
   delete t.sinLeer;
   if (x.buscar) t.dudoso = x;
   if (x.nueva) t.sesion = null;
-  else t.mensaje = x.mensaje;
+  // En un loop, lo que escribió la persona va aparte del pedido también en el primer turno de la vuelta.
+  if (!x.nueva || loopVivo(t)?.vuelta) t.mensaje = x.mensaje;
   if (x.novedades) t.novedades = x.novedades;
   t.permisosTurno = x.permisosTurno || [];
   return true;
 }
 /** Lo que estaba en duda sí había llegado: se sigue en esa sesión, y queda por mandar solo lo que se sumó después. */
 export function yaLlego(t: Tarea, x: Envio) {
+  const l = loopVivo(t),
+    sigue = sacar(t.mensaje, x.mensaje);
   if (x.nueva) {
     t.sesion = x.buscar!.sesion;
-    t.mensaje = t.detalle.slice(x.largo).replaceAll(AGREGADO, '').trim() || null;
-  } else if (x.mensaje && t.mensaje?.startsWith(x.mensaje)) t.mensaje = t.mensaje.slice(x.mensaje.length).trim() || null;
+    t.mensaje = [t.detalle.slice(x.largo).replaceAll(AGREGADO, '').trim(), t.loop && sigue].filter(Boolean).join('\n\n') || null;
+    if (l) abrirTurno(l, []);
+  } else t.mensaje = sigue || null;
+  if (l) {
+    recibido(l, x.escrito || '');
+    delete l.cancelado;
+  }
   if (!x.novedades) return;
   delete t.novedades;
   const suya = (b: Aviso) => x.novedades!.some(v => v.t === b.t && v.s === b.s);
@@ -204,7 +235,9 @@ export function yaLlego(t: Tarea, x: Envio) {
 /** Al abrir la app: lo que estaba trabajando se cortó al cerrarla. */
 export function retomarTareas() {
   for (const t of S.tareas) {
+    const l = loopVivo(t);
     if (t.estado === 'curso') {
+      if (l && !t.sinLeer) recibido(l);
       t.estado = 'interrumpida';
       // Versiones anteriores dejaban acá lo aprobado durante el turno, sin que el agente lo supiera.
       if (t.permisosTurno?.length) t.permisosTurno = [];
@@ -219,5 +252,9 @@ export function retomarTareas() {
       t.estado = 'interrumpida';
       t.error = 'HiveAgents se cerró antes de que contestara.';
     }
+    // Un loop no sigue solo al abrir, esté donde esté: lo reanuda la persona.
+    if (!l) continue;
+    if (l.estado === 'activo') pausar(t, 'Se cerró HiveAgents.');
+    if (['curso', 'encola', 'esperando'].includes(t.estado)) t.estado = 'interrumpida';
   }
 }

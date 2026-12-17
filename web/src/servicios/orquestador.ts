@@ -19,7 +19,7 @@ import type { Mensaje, PasoOrq, PedidoOk } from '../dominio/tipos.ts';
 import type { FinClaude, ProcClaude } from '../puente/claude.ts';
 import { args } from '../puente/claude.ts';
 import { oculta } from '../puente/escritorio.ts';
-import { ejecutarPlan } from './acciones.ts';
+import { ejecutarPlan, soloPideOk } from './acciones.ts';
 import { avisar } from './avisos.ts';
 import { tray } from './bandeja.ts';
 import { correr } from './claude.ts';
@@ -170,7 +170,7 @@ export function orquestar(texto: string, { libre, cita, yaHist, revision, auto }
     }
     const pl =
       m.estado === 'propuesta' &&
-      (S.config.orqConfirma === false || acc.every(a => DIRECTAS.has(a.tipo as TipoAccion)) || (revision && acc.every(a => AUTO_OK.has(a.tipo as TipoAccion))))
+      (S.config.orqConfirma === false || acc.every(a => DIRECTAS.has(a.tipo as TipoAccion) || soloPideOk(a)) || (revision && acc.every(a => AUTO_OK.has(a.tipo as TipoAccion))))
         ? ejecutarPlan(m, !revision && !auto)
         : Promise.resolve();
     if (revision)
@@ -279,6 +279,11 @@ export function resolverOk(o: PedidoOk | undefined, aprobar: boolean, m?: Mensaj
     else (S.orqHist ||= []).push({ id: uid(), rol: 'vos', texto: 'Rechacé: ' + o.que, t: Date.now() });
     guardar();
     emitir('todo');
+    return;
+  }
+  if (o.acciones) {
+    o.estado = 'aprobada';
+    ejecutarPlan(chatSis('Ejecuto lo que aprobaste: ' + o.que, { acciones: o.acciones }), true, true);
     return;
   }
   if (orq.ocupado) return 'El Orquestador está pensando: aprobalo cuando termine.';

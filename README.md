@@ -9,6 +9,7 @@ Desktop app for Windows and Linux (experimental) that splits work across Claude 
 - **Orchestrator:** turns what you ask for into actions on the board.
 - **Ephemeral tasks:** single-step requests that change nothing (reading a ticket, looking something up, defining a criterion). They run right away and get their own card, marked with a lightning bolt, with the full answer inside. Failed ones can be retried. When you finalize a card it is deleted: no committee, no git checks, and it never goes to Done.
 - **Tasks:** multi-step work that edits files. They go on the board, their agent can put together a team that works in parallel and, when finished, they go through the approval committee.
+- **Loops:** a task that repeats on its own until a condition is met, within limits you approve. See [Loops](#loops).
 - **Approval committee:** agents for each area (security, code quality, functional and other optional ones) review the changes in parallel. If they request changes, the work goes back to the agent before it reaches you.
 - **Questions:** each agent escalates to its lead, to a panel that votes on technical questions, or to the orchestrator. Critical questions (production, data, credentials, publishing, scope, costs) go straight to you.
 - **Outside this machine:** the orchestrator can read GitHub and Azure DevOps on its own, through a fixed list of read-only `gh` and `az` commands that HiveAgents runs. Anything that writes or publishes waits for your OK: use the buttons or just answer "ok" or "no" in the chat.
@@ -106,6 +107,31 @@ To update, close HiveAgents and replace the file. On Windows, closing the window
 - Go (only to build from source)
 - Node 24 or later (only to change the interface: type checking and tests)
 
+## Loops
+
+Ask the Orchestrator for something like "fix the tests until they all pass, 10 rounds at most" or "check the CI every 10 minutes until it finishes". It answers with a card showing the condition, the pace, the limit, the model and the request. Nothing runs until you approve it, with the button or by answering "ok".
+
+Each round starts a new Claude session with the original request, the condition, the notes from the previous round and anything you wrote in between. Rounds run one after another, or a number of minutes after the previous one ends, so two never run at once and missed ones don't pile up.
+
+| When | What happens |
+| --- | --- |
+| The agent says the condition is met and shows evidence | Committee and review, once, like any task |
+| It reaches the maximum number of rounds | Goes to review, with the reason |
+| 3 rounds in a row without progress (only one after another) | Pauses |
+| 2 rounds in a row that fail or don't report how they ended | Pauses |
+| Your plan's usage is at 75% or more | Waits until it goes down or resets, whatever its priority |
+| It needs an answer, a permission or a login | Waits for you without using up rounds |
+| You close HiveAgents | Paused when you open it again, until you resume it |
+
+- **Limits:** the maximum is required, from 1 to 50 rounds. The shortest interval is 5 minutes. Raising a limit asks for your OK again.
+- **Controls:** open the card to pause (the current round finishes), resume, start the next round now, or stop (the current round is cut). The Loop tab of the summary has the permissions and the history, with the tokens of each round.
+- **Permissions:** what you approve is valid for that round. **Para todas las vueltas** (for all rounds) saves that exact command for the whole loop, and you can remove it later.
+- **Publishing is blocked:** push, pull requests, merges on GitHub or Azure DevOps, package publishing and deploys don't run inside a loop, not even in the mode without permissions. MCP tools that do the same are hidden from the agent. It is a list of known commands and tool names: it lowers the risk, but a script can get around it, and now and then it blocks something harmless (such as `git -C folder commit -m "add push"`). Once the loop ends, the task can publish as usual.
+
+Claude Code's own `/loop`, `/schedule`, scheduled wakeups and workflows are turned off for every agent and for the Orchestrator. HiveAgents closes each session shortly after its turn ends, so they would never fire.
+
+Before going back to a HiveAgents version without loops, pause them: that version would run a waiting loop once, as a normal task.
+
 ## Windows or WSL
 
 Each project has an environment: Windows or a WSL distro. Its agents, its committee, git, the worktrees, `~/.claude/agents` and `~/.claude.json` all come from there. HiveAgents picks it when you add the project:
@@ -123,7 +149,7 @@ In WSL, Claude Code is looked up with the `PATH` of your interactive shell, so i
 
 The window is Chrome, Chromium or Edge in app mode, with its own profile in `~/.gestos/ventana`. What changes compared to Windows:
 
-- **Closing the window closes the app.** The page runs the agents, and Chrome can't hide it in the tray. If an agent is working or something is still being saved, it asks first. Interrupted tasks can be resumed the next time. Minimizing is fine.
+- **Closing the window closes the app.** The page runs the agents, and Chrome can't hide it in the tray. If an agent is working, a loop is active (even between rounds) or something is still being saved, it asks first. Interrupted tasks can be resumed the next time. Minimizing is fine.
 - There is no spell checker: Chrome would download its dictionary from Google. Its other background connections are off too.
 - The tray icon needs a desktop that shows them: KDE, XFCE and Cinnamon do; GNOME needs the AppIndicator extension.
 - Claude Code, git, `gh` and `az` are looked up with the `PATH` of your interactive shell, so installs through nvm or `~/.local/bin` work even if you open HiveAgents from the menu.

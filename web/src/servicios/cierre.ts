@@ -5,11 +5,13 @@ import { feed } from '../dominio/chat.ts';
 import { RAMA_BASE } from '../dominio/constantes.ts';
 import { lugarDe } from '../dominio/entornos.ts';
 import { docIdx } from '../dominio/indice.ts';
+import { loopVivo, terminar } from '../dominio/loop.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { D } from '../puente/escritorio.ts';
 import { contarPr, esRepo, git, gitOk } from '../puente/git.ts';
 import { avisar } from './avisos.ts';
 import { guardar } from './guardado.ts';
+import { cerrarEquipo } from './vueltas.ts';
 
 /** Lo que le falta a una tarea para quedar cerrada, como verbos (items) y en detalle (det). */
 export interface Pendiente {
@@ -129,6 +131,8 @@ export async function cerrar(t: Tarea): Promise<Pendiente | null> {
   return f;
 }
 export function marcarHecha(t: Tarea) {
+  if (loopVivo(t)) cerrarEquipo(t);
+  terminar(t, 'La marcaron hecha.');
   t.estado = 'hecha';
   t.act = Date.now();
   t.cierre = false;

@@ -187,7 +187,16 @@ test('cerrar la ventana pregunta solo si hay alguien trabajando', () => {
   S.efimeras = [{ estado: 'curso' } as Efimera];
   preguntarAlCerrar(e);
   assert.equal(n, 3, 'y una Ephemeral task');
+  S.efimeras = [];
+  const loop = { hasta: 'x', ritmo: 'intervalo' as const, cadaMin: 10, max: 5, estado: 'activo' as const, vuelta: 1, sinAvance: 0, fallas: 0, proxima: Date.now() + 6e5, hist: [] };
+  S.tareas = [{ id: 'l', estado: 'encola', loop } as unknown as Tarea];
+  preguntarAlCerrar(e);
+  assert.equal(n, 4, 'y un loop que espera su próxima vuelta');
+  S.tareas[0]!.loop!.estado = 'pausado';
+  preguntarAlCerrar(e);
+  assert.equal(n, 4, 'en pausa no');
+  S.tareas[0]!.loop!.estado = 'activo';
   noPreguntar();
   preguntarAlCerrar(e);
-  assert.equal(n, 3, 'ya eligió Salir');
+  assert.equal(n, 4, 'ya eligió Salir');
 });

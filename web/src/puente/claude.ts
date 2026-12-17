@@ -16,6 +16,7 @@ interface OpcionesClaude {
   modo?: string;
   tools?: string;
   permisos?: string[];
+  /** Además de las herramientas nativas, que no van nunca. */
   denegar?: string[] | null;
   mcp?: string | null;
   dirs?: string[];
@@ -44,6 +45,16 @@ export interface ProcClaude extends Proceso {
   suelto?: boolean;
 }
 
+/**
+ * Lo que Claude Code trae para repetir, programar u orquestar por su cuenta. Se saca de todos los turnos: gasta sin que el tablero lo muestre, no
+ * respeta pausas ni límites y HiveAgents cierra el proceso antes de que el próximo despertar llegue.
+ */
+const NATIVAS = ['ScheduleWakeup', 'CronCreate', 'CronDelete', 'CronList', 'Workflow', 'RemoteTrigger'],
+  SKILLS = ['loop', 'schedule'];
+const SIN_NATIVAS = [...NATIVAS, ...SKILLS.flatMap(s => [`Skill(${s})`, `Skill(${s} *)`])];
+/** Si lo que se denegó es una de esas. Aprobarlo no serviría: el bloqueo le gana a cualquier permiso. */
+export const esNativa = (tool: string, input?: { [k: string]: unknown }) => NATIVAS.includes(tool) || (tool === 'Skill' && SKILLS.includes(String(input?.skill || '').replace(/^\//, '')));
+
 const PREFIJO = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-prompts', 'none'];
 
 export function args(o: OpcionesClaude) {
@@ -57,7 +68,7 @@ export function args(o: OpcionesClaude) {
   else if (o.modo) a.push('--permission-mode', o.modo);
   if (o.tools) a.push('--tools', o.tools);
   if (o.permisos?.length) a.push('--allowedTools', ...o.permisos);
-  if (o.denegar?.length) a.push('--disallowedTools', ...o.denegar);
+  a.push('--disallowedTools', ...(o.denegar || []), ...SIN_NATIVAS);
   if (o.mcp) a.push('--strict-mcp-config', '--mcp-config', o.mcp);
   if (o.dirs?.length) a.push('--add-dir', ...o.dirs);
   return a;

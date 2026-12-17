@@ -1,8 +1,9 @@
 // Reparte las novedades a los responsables y arranca lo que está en cola según prioridad, uso del plan y máximo en paralelo.
 import { PRIO } from '../dominio/constantes.ts';
 import { S, procs } from '../dominio/estado.ts';
-import { topePrio } from '../dominio/limites.ts';
-import { encolar, hijos, sumarAprobados } from '../dominio/tareas.ts';
+import { frenoUso, topePrio } from '../dominio/limites.ts';
+import { enEspera, frenoLoop } from '../dominio/loop.ts';
+import { congelada, descendientes, encolar, hijos, sumarAprobados } from '../dominio/tareas.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { iniciar } from './agentes.ts';
 import { tray } from './bandeja.ts';
@@ -11,6 +12,7 @@ const orden = (t: Tarea) => PRIO[t.prio || 'normal'] ?? 1;
 
 export function planificar() {
   for (const j of S.tareas) {
+    if (congelada(j)) continue;
     if (!j.bandeja?.length || procs.has(j.id) || ['curso', 'encola', 'hecha', 'interrumpida', 'nueva'].includes(j.estado)) continue;
     if (hijos(j).some(h => ['curso', 'encola'].includes(h.estado)) && !j.bandeja.some(b => b.k !== 'fin')) continue;
     const B = j.bandeja;
@@ -24,15 +26,29 @@ export function planificar() {
         (hijos(j).length
           ? '\n\nSeguí: respondé las consultas, integrá lo que terminó y sumá o cerrá gente si hace falta.'
           : '\n\nSeguí con tu parte.'),
-      permisos.length ? permisos : undefined
+      permisos.length ? permisos : undefined,
+      // En un loop, si la vuelta falla, esto se guarda para la que sigue. Lo demás ya no sirve.
+      B.flatMap(b => (b.k === 'msg' && !b.permisos ? b.s : [])).join('\n\n')
     );
   }
   const tope = topePrio(),
-    max = +(S.config.maxPar || 0);
+    max = +(S.config.maxPar || 0),
+    ahora = Date.now(),
+    usoAlto = frenoUso();
   let libres = max ? max - procs.size : Infinity;
   for (const t of S.tareas
-    .filter(t => t.estado === 'encola' && !procs.has(t.id))
+    .filter(t => t.estado === 'encola' && !procs.has(t.id) && !congelada(t))
     .sort((a, b) => orden(a) - orden(b) || (a.colaT || 0) - (b.colaT || 0))) {
+    const freno = frenoLoop(t, ahora, usoAlto);
+    if (freno) {
+      t.frena = freno;
+      continue;
+    }
+    // A quien trabajaba en la vuelta anterior lo están cortando: hasta que cierre puede tocar los mismos archivos.
+    if (enEspera(t) && descendientes(t).some(h => procs.has(h.id))) {
+      delete t.frena;
+      continue;
+    }
     if (orden(t) > tope) {
       t.frena = 'uso';
       continue;

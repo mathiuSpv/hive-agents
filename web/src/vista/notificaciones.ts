@@ -6,7 +6,7 @@ import { S } from '../dominio/estado.ts';
 import { descItem } from '../dominio/eventos.ts';
 import { agente, proy, tarea } from '../dominio/tareas.ts';
 import type { Escalacion } from '../dominio/tipos.ts';
-import { cerrarHuerfanas } from '../servicios/consultas.ts';
+import { cerrarHuerfanas, sirveParaTodas } from '../servicios/consultas.ts';
 import { om, tarjetaOk } from './chat.ts';
 import { $ } from './dom.ts';
 import { ui } from './ui.ts';
@@ -44,6 +44,6 @@ function escCard(x: Escalacion) {
   const id = esc(x.id);
   const head = `<button class="eh" data-a="abrir" data-id="${esc(x.tareaId)}">${esc(agente(t))} · ${esc(p.nombre)} · ${esc(t.titulo)}</button>`;
   if (x.tipo === 'permiso')
-    return `<article class="ec">${head}<p class="eq">Pide permiso para:</p>${x.items.map(i => `<code class="cmd">${esc(descItem(i))}</code>`).join('')}${x.texto ? `<details><summary>Lo que dijo el empleado</summary><div class="md">${md(x.texto)}</div></details>` : ''}<input id="m-${id}" placeholder="Motivo, si rechazás"><div class="bt"><button class="pri ib" data-a="aprobar" data-id="${id}" title="Aprobar y seguir" aria-label="Aprobar y seguir">✓</button><button class="ib" data-a="rechazar" data-id="${id}" title="Rechazar" aria-label="Rechazar">✕</button></div></article>`;
+    return `<article class="ec">${head}<p class="eq">Pide permiso para:</p>${x.items.map(i => `<code class="cmd">${esc(descItem(i))}</code>`).join('')}${x.texto ? `<details><summary>Lo que dijo el empleado</summary><div class="md">${md(x.texto)}</div></details>` : ''}<input id="m-${id}" placeholder="Motivo, si rechazás"><div class="bt"><button class="pri ib" data-a="aprobar" data-id="${id}" title="Aprobar y seguir" aria-label="Aprobar y seguir">✓</button>${sirveParaTodas(x) ? `<button data-a="aprobarTodas" data-id="${id}" title="No lo vuelve a pedir en este loop. Vale solo para este comando, tal cual, y lo podés quitar desde el detalle">✓ Para todas las vueltas</button>` : ''}<button class="ib" data-a="rechazar" data-id="${id}" title="Rechazar" aria-label="Rechazar">✕</button></div></article>`;
   return `<article class="ec">${head}<div class="eq md">${md(x.pregunta)}</div>${x.contexto ? `<div class="ex md">${md(x.contexto)}</div>` : ''}${(x.trail || []).map(r => `<p class="tr"><b>${esc(nomNivel(r.nivel, r.quien))}:</b> ${esc(r.motivo || 'no pudo decidir')}</p>`).join('')}${x.opciones?.length ? `<div class="op">${x.opciones.map((o, i) => `<button data-a="opcion" data-id="${id}" data-i="${i}">${esc(o)}</button>`).join('')}</div>` : ''}<textarea id="r-${id}" rows="3" placeholder="Tu respuesta"></textarea><div class="bt"><button class="pri ib" data-a="responder" data-id="${id}" title="Responder" aria-label="Responder">➤</button></div></article>`;
 }

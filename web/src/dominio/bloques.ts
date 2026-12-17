@@ -30,7 +30,7 @@ export function bloques<T extends keyof Bloques>(s: string | null | undefined, t
 }
 export const sinBloques = (s: unknown) =>
   String(s || '')
-    .replace(/```(equipo|responder|subir|escalar|login|artifact|abrir|siguiente)[\s\S]*?```/gi, '')
+    .replace(/```(equipo|responder|subir|escalar|login|artifact|abrir|siguiente|vuelta)[\s\S]*?```/gi, '')
     .trim();
 export const limpiaSug = (c: unknown) => {
   const v = String(c ?? '')
@@ -44,7 +44,7 @@ export function legible(s: string) {
   const L = (v: unknown) => ([] as unknown[]).concat(v || []).map(String);
   return String(s || '')
     .replace(/```siguiente[\s\S]*?```/gi, '')
-    .replace(/```(escalar|login|artifact|equipo|responder|subir|abrir)\s*([\s\S]*?)```/gi, (m, k: string, c: string) => {
+    .replace(/```(escalar|login|artifact|equipo|responder|subir|abrir|vuelta)\s*([\s\S]*?)```/gi, (m, k: string, c: string) => {
       let j;
       try {
         j = JSON.parse(c);
@@ -66,6 +66,11 @@ export function legible(s: string) {
                 .map((o, i) => i + 1 + '. ' + o)
                 .join('\n')
             : '')
+        );
+      if (k === 'vuelta')
+        return (
+          `**Vuelta: ${j.cumplido === true ? 'cumplió la condición' : j.avance === true ? 'con avance' : 'sin avance'}.** ${String(j.evidencia || '')}` +
+          (j.notas ? '\n\n**Para la próxima:** ' + String(j.notas) : '')
         );
       if (k === 'abrir') return '**Te abrió:** ' + L(j.rutas || j.ruta).join(', ');
       if (k === 'login')

@@ -9,6 +9,14 @@ export function rel(ts?: number) {
   return h < 24 ? `hace ${h} h` : `hace ${Math.round(h / 24)} d`;
 }
 export const hora = (ts?: number | null) => (ts ? new Date(ts).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '');
+/** 14:20, o con el día adelante si no es hoy. */
+export const horaCorta = (ts: number) =>
+  new Date(ts).toLocaleString('es-AR', {
+    ...(new Date(ts).toDateString() !== new Date().toDateString() && { weekday: 'short', day: 'numeric' }),
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  });
 export const fecha = (ts?: number | null) =>
   ts ? new Date(ts).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 export const dur = (ms?: number) => {

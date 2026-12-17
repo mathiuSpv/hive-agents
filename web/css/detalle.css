@@ -20,6 +20,11 @@
 .eqm{font:inherit;font-size:12.5px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer}
 .eqm.yo{border-color:var(--run);font-weight:600}
 .eqm.no{border-color:var(--red)}
+.lp{display:grid;gap:6px;background:#161b20;border:1px solid #2c3339;border-radius:8px;padding:8px 12px;font-size:13.5px}
+.lpt{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}.lpt b{font-size:15px;font-variant-numeric:tabular-nums}.lpt span,.lp p span{color:#9aa6b0}
+.lp p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.lp .mot{color:#f5b81c}
+.lp .bt button{min-height:32px;padding:2px 12px}
+.lpp{list-style:none;margin:0;padding:0;display:grid;gap:6px}.lpp li{display:flex;gap:8px;align-items:center}.lpp .cmd{flex:1;min-width:0;max-width:none}.lpp button{min-height:32px}
 .pn{color:color-mix(in srgb,var(--pc) 55%,#fff)}
 .crew{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .cw{display:flex;gap:10px;align-items:flex-start;background:#161b20;border:1px solid #2c3339;border-radius:8px;padding:8px 10px}

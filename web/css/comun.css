@@ -152,6 +152,7 @@ label.chk{display:flex;gap:8px;align-items:center;flex-direction:row}label.chk i
 @container (max-width:250px){.cf>.tg{display:none}}
 .cl{display:flex;align-items:center;gap:6px;font:12.5px/1.4 ui-monospace,Consolas,monospace;color:var(--run);overflow:hidden;white-space:nowrap}
 .cl span{overflow:hidden;text-overflow:ellipsis}
+.cv{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
 .cl.mal{color:var(--red)}
 .tm{font-size:12.5px;color:var(--mute);white-space:nowrap}
 .bd{display:inline-flex;align-items:center;font:600 12px Inter,sans-serif;padding:1px 8px;border-radius:99px;background:var(--chip);white-space:nowrap}

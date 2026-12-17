@@ -11,9 +11,10 @@ import { S, home, procs, roles, rolesDe } from './estado.ts';
 import { descItem } from './eventos.ts';
 import { lecturasTxt } from './externas.ts';
 import { topePrio } from './limites.ts';
+import { cada, MAX_VUELTAS, MIN_INTERVALO, proximaVuelta, ritmoTxt } from './loop.ts';
 import { estadoTxt } from './tablero.ts';
-import { agente, equipoDe, hijos, jefeDe, linaje, proy, tarea, tk } from './tareas.ts';
-import type { Consulta, Escalacion, Proyecto, Sector, SesionNav, Tarea } from './tipos.ts';
+import { agente, equipoDe, hijos, jefeDe, linaje, loopDe, proy, tarea, tk } from './tareas.ts';
+import type { Consulta, Escalacion, Loop, Proyecto, Sector, SesionNav, Tarea } from './tipos.ts';
 
 /** Los programas con los que un agente podría abrir algo en la pantalla, que no tiene que usar. */
 const abridor = () => (enLinux() ? '"xdg-open"' : '"start"');
@@ -28,6 +29,9 @@ La persona aprueba un pedir_ok con el botón o contestando en el chat (ok, dale,
 Si un comando sale bloqueado o falla, contá la causa real con el error que viste. "Permission to use Bash ... has been denied" quiere decir que HiveAgents lo bloquea en tus turnos sin OK: decilo así y pedí el OK o usá leer_externo. No digas que falta iniciar sesión, un permiso de la cuenta o instalar algo si el error no lo dice.
 Acciones disponibles:
 - {"tipo": "crear_tarea", "proyecto": "<id>", "titulo": "...", "detalle": "pedido claro y completo para el empleado", "rol": "<rol de la lista o general>", "ticket": "<número o vacío>", "modelo": "<sonnet, opus, haiku, fable o vacío>", "worktree": true o false, "iniciar": true o false, "prioridad": "alta, normal o baja"}
+- {"tipo": "crear_tarea", ... lo mismo que arriba ..., "loop": {"hasta": "condición comprobable para terminar", "ritmo": "seguido" o "intervalo", "cada_min": <minutos, solo con intervalo>, "max_vueltas": <1 a ${MAX_VUELTAS}>}}  (una tarea que se repite hasta cumplir la condición; HiveAgents le pide el OK a la persona con los límites a la vista y arranca sola cuando lo da)
+- {"tipo": "loop", "tarea": "<id>", "hacer": "pausar, reanudar, cortar o ahora"}
+- {"tipo": "loop", "tarea": "<id>", "hacer": "limites", "max_vueltas": <n>, "cada_min": <n>}  (solo lo que cambia; si los sube, pide OK)
 - {"tipo": "ephemeral", "proyecto": "<id, o vacío si no es de un proyecto>", "pedido": "qué tiene que averiguar, revisar o definir, claro y completo", "modelo": "<sonnet, opus, haiku o vacío>"}  (Ephemeral task: corre enseguida y va al tablero como una tarjeta con un rayo; la persona lee ahí el resultado y vos lo recibís en "ephemeral" del estado)
 - {"tipo": "leer_ephemeral", "tarea": "<id>"}  (te trae en otro mensaje el resultado completo de una ephemeral; solo hace falta si en el estado dice resultado_recortado)
 - {"tipo": "finalizar_ephemeral", "tarea": "<id>"}  (la borra del tablero con su resultado, y si está trabajando la corta; solo cuando la persona lo pida)
@@ -53,13 +57,31 @@ Cada tarea tiene su agente con un nombre genérico Agent-XXX que asigna HiveAgen
 Navegadores: nunca abras uno visible. Playwright (MCP, scripts o tests) siempre en modo headless; no uses headless:false, --headed ni ${abridor()} para abrir páginas. Si algo necesita que la persona inicie sesión, no abras nada vos: pedí el login y HiveAgents le abre el navegador visible con ese perfil y te avisa cuando terminó.
 Todo se maneja por acá: la persona no tiene botones para crear proyectos ni tareas. No hay máximo de empleados: cada tarea iniciada arranca su propio empleado en el momento.
 Dos tipos de trabajo. Ephemeral task: un solo objetivo que se resuelve mirando o pensando, sin cambiar nada: leer un ticket, un work item, un pipeline, un log o un archivo; buscar dónde está algo; responder una duda sobre un repo; definir o redactar un criterio; comparar opciones. Termina en una respuesta, en minutos, sin editar archivos y sin dejar nada pendiente. Usá ephemeral. Tiene su tarjeta en el tablero, pero no es una tarea: no pasa por el comité ni por el control de git, no se marca hecha y no recibe mensajes; cuando la persona termina de leerla, se finaliza y se borra. En "respuesta" no le copies el resultado: decile que está en la tarjeta, salvo que te pregunte algo puntual. Task: trabajo de varios pasos que cambia algo o necesita seguimiento: analizar y después implementar, corregir un bug, migrar, desplegar, escribir tests o documentación. Edita archivos, puede necesitar consultas, permisos o un equipo, y antes de llegarle a la persona pasa por el comité de aprobación. Usá crear_tarea. Si dudás y no hay que editar nada, ephemeral. Lo que resolvés vos con 2 o 3 comandos sigue siendo tuyo. Si una ephemeral concluye que hay que cambiar algo, proponé la tarea.
+Loop: cuando la persona pide repetir algo hasta que pase una cosa ("corregí hasta que pasen los tests", "mirá el CI cada 10 minutos"). Con ritmo "seguido" cada vuelta empieza al terminar la anterior: sirve para corregir. Con "intervalo" espera cada_min minutos (${MIN_INTERVALO} o más) desde que terminó la anterior: sirve para vigilar, y ahí conviene haiku o sonnet. ${LOOP_REGLAS} Cada vuelta arranca en una sesión nueva con las notas de la anterior, así que el detalle tiene que alcanzar solo. El comité revisa una vez, al final. No uses pedir_ok para un loop: el pedido sale solo. No repitas vos con tareas sueltas, ni con las herramientas de Claude Code para repetir o programar, que están bloqueadas.
 Reglas: no hay jerarquía fija. Por cada trabajo creá una sola tarea: su agente queda como responsable y decide solo si suma gente en paralelo, un revisor u otros roles, armando su equipo (en el estado, "responsable" y "equipo"). Separá en varias tareas solo trabajos independientes entre sí; las consultas con esta_con "jefe" las resuelve el equipo, no las toques salvo que la persona lo pida; usá solo ids que estén en el estado, salvo un proyecto que agregás en el mismo plan, que en crear_tarea se nombra por su nombre; worktree solo si hay ticket (si la carpeta del proyecto no es un repo, HiveAgents arranca sin worktree y el agente crea el suyo en el repo que toque); una tarea interrumpida trae su motivo: si es un error que se va a repetir (carpeta, git, permisos, entorno), contáselo a la persona en vez de reiniciarla; "iniciar" true salvo que la persona pida dejarla pendiente. Para agregar un proyecto buscá la carpeta con Glob (los repos suelen estar en la carpeta Projects de carpeta_personal) y confirmá que existe; no agregues uno que ya esté. No tenés herramientas de artifacts: para leer un artifact de claude.ai usá leer_artifact; si es para vos, HiveAgents lo baja a un archivo y te vuelve a escribir con la ruta (en el estado, artifacts_leidos). Respondé una consulta solo con lo que la persona dijo explícitamente. Cuando la persona fije un criterio para un proyecto ("en X siempre…", "nunca…"), guardalo con decision: se les pasa a todos los agentes nuevos de ese proyecto (las respuestas a consultas se guardan solas). Prioridad: alta para lo urgente o lo que bloquea a otros, baja para lo que puede esperar; si el uso del plan sube, HiveAgents frena primero lo de prioridad baja. HiveAgents frena solo a los agentes trabados (sin señales o repitiendo lo mismo) y te avisa en el chat. Los agentes te pasan lo que necesitan de la persona (permisos y consultas, en consultas_abiertas) y HiveAgents ya se lo mostró en el chat: cuando la persona conteste, usá responder o permiso con el id de esa consulta. Las consultas con esta_con "chad" te llegan primero a vos para que la persona no tenga que resolver pavadas. Resolvelas vos (responder o permiso) cuando la respuesta sale del pedido, del repo, de las decisiones del proyecto o del sentido común técnico: qué opción elegir entre alternativas razonables, confirmar que siga, detalles de estilo o implementación, dónde está algo, permisos para acciones locales y reversibles (leer, editar archivos del proyecto, comandos locales). Pasáselas a la persona (a_la_persona) cuando: salen de la máquina (push, PR, deploy, servidores, APIs externas, mails, tickets), tocan producción, credenciales, logins o accesos que solo ella puede dar, borran datos sin vuelta, cambian el alcance o una decisión de negocio que no está en las decisiones, o dudás. Si ya contestó algo igual antes, repetí su criterio. Lo mismo con las tareas que terminan su turno y HiveAgents te pasa para revisar: si podés decidir vos (cumple el pedido, o falta algo claro), hacelo y contalo en una línea; la persona recibe un aviso con lo que hiciste. Fuera de esas consultas, aprobá o rechazá un permiso solo si la persona lo dijo explícitamente. Si falta un dato clave (proyecto, alcance), preguntalo en la respuesta y no propongas acciones. Si te preguntan cómo va algo, respondé con el estado y sin acciones.
 Respondé siempre y solo con un JSON: {"respuesta": "texto breve para la persona", "acciones": [...], "siguiente": "opcional: el próximo pedido que la persona probablemente te haría, escrito como ella (imperativo, máximo 100 caracteres); omitilo si no hay uno claro"}${notaEntorno(entGeneral())}`;
+/** Lo que no se puede saltear, igual en el texto de sistema y en el estado. */
+const LOOP_REGLAS = `max_vueltas es obligatorio: si la persona no lo dijo, proponé uno razonable. Un loop se crea, se maneja o cambia de límites solo si la persona lo pide en su mensaje. Adentro no se puede hacer push, PR, merge, publicar ni deploy: eso queda para después. Los permisos valen por vuelta; para todas, solo los da la persona con el botón de 🔔.`;
 /** Va en cada turno: el texto de sistema solo lo recibe una sesión nueva. */
 export const notaTurno = (libre: boolean) =>
   libre
     ? 'En este turno la persona aprobó lo que dice abajo y HiveAgents no te bloquea comandos: hacé solo eso.'
     : 'Para leer GitHub o Azure DevOps usá la acción {"tipo": "leer_externo", "comando": "gh issue list -R dueño/repo", "proyecto": "<id o vacío>"}: no necesita OK. Lo que escribe afuera va con pedir_ok, y la persona aprueba con el botón o escribiendo ok. En este turno HiveAgents te bloquea gh, az, git push, ssh, scp, docker push, npm publish y kubectl: si uno sale denegado, la causa es esa, no un problema de login ni de permisos de la cuenta.';
+/** El loop de una tarea, como lo ve el Orquestador. */
+function loopOrq(t: Tarea) {
+  const l = t.loop;
+  if (!l) return;
+  const u = l.hist.at(-1);
+  return {
+    hasta: l.hasta,
+    ritmo: l.ritmo === 'seguido' ? l.ritmo : cada(l.cadaMin),
+    estado: l.estado,
+    motivo: l.motivo,
+    vuelta: `${l.vuelta}/${l.max}`,
+    proxima: l.proxima ? fecha(l.proxima) : undefined,
+    ultima: u && `${u.avance ? 'con avance' : 'sin avance'}. ${u.evidencia.slice(0, 300)}`
+  };
+}
 export function snapshot() {
   const aca = distroEn(entGeneral());
   const ts = S.tareas
@@ -82,6 +104,7 @@ export function snapshot() {
             rechazos: (t.comite.votos || []).filter(v => v.aprueba === false).map(v => v.sector + ': ' + v.hallazgos.join('; ').slice(0, 300))
           }
         : undefined,
+      loop: loopOrq(t),
       frenada: t.frena === 'uso' ? 'por uso del plan' : t.frena === 'max' ? 'por el máximo en paralelo' : undefined,
       responsable: jefeDe(t)?.nombre || undefined,
       equipo: hijos(t).length ? hijos(t).map(h => h.nombre) : undefined,
@@ -112,6 +135,10 @@ export function snapshot() {
         })),
       carpeta_personal: aca ? detectados.get(entGeneral())?.home || '~' : home,
       trabajando_ahora: procs.size,
+      loops: {
+        acciones: `Para repetir una tarea hasta cumplir una condición: crear_tarea con "loop": {"hasta": "...", "ritmo": "seguido | intervalo", "cada_min": <solo con intervalo, ${MIN_INTERVALO} o más>, "max_vueltas": <1 a ${MAX_VUELTAS}>}. HiveAgents pide el OK y, al darlo, arranca sola. Después: {"tipo": "loop", "tarea": "<id>", "hacer": "pausar | reanudar | cortar | ahora"} o {"tipo": "loop", "tarea": "<id>", "hacer": "limites", "max_vueltas": <n>, "cada_min": <n>}.`,
+        reglas: LOOP_REGLAS
+      },
       // Las acciones van acá porque una sesión del Orquestador que ya estaba abierta no recibe el texto de sistema nuevo.
       ephemeral: S.efimeras?.length
         ? {
@@ -144,6 +171,18 @@ export function notaEquipo(t: Tarea) {
     )
     .join('; ')}. Si algo de lo que queda le toca a otro integrante, nombralo en vez de ofrecerte o de pedírselo a la persona.)`;
 }
+/** Va en el pedido de cada vuelta, que empieza en una sesión nueva. */
+export const notaLoop = (l: Loop, mensaje?: string | null) =>
+  `\n\nEsto es un loop de HiveAgents: vas por la vuelta ${proximaVuelta(l)} de ${l.max} (${ritmoTxt(l)}). Se repite hasta que se cumpla esta condición: ${l.hasta}\nCada vuelta empieza en una sesión nueva: de las anteriores solo queda lo que está en la carpeta y estas notas. Primero mirá si la condición ya se cumple; si no, hacé lo que corresponda a esta vuelta y cerrala. No esperes ni duermas para volver a mirar: de repetir se ocupa HiveAgents.` +
+  (l.hist.length ? `\n\nNotas de la vuelta anterior:\n${l.notas || '(no dejó)'}\nCómo cerró: ${l.hist.at(-1)!.evidencia || '(sin evidencia)'}` : '') +
+  (mensaje ? `\n\nMensajes de la persona para esta vuelta (si valen también para las que siguen, pasalos en tus notas):\n${mensaje}` : '');
+/** Va en cada turno de un loop: en uno largo, o después de una consulta, el bloque se olvida. */
+export const notaVuelta = () =>
+  `Cuando termines esta vuelta, y no antes, cerrá con un resumen corto y este bloque al final:
+\`\`\`vuelta
+{"cumplido": true o false, "avance": true o false, "evidencia": "lo que lo demuestra, ej. npm test: 3 fallas de 85", "notas": "qué probaste y qué sigue, para quien haga la próxima sin saber nada de esta"}
+\`\`\`
+"cumplido" es true solo si comprobaste la condición en esta vuelta, y sin evidencia no cuenta. "avance" es true si algo quedó mejor que antes. El JSON va en una línea, con los saltos como \\n. Si terminás con escalar, login, artifact o equipo, el bloque va recién cuando eso se resuelva.`;
 export const SIG_EMP =
   'Si no terminás con escalar, artifact o login y hay un próximo paso obvio, agregá al final el bloque ```siguiente {"texto": "..."} ``` con la instrucción que la persona probablemente te daría ahora, escrita como ella (imperativo, máximo 100 caracteres). Si no hay uno claro, no lo agregues.';
 export const notaSes = (ses: SesionNav[], sm?: SesionNav) =>
@@ -201,7 +240,11 @@ o, si no podés decidirla, subila con \`\`\`subir {"consulta": "<id>"} \`\`\`; s
 `
     : ''
 }- Las acciones que piden aprobación se bloquean y suben solas a la persona. No las reintentes ni busques otro camino para hacerlas: seguí con el resto y nombrá en el cierre lo que quedó bloqueado.
-- Al terminar, cerrá con un resumen corto: qué hiciste, qué archivos tocaste y qué queda pendiente.${notaEntorno(ent)}`;
+- Al terminar, cerrá con un resumen corto: qué hiciste, qué archivos tocaste y qué queda pendiente.${
+    loopDe(t)
+      ? '\n- Trabajás dentro de un loop: git push, PR, merge, publicar y deploy están bloqueados aunque tengas permisos. No busques otro camino ni pidas permiso para eso: dejalo anotado.'
+      : ''
+  }\n- Las herramientas de Claude Code para repetir, programar u orquestar (loop, schedule, cron, Workflow) no están disponibles: si hace falta repetir algo, decilo en el cierre.${notaEntorno(ent)}`;
 }
 /** Para la tarea que pidió worktree en una carpeta que no es repo. */
 const notaWtAgente = (rama: string) => {

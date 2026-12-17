@@ -122,7 +122,8 @@ test('cargarLog recupera la actividad, tolera líneas rotas y avisa', async () =
 test('args: orden de los argumentos en una sesión nueva y al retomar', () => {
   const o = { sesion: 's', modelo: 'opus', sistema: 'sis', nombre: 'n', modo: 'acceptEdits', permisos: ['A', 'B'], dirs: ['d'] };
   const prefijo = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-prompts', 'none'];
-  const fin = ['--permission-mode', 'acceptEdits', '--allowedTools', 'A', 'B', '--add-dir', 'd'];
+  const nativas = ['ScheduleWakeup', 'CronCreate', 'CronDelete', 'CronList', 'Workflow', 'RemoteTrigger', 'Skill(loop)', 'Skill(loop *)', 'Skill(schedule)', 'Skill(schedule *)'];
+  const fin = ['--permission-mode', 'acceptEdits', '--allowedTools', 'A', 'B', '--disallowedTools', ...nativas, '--add-dir', 'd'];
   assert.deepEqual(args({ ...o, nueva: true }), [
     ...prefijo,
     ...['--session-id', 's', '--model', 'opus', '--append-system-prompt', 'sis', '-n', 'n'],

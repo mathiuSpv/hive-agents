@@ -5,6 +5,7 @@ import { efimera } from '../dominio/efimeras.ts';
 import { escDe } from '../dominio/escalaciones.ts';
 import { S, roles } from '../dominio/estado.ts';
 import { col, estadoTxt, teToca } from '../dominio/tablero.ts';
+import { enEspera, loopVivo } from '../dominio/loop.ts';
 import { agente, archivos, equipoDe, proy, tarea } from '../dominio/tareas.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { reposDe } from '../servicios/repos.ts';
@@ -12,13 +13,15 @@ import { actividad } from './actividad.ts';
 import { ICO, pcol } from './dibujos.ts';
 import { $, revBaj } from './dom.ts';
 import { pintarEfi } from './efimeras.ts';
+import { claveLoop, loopHtml, loopPanel } from './loops.ts';
 import { cadena, consultas, decPanel, detalles, metricas, tablaArch } from './resumen.ts';
 import { phSug } from './sugerencias.ts';
 import { ui } from './ui.ts';
 
 function acciones(t: Tarea) {
   const b: string[] = [];
-  const s = t.estado;
+  // Entre vueltas, un loop se maneja desde su franja.
+  const s = loopVivo(t) && t.estado !== 'curso' ? '' : t.estado;
   if (s === 'nueva') b.push('<button class="pri ib" data-a="iniciar" title="Iniciar" aria-label="Iniciar">▶</button>');
   if (s === 'encola') b.push('<button class="ib" data-a="sacar" title="Sacar de la cola" aria-label="Sacar de la cola">⏏</button>');
   if (s === 'curso') b.push('<button class="ib" data-a="detener" title="Detener" aria-label="Detener">⏹</button>');
@@ -36,7 +39,7 @@ function acciones(t: Tarea) {
 function cabecera(t: Tarea) {
   const c = col(t),
     i = COLS.findIndex(q => q[0] === c);
-  const al = t.estado === 'interrumpida' || (t.estado === 'esperando' && teToca(t));
+  const al = (t.estado === 'interrumpida' && !loopVivo(t)) || (t.estado === 'esperando' && teToca(t));
   const p = proy(t.proyectoId),
     tit = p.nombre + ' - ' + t.titulo,
     R = reposDe(t),
@@ -44,8 +47,8 @@ function cabecera(t: Tarea) {
     mod = t.modelo || S.config.mEmp;
   return `<div class="dt"><h2 title="${esc(tit)}"><span class="pn" style="--pc:${pcol(t.proyectoId)}">${esc(p.nombre)}</span> - ${esc(t.titulo)}</h2><button class="x" data-a="cerrar" aria-label="Cerrar">×</button></div><div class="chips">${t.sesion ? `<button type="button" class="chip cid" data-a="copiarId" data-id="${esc(t.sesion)}" title="Sesión de Claude Code de este agente: ${esc(t.sesion)} (clic para copiar)">Sesión ${esc(t.sesion.slice(0, 8))} ⧉</button>` : `<span class="chip" title="Todavía no arrancó: la sesión se crea en el primer turno">Sin sesión</span>`}${R.map(r => `<span class="chip repo" title="Repositorio ${esc(r.repo)} · branch ${esc(r.rama)}">${esc(r.repo)} - ${esc(r.rama)}</span>`).join('')}${t.ticket ? `<span class="chip">Ticket ${esc(t.ticket)}</span>` : ''}</div>
   <div class="crew"><div class="cw"><i>${ICO.cpu}</i><div><span>Modelo desplegado</span><b>${esc(mod[0]!.toUpperCase() + mod.slice(1))}</b><small>${esc(t.modeloReal || (t.modelo ? 'Elegido para esta tarea' : 'Por defecto de Ajustes'))}</small></div></div><div class="cw"><i>${ICO.emp}</i><div><span>Agente</span><b>${esc(agente(t))}</b>${dedicado ? '' : '<small>Claude Code estándar, sin agente especial</small>'}</div>${dedicado ? `<button type="button" class="cred" data-a="credencial" data-id="${esc(t.id)}" title="Credencial: definición del agente" aria-label="Credencial del agente">🪪</button>` : ''}</div></div>
-  ${equipoHtml(t)}${comiteHtml(t)}<div class="bt">${acciones(t)}</div>
-  <div class="steps">${COLS.map(([, n], j) => `<div class="st${j < i ? ' ok' : ''}${j === i ? ' now' + (al ? ' al' : '') : ''}">${j === i && t.estado === 'interrumpida' ? 'Interrumpida' : j === i && t.estado === 'encola' ? 'En cola' : n}</div>`).join('')}</div>`;
+  ${loopHtml(t)}${equipoHtml(t)}${comiteHtml(t)}<div class="bt">${acciones(t)}</div>
+  <div class="steps">${COLS.map(([, n], j) => `<div class="st${j < i ? ' ok' : ''}${j === i ? ' now' + (al ? ' al' : '') : ''}">${j === i ? estadoTxt(t) : n}</div>`).join('')}</div>`;
 }
 export function renderDrawer() {
   const e = efimera(ui.sel);
@@ -73,24 +76,30 @@ export function renderDrawer() {
     roles.length,
     equipoDe(t).map(u => u.id + u.estado + u.nombre),
     t.comite?.estado,
-    t.comite?.ronda
+    t.comite?.ronda,
+    claveLoop(t)
   ]);
   if (k !== ui.dwKey) {
     ui.dwKey = k;
     $('#dwh').innerHTML = cabecera(t);
   }
-  const ok = !!t.sesion && !['curso', 'encola'].includes(t.estado);
+  // A un loop se le puede escribir también entre vueltas.
+  const l = loopVivo(t)?.vuelta ? loopVivo(t) : undefined,
+    sinSesion = !t.sesion && !l && !(t.loop && t.estado === 'revisar'),
+    ok = !sinSesion && (t.estado !== 'curso' && (t.estado !== 'encola' || enEspera(t)));
   $('#msg').disabled = !ok;
   $('#send').disabled = !ok;
   $('#msg').placeholder =
     t.sugerencia && t.sesion && t.estado !== 'curso'
       ? phSug(t.sugerencia)
-      : !t.sesion
+      : sinSesion
         ? 'Disponible cuando la tarea arranque'
         : t.estado === 'curso'
           ? 'Trabajando: escribile cuando termine el turno'
           : x
             ? 'Tu respuesta cierra la consulta abierta y la tarea sigue'
+            : l && (t.estado === 'interrumpida' || enEspera(t))
+              ? l.estado === 'pausado' ? 'Lo recibe cuando reanudes el loop' : 'Lo recibe en la próxima vuelta'
             : t.estado === 'revisar'
               ? 'Pedí cambios o indicá el próximo paso'
               : 'Mensaje para el empleado';
@@ -112,18 +121,20 @@ export function renderLog() {
   $('#dw').classList.toggle('res', ui.resumen);
   if (ui.resumen) {
     const ss = ds.scrollTop;
+    const solapa = ui.solapa === 'loop' && !t.loop ? 'arch' : ui.solapa;
     ds.innerHTML = `<header><h2>Resumen · ${esc(agente(t))}</h2><button class="x" data-a="resumen" aria-label="Cerrar resumen">×</button></header><div class="vis">${cadena(t)}${metricas(t)}</div><nav class="rtabs" role="tablist">${[
+      ...(t.loop ? [['loop', 'Loop', t.loop.hist.length] as const] : []),
       ['arch', 'Archivos', nF],
       ['cons', 'Consultas', nQ],
       ['det', 'Detalles', '']
     ]
       .map(
         ([k, n, c]) =>
-          `<button role="tab" aria-selected="${ui.solapa === k}" class="${ui.solapa === k ? 'on' : ''}" data-a="tabR" data-id="${k}">${n}${c !== '' ? `<span>${c}</span>` : ''}</button>`
+          `<button role="tab" aria-selected="${solapa === k}" class="${solapa === k ? 'on' : ''}" data-a="tabR" data-id="${k}">${n}${c !== '' ? `<span>${c}</span>` : ''}</button>`
       )
       .join(
         ''
-      )}</nav><div class="rcont">${ui.solapa === 'arch' ? tablaArch(t) : ui.solapa === 'cons' ? consultas(t) : detalles(t) + decPanel(t)}</div>`;
+      )}</nav><div class="rcont">${solapa === 'loop' ? loopPanel(t) : solapa === 'arch' ? tablaArch(t) : solapa === 'cons' ? consultas(t) : detalles(t) + decPanel(t)}</div>`;
     ds.scrollTop = ss;
   }
   if (ui.abajo) {

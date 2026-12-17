@@ -38,6 +38,9 @@
 :root:not(.nlg) :is(#dwh,.oqh) button{background:var(--chip);color:var(--ink);border-color:var(--edge)}
 :root:not(.nlg) :is(#dwh,.oqh) button.pri{background:var(--red);border-color:var(--red);color:#fff}
 :root:not(.nlg) .cw{background:var(--panel);border-radius:14px}
+:root:not(.nlg) .lp{background:var(--panel);border-color:var(--line);border-radius:14px}
+:root:not(.nlg) :is(.lpt span,.lp p span){color:var(--mute)}
+:root:not(.nlg) .lp .mot{color:light-dark(#8a5700,#f5b81c)}
 :root:not(.nlg) .cw i{background:var(--chip);color:var(--ink)}
 :root:not(.nlg) :is(.cw span,.cw small){color:var(--mute)}
 :root:not(.nlg) .chip{background:var(--chip);color:var(--ink);border:1px solid var(--edge)}

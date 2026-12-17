@@ -4,7 +4,12 @@ import { S } from './estado.ts';
 import type { Escalacion, Modelo, Tarea } from './tipos.ts';
 
 /** Fracción usada de la ventana del plan más cargada (5 horas o 7 días). */
-const usoMax = () => Math.max(S.uso?.h5 || 0, S.uso?.d7 || 0);
+const usoMax = () => Math.max(vigente(S.uso?.h5, S.uso?.r5), vigente(S.uso?.d7, S.uso?.r7));
+/** El dato solo se renueva cuando corre un claude: si la ventana ya se reinició, lo que decía antes no cuenta. */
+const vigente = (v?: number, reinicio?: number | null) => (reinicio && reinicio <= Date.now() ? 0 : v || 0);
+/** Lo que se repite solo no arranca otra vuelta desde este uso del plan, tenga la prioridad que tenga. */
+const USO_FRENO = 0.75;
+export const frenoUso = () => usoMax() >= USO_FRENO;
 
 /** Prioridad más baja que puede arrancar con el uso actual (0 alta, 1 normal, 2 baja). */
 export function topePrio() {

@@ -3,15 +3,29 @@ import { sinManejar, type Recibida } from './acciones.ts';
 import { lista } from '../base/texto.ts';
 import { efimera, tituloEfi } from './efimeras.ts';
 import { preguntaDe } from './escalaciones.ts';
+import { leerLoop, ritmoTxt } from './loop.ts';
 import { buscarProy, tarea } from './tareas.ts';
 
+const HACER: Record<string, string> = {
+  pausar: 'Pausar el loop de',
+  reanudar: 'Reanudar el loop de',
+  cortar: 'Cortar el loop de',
+  ahora: 'Adelantar la próxima vuelta de',
+  limites: 'Cambiar los límites del loop de'
+};
+const loopTxt = (v: unknown) => {
+  const l = leerLoop(v);
+  return typeof l === 'string' ? ' · loop' : ` · loop hasta que ${l.hasta}, ${ritmoTxt(l)}, máximo ${l.max}`;
+};
 export function describir(a: Recibida) {
   const t = tarea('tarea' in a ? a.tarea : undefined),
     x = t || !('tarea' in a) ? undefined : efimera(a.tarea),
     tt = t ? `“${t.titulo}”` : x ? `la Ephemeral task “${tituloEfi(x, 80)}”` : `la tarea ${'tarea' in a ? a.tarea : undefined}`;
   switch (a.tipo) {
     case 'crear_tarea':
-      return `Crear en ${buscarProy(a.proyecto)?.nombre || a.proyecto}: “${a.titulo}” · ${a.nombre ? a.nombre + ' · ' : ''}${a.rol || 'general'}${a.ticket ? ' · ticket ' + a.ticket : ''}${a.modelo ? ' · ' + a.modelo : ''}${a.worktree ? ' · worktree' : ''}${a.iniciar ? ' · a la cola' : ''}`;
+      return `Crear en ${buscarProy(a.proyecto)?.nombre || a.proyecto}: “${a.titulo}” · ${a.nombre ? a.nombre + ' · ' : ''}${a.rol || 'general'}${a.ticket ? ' · ticket ' + a.ticket : ''}${a.modelo ? ' · ' + a.modelo : ''}${a.worktree ? ' · worktree' : ''}${a.loop ? loopTxt(a.loop) : a.iniciar ? ' · a la cola' : ''}`;
+    case 'loop':
+      return `${HACER[String(a.hacer)] || 'Cambiar'} ${tt}${a.hacer !== 'limites' ? '' : [a.max_vueltas != null && `${a.max_vueltas} vueltas`, a.cada_min != null && `cada ${a.cada_min} min`].filter(Boolean).map((x, i) => (i ? ', ' : ': ') + x).join('')}`;
     case 'permiso':
       return `${a.aprobar ? 'Aprobar' : 'Rechazar'} el permiso`;
     case 'pedir_ok':

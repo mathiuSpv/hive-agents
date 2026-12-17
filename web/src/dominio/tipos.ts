@@ -56,7 +56,10 @@ export interface Tarea {
   met?: Metricas;
   comite?: Comite | null;
   bandeja?: Aviso[];
-  frena?: 'uso' | 'max';
+  /** Por qué no arranca aunque esté en la cola. loop: espera la hora de la próxima vuelta. */
+  frena?: 'uso' | 'max' | 'loop';
+  /** Se repite hasta cumplir una condición. Falta en las tareas comunes. */
+  loop?: Loop;
   cierre?: boolean;
   porChad?: boolean;
   revAuto?: number;
@@ -64,6 +67,55 @@ export interface Tarea {
   /** Solo en memoria: al guardar se descarta lo que empieza con "_". */
   _det?: boolean;
   _trabada?: string;
+  /** Al terminar de cortarse queda hecha: su equipo ya no la necesita. */
+  _cerrar?: boolean;
+  /** Se cortó su loop: al terminar de detenerse queda para revisar. */
+  _cortado?: boolean;
+}
+/** Una vuelta va desde que arranca hasta que el agente cierra sin nada pendiente: puede llevar varios turnos. */
+export interface Loop {
+  /** La condición para terminar. */
+  hasta: string;
+  ritmo: 'seguido' | 'intervalo';
+  /** Minutos desde que termina una vuelta hasta que empieza la otra. Solo con intervalo. */
+  cadaMin?: number;
+  /** Máximo de vueltas. */
+  max: number;
+  estado: 'activo' | 'pausado' | 'terminado';
+  /** Por qué se pausó o terminó. */
+  motivo?: string;
+  /** La última que arrancó. Si es mayor que las que hay en hist, está en curso. */
+  vuelta: number;
+  /** Cuándo arranca la próxima. */
+  proxima?: number;
+  /** Vueltas seguidas sin avance, y con error o sin cerrar bien. */
+  sinAvance: number;
+  fallas: number;
+  /** Lo que la última vuelta le dejó a la siguiente. */
+  notas?: string;
+  /** Lo que la persona aprobó para todas las vueltas: reglas con el comando exacto. */
+  permisos?: string[];
+  /** Lo aprobado para la vuelta en curso. */
+  deVuelta?: string[];
+  /** Lo que le escribieron y todavía no recibió: está en el mensaje de la tarea, quizás mezclado con avisos automáticos. */
+  escrito?: string;
+  /** Lo que ya recibió en la vuelta en curso. Si falla, va en la que sigue. */
+  dicho?: string;
+  /** Lo que esperaba salir cuando la persona detuvo la vuelta. Si escribe otra cosa, la reemplaza. */
+  cancelado?: { mensaje: string; escrito: string };
+  /** La sesión de la última vuelta que llegó a empezar. Al terminar, la tarea sigue ahí. */
+  previa?: string;
+  hist: Vuelta[];
+}
+export interface Vuelta {
+  n: number;
+  /** Cuándo terminó. */
+  t: number;
+  durMs: number;
+  tokIn: number;
+  tokOut: number;
+  avance: boolean;
+  evidencia: string;
 }
 /** Lo que hay que devolverle a la tarea si el envío no llegó, y con qué buscarlo en la sesión. */
 export interface Envio extends Pick<Tarea, 'mensaje' | 'permisosTurno' | 'novedades'> {
@@ -72,6 +124,8 @@ export interface Envio extends Pick<Tarea, 'mensaje' | 'permisosTurno' | 'noveda
   buscar?: { sesion: string; texto: string; desde: number };
   /** El largo del detalle que se mandó: lo que sigue se sumó después. */
   largo?: number;
+  /** En un loop, la parte del mensaje que escribió alguien. */
+  escrito?: string;
 }
 interface Metricas {
   turnos?: number;
@@ -222,6 +276,8 @@ export interface PedidoOk {
   id: string;
   que: string;
   como: string;
+  /** Si están, aprobarlo ejecuta justo esto, sin abrir un turno del Orquestador. */
+  acciones?: AccionGuardada[];
   estado: 'abierta' | 'aprobada' | 'rechazada' | 'descartada' | 'vencida';
   t: number;
 }

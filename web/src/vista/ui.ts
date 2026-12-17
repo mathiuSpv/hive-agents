@@ -1,6 +1,6 @@
 // Lo que la persona está mirando: panel abierto, filtros y borradores. No se guarda.
 
-export type Solapa = 'arch' | 'cons' | 'det';
+export type Solapa = 'loop' | 'arch' | 'cons' | 'det';
 export type Filtro = 'todo' | 'msg' | 'arch' | 'cmd' | 'bloq';
 interface Ui {
   /** Tarea abierta en el detalle. */
@@ -15,7 +15,7 @@ interface Ui {
   abajo: boolean;
   /** Proyecto por el que se filtra el tablero. */
   proyecto: string | null;
-  /** Tarea que espera el segundo clic para quitarse. */
+  /** Tarea que espera el segundo clic para quitarse, o "loop:" y la tarea si es para cortar su loop. */
   quitarArm: string | null;
   /** Tarea del diálogo de cierre. */
   cerrando: string | null;
