@@ -176,6 +176,27 @@ test('el worktree de una tarea de WSL se crea con rutas de Linux', async () => {
   assert.equal(d.procs[0]!.o.cwd, '/mnt/c/demo.wt/7-arreglo');
   assert.match(d.procs[0]!.entrada, /worktree \/mnt\/c\/demo\.wt\/7-arreglo,/);
 });
+test('si la carpeta no es un repo, arranca sin worktree y le pide al agente que cree el suyo', async () => {
+  await con({ windows: WIN }, [{}]);
+  d.ejecuta(c => (/worktree add/.test(c) ? { code: 128, stderr: 'fatal: not a git repository (or any of the parent directories): .git' } : {}));
+  const t = tarea({ ticket: '7', usarWt: true });
+  planificar();
+  await asentar();
+  assert.deepEqual([t.estado, t.error, t.worktree, t.usarWt, t.wtAgente], ['curso', null, undefined, false, 'feature/7-arreglo']);
+  assert.equal(d.procs[0]!.o.cwd, 'C:\\demo');
+  assert.match(d.procs[0]!.entrada, /no es un repo de git[\s\S]*git -C <repo> worktree add \.\.\/<repo>\.wt\/7-arreglo -b feature\/7-arreglo/);
+  assert.ok(S.feed!.some(f => f.id === t.id && /no es un repo de git: arrancó sin worktree/.test(f.s)));
+});
+test('si el worktree falla por otra cosa, queda interrumpida con el motivo', async () => {
+  await con({ windows: WIN }, [{}]);
+  d.ejecuta(c => (/worktree add/.test(c) ? { code: 128, stderr: "fatal: a branch named 'feature/7-arreglo' already exists" } : {}));
+  const t = tarea({ ticket: '7', usarWt: true });
+  planificar();
+  await asentar();
+  assert.equal(t.estado, 'interrumpida');
+  assert.match(t.error!, /No pude crear el worktree: .*already exists/);
+  assert.equal(d.procs.length, 0);
+});
 test('abrir: acepta rutas de la distro y de Windows; rechaza otras', async () => {
   await con({ windows: WIN, Ubuntu: UBU }, [{ path: CASA, entorno: 'wsl:Ubuntu' }]);
   const abiertas: string[] = [];

@@ -73,7 +73,8 @@ export function vigilar() {
     }
   }
 }
-async function crearWt(t: Tarea, p: Proyecto) {
+/** La rama y la carpeta del worktree de la tarea, con su ticket y su título. */
+function nombreWt(t: Tarea) {
   const n = String(t.ticket || '').replace(/\D/g, '');
   if (!n) throw new Error('falta el número de ticket');
   const slug = t.titulo
@@ -83,11 +84,22 @@ async function crearWt(t: Tarea, p: Proyecto) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 40);
-  const rama = `feature/${n}-${slug}`,
-    dir = unir(p.path.replace(enLinux() ? /\/+$/ : /[\\/]+$/, '') + '.wt', `${n}-${slug}`);
+  return { rama: `feature/${n}-${slug}`, dir: `${n}-${slug}` };
+}
+async function crearWt(t: Tarea, p: Proyecto) {
+  const { rama, dir: nom } = nombreWt(t),
+    dir = unir(p.path.replace(enLinux() ? /\/+$/ : /[\\/]+$/, '') + '.wt', nom);
   await nuevoWorktree({ ...lugarProy(p), distro: distroEn(t.entorno || 'windows') }, dir, rama);
   t.worktree = dir;
   t.rama = rama;
+}
+/** La carpeta del proyecto no es un repo (suele tener varios adentro): arranca ahí y el agente crea su worktree en el repo que toque. */
+function sinRepo(t: Tarea, p: Proyecto) {
+  t.usarWt = false;
+  t.wtAgente = nombreWt(t).rama;
+  const aviso = `${p.nombre} no es un repo de git: arrancó sin worktree, en la carpeta del proyecto, y le pedí que cree el suyo en el repo que toque.`;
+  marca(t, 'sis', aviso);
+  feed(t, 'al', aviso);
 }
 /** Prepara el arranque (worktree, sesiones de navegador, MCP) y lanza claude. Mientras prepara, procs tiene null. */
 export async function iniciar(t: Tarea) {
@@ -99,7 +111,7 @@ export async function iniciar(t: Tarea) {
   avisarFaltantes(ent);
   await liberarSesion(t.sesion);
   try {
-    if (nueva && t.usarWt && !t.worktree) await crearWt(t, p);
+    if (nueva && t.usarWt && !t.worktree) await crearWt(t, p).catch(e => (/not a git repository/i.test((e as Error).message) ? sinRepo(t, p) : Promise.reject(e)));
   } catch (e) {
     procs.delete(t.id);
     t.estado = 'interrumpida';

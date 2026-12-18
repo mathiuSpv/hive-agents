@@ -33,6 +33,8 @@ export interface Tarea {
   usarWt?: boolean;
   worktree?: string | null;
   rama?: string | null;
+  /** Pidió worktree pero la carpeta del proyecto no es un repo: la rama que se le sugiere al agente para el suyo. */
+  wtAgente?: string;
   sesion?: string | null;
   /** Dónde está la sesión. Falta si arrancó antes de que los proyectos tuvieran entorno. */
   entorno?: IdEntorno;

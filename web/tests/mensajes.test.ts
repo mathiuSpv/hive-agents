@@ -262,6 +262,15 @@ test('el Orquestador ve qué interrumpida nunca arrancó', () => {
   tarea({ estado: 'interrumpida', sesion: 's' });
   assert.deepEqual(JSON.parse(snapshot()).tareas.map((t: { sin_arrancar?: boolean }) => t.sin_arrancar), [true, undefined]);
 });
+test('el Orquestador ve por qué se interrumpió cada tarea', () => {
+  tarea({ estado: 'interrumpida', error: 'No pude crear el worktree: fatal: x' });
+  tarea({ estado: 'interrumpida', sesion: 's' });
+  tarea({ estado: 'curso', sesion: 's2' });
+  const m = JSON.parse(snapshot()).tareas.map((t: { motivo?: string }) => t.motivo);
+  assert.equal(m[0], 'No pude crear el worktree: fatal: x');
+  assert.match(m[1], /detuvo la persona/);
+  assert.equal(m[2], undefined);
+});
 test('un mensaje que llega con el pedido ya armado también sale en ese arranque', async () => {
   const D = await (globalThis as any).window.claude.use();
   let seguir = () => {},
