@@ -12,12 +12,14 @@ import { distroEn, distros, entGeneral, entProy, leerEnt, nomEnt, sirve } from '
 import { S, rolesDe } from '../dominio/estado.ts';
 import { lecturaExterna } from '../dominio/externas.ts';
 import { permLocal } from '../dominio/eventos.ts';
+import { conBarra, flujoVivo, leerPasos, MAX_PARALELO, planTxt } from '../dominio/flujo.ts';
 import { leerLoop, loopVivo, ritmoTxt } from '../dominio/loop.ts';
-import { buscarProy, encolar, escribirle, hijos, nombrar, sumarMensaje, tarea } from '../dominio/tareas.ts';
+import { borrarPlantilla, guardarPlantilla, plantilla } from '../dominio/plantillas.ts';
+import { buscarProy, encolar, escribirle, hijos, nombrar, pasoDe, pasoQuieto, sinMensajes, sumarMensaje, tarea } from '../dominio/tareas.ts';
 import { D } from '../puente/escritorio.ts';
 import { detener } from './agentes.ts';
 import type { AccionGuardada, Escalacion, Mensaje, Modelo, Tarea } from '../dominio/tipos.ts';
-import { sinManejar, type Recibida } from '../dominio/acciones.ts';
+import { sinManejar, type De, type Recibida } from '../dominio/acciones.ts';
 import { abrirArchivos } from './archivos.ts';
 import { artifactParaChad, leerArtifacts } from './artifacts.ts';
 import { avisar } from './avisos.ts';
@@ -26,12 +28,14 @@ import { aPersona, permiso, responderEsc } from './consultas.ts';
 import { crearEfimera, detenerEfimera, finalizarEfimera, reintentarEfimera } from './efimeras.ts';
 import { avisarFaltantes, cargarRoles, entornoPara } from './entornos.ts';
 import { entregarLecturas, leerExterna } from './externas.ts';
+import { cortarFlujo, crearFlujo, pausarFlujo, reanudarFlujo, rehacerDesde, reintentarPaso } from './flujos.ts';
 import { guardar } from './guardado.ts';
 import { ahoraLoop, cortarLoop, limitesDe, pausarLoop, ponerLimites, reanudarLoop, subeLimites } from './loops.ts';
 import { loginListo, pedirLogin } from './sesiones.ts';
 
 const ES_SUYA = 'Eso lo contesta la persona: en un turno automático no se responde por ella.';
 const SOLO_PERSONA = 'Un loop solo se crea o se maneja a pedido de la persona, no en un turno automático.';
+const FLUJO_PERSONA = 'Un workflow solo se crea o se maneja a pedido de la persona, no en un turno automático.';
 /**
  * Deja un pedido esperando el OK de la persona, en el mensaje m. Con acciones, aprobarlo ejecuta justo esas; si no, abre un turno del
  * Orquestador con lo que dice como.
@@ -57,7 +61,41 @@ function pedirOk(m: Mensaje, que: string, como: string, acciones?: AccionGuardad
   return true;
 }
 /** Esa acción no hace nada todavía: solo pregunta. */
-export const soloPideOk = (a: AccionGuardada & { loop?: unknown }) => a.tipo === 'crear_tarea' && !!a.loop;
+export const soloPideOk = (a: AccionGuardada & { loop?: unknown }) => (a.tipo === 'crear_tarea' && !!a.loop) || a.tipo === 'crear_workflow' || a.tipo === 'usar_plantilla';
+/** Lo que se le puede hacer a un workflow. */
+const HACER_FLUJO: Record<string, (t: Tarea | null | undefined, paso: unknown) => string> = { pausar: pausarFlujo, reanudar: reanudarFlujo, cortar: cortarFlujo, reintentar: reintentarPaso, desde: rehacerDesde };
+/** Con el plan ya aprobado lo crea; si no, se lo muestra entero a la persona. */
+function pedirFlujo(a: De<'crear_workflow'>, m: Mensaje, aprobado: boolean) {
+  const p = buscarProy(a.proyecto);
+  if (!p) return 'No existe ese proyecto.';
+  const titulo = String(a.titulo || '').replace(/\s+/g, ' ').trim().slice(0, 140),
+    objetivo = String(a.objetivo || '').trim();
+  if (!titulo) return 'Falta el título.';
+  if (!objetivo) return 'No creé el workflow. Falta el objetivo.';
+  const leidos = leerPasos(a.pasos);
+  if (typeof leidos === 'string') return 'No creé el workflow. ' + leidos;
+  // Lo que se muestra es lo que va a correr, aunque después cambie el modelo por defecto o venga de otro proyecto. Un agente que no está
+  // instalado ahí corre como general, igual que en una tarea.
+  const pasos = leidos.map(x => ({ ...x, rol: rolesDe(entProy(p)).some(r => r.n === x.rol) ? x.rol : 'general', modelo: x.modelo || S.config.mEmp })),
+    ticket = String(a.ticket || '').replace(/\D/g, ''),
+    worktree = !!a.worktree && !!ticket,
+    prioridad = esPrio(a.prioridad) ? a.prioridad : 'normal';
+  if (aprobado) {
+    crearFlujo({ titulo, objetivo, proyectoId: p.id, ticket, usarWt: worktree, prio: prioridad, pasos });
+    return 'ok';
+  }
+  const como = [
+    'Objetivo:',
+    conBarra(objetivo),
+    `Pasos: ${pasos.length}. Los que solo leen van hasta de a ${MAX_PARALELO}; los que editan, de a uno.`,
+    `Carpeta: ${worktree ? 'un worktree nuevo para el ticket ' + ticket : 'la del proyecto' + (a.worktree ? ' (sin worktree: falta el ticket)' : '')}`,
+    'Push, PR, merge, publicar y deploy quedan bloqueados en los pasos.',
+    '',
+    planTxt(pasos)
+  ].join('\n');
+  pedirOk(m, `Crear el workflow “${titulo}” en ${p.nombre}`, como, [{ tipo: 'crear_workflow', proyecto: p.id, titulo, objetivo, ticket, worktree, prioridad, pasos } as AccionGuardada]);
+  return 'ok';
+}
 /** Devuelve 'ok' o el motivo por el que no se pudo, para mostrarlo en el chat. */
 async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], persona: boolean, aprobado: boolean): Promise<string> {
   const t = 'tarea' in a && a.tarea ? tarea(a.tarea) : null,
@@ -181,10 +219,31 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
       pedirOk(m, `Subir los límites del loop “${t.titulo}”`, `Ahora: ${de(l)}\nQueda: ${de({ ...l, ...x })}\nVa por la vuelta ${l.vuelta}. Condición: ${l.hasta}`, [a]);
       return 'ok';
     }
+    case 'crear_workflow':
+      return persona ? pedirFlujo(a, m, aprobado) : FLUJO_PERSONA;
+    case 'workflow': {
+      if (!t) return 'No existe la tarea.';
+      if (!persona) return FLUJO_PERSONA;
+      const hacer = Object.hasOwn(HACER_FLUJO, String(a.hacer)) && HACER_FLUJO[String(a.hacer)];
+      return hacer ? hacer(t, a.paso) || 'ok' : `No sé qué hacer con el workflow: ${Object.keys(HACER_FLUJO).join(', ')}.`;
+    }
+    case 'guardar_plantilla':
+      if (!t) return 'No existe la tarea.';
+      return persona ? guardarPlantilla(t, a.nombre) || 'ok' : FLUJO_PERSONA;
+    case 'usar_plantilla': {
+      if (!persona) return FLUJO_PERSONA;
+      const pl = plantilla(a.plantilla);
+      if (!pl) return 'No existe esa plantilla.';
+      return pedirFlujo({ ...a, tipo: 'crear_workflow', titulo: a.titulo || pl.nombre, objetivo: String(a.pedido || '').trim() || pl.objetivo, pasos: pl.pasos }, m, aprobado);
+    }
+    case 'borrar_plantilla':
+      return persona ? borrarPlantilla(a.plantilla) || 'ok' : FLUJO_PERSONA;
     case 'iniciar':
       if (e) return reintentarEfimera(e) ? 'ok' : 'Esa Ephemeral task no está para reintentar.';
       if (!t) return 'No existe la tarea.';
       if (loopVivo(t)) return 'Es un loop: usá la acción loop con reanudar o ahora.';
+      if (flujoVivo(t)) return 'Es un workflow: usá la acción workflow con reanudar, reintentar o desde.';
+      if (pasoDe(t)) return 'Es un paso de un workflow: usá la acción workflow con reintentar o desde.';
       // Un mensaje del mismo plan pudo ponerla en la cola antes.
       if (t.estado === 'encola') return 'ok';
       // Sin sesión y esperando: se cerró la app mientras leía un artifact.
@@ -192,19 +251,22 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
       encolar(t);
       return 'ok';
     case 'detener':
+      if (flujoVivo(t)) return 'Es un workflow: usá la acción workflow con pausar o cortar.';
       return (e ? detenerEfimera(e) : detener(t)) ? 'ok' : 'No está trabajando.';
     case 'mensaje': {
       if (e) return 'Es una Ephemeral task: no recibe mensajes.';
       if (!t) return 'No existe la tarea.';
       const texto = String(a.texto || '').trim();
       if (!texto) return 'Falta el texto.';
+      const no = sinMensajes(t);
+      if (no) return no;
       if (t.estado === 'curso') return 'Está trabajando: probá cuando termine el turno.';
       // Un loop que se cortó antes de que su primera vuelta empezara arranca con esto, como tarea común.
-      if (!t.sesion && (t.estado === 'hecha' || (t.estado === 'revisar' && !t.loop))) return 'La tarea nunca arrancó y ya no está para iniciar.';
+      if (!t.sesion && (t.estado === 'hecha' || (t.estado === 'revisar' && !t.loop && !t.flujo))) return 'La tarea nunca arrancó y ya no está para iniciar.';
       const x = escDe(t.id);
       if (x && ajena(x)) return ES_SUYA;
       if (x) cerrarEsc(x, texto, 'vos');
-      if ((t.sesion || t.loop) && t.estado !== 'encola') escribirle(t, texto);
+      if ((t.sesion || t.loop || t.flujo) && t.estado !== 'encola') escribirle(t, texto);
       else sumarMensaje(t, texto);
       return 'ok';
     }
@@ -213,6 +275,8 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
       if (!t) return 'No existe la tarea.';
       // Lo que falta en git no se puede hacer adentro: push y PR están bloqueados.
       if (loopVivo(t)) return 'Es un loop en marcha: cortalo primero.';
+      if (flujoVivo(t)) return 'Es un workflow en marcha: cortalo primero.';
+      if (pasoDe(t)) return 'Es un paso de un workflow: se cierra solo.';
       if (!a.forzar) {
         const f = await cerrar(t);
         if (!f) return 'ok';
@@ -242,7 +306,9 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
     case 'leer_artifact': {
       if (!a.link) return 'Falta el link.';
       if (t) {
-        t.estado = 'esperando';
+        const no = sinMensajes(t);
+        if (no) return no;
+        if (!pasoQuieto(t)) t.estado = 'esperando';
         leerArtifacts(t, [a.link]);
       } else artifactParaChad(a.link);
       return 'ok';

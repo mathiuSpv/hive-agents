@@ -44,7 +44,7 @@ export function legible(s: string) {
   const L = (v: unknown) => ([] as unknown[]).concat(v || []).map(String);
   return String(s || '')
     .replace(/```siguiente[\s\S]*?```/gi, '')
-    .replace(/```(escalar|login|artifact|equipo|responder|subir|abrir|vuelta)\s*([\s\S]*?)```/gi, (m, k: string, c: string) => {
+    .replace(/```(escalar|login|artifact|equipo|responder|subir|abrir|vuelta|veredicto)\s*([\s\S]*?)```/gi, (m, k: string, c: string) => {
       let j;
       try {
         j = JSON.parse(c);
@@ -71,6 +71,13 @@ export function legible(s: string) {
         return (
           `**Vuelta: ${j.cumplido === true ? 'cumplió la condición' : j.avance === true ? 'con avance' : 'sin avance'}.** ${String(j.evidencia || '')}` +
           (j.notas ? '\n\n**Para la próxima:** ' + String(j.notas) : '')
+        );
+      if (k === 'veredicto')
+        return (
+          `**Veredicto: ${j.aprueba === true ? 'aprueba' : j.aprueba === false ? 'pide cambios' : 'no se pronunció'}.**` +
+          L(j.hallazgos)
+            .map(h => '\n- ' + h)
+            .join('')
         );
       if (k === 'abrir') return '**Te abrió:** ' + L(j.rutas || j.ruta).join(', ');
       if (k === 'login')

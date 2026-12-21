@@ -1,23 +1,20 @@
 // Turnos de los agentes: arranque, eventos, cierre del turno y vigilancia de los trabados.
 import { emitir } from '../base/bus.ts';
-import { unir } from '../base/rutas.ts';
 import { isRes, bloquesMsg } from '../base/eventos.ts';
-import { enLinux } from '../base/sistema.ts';
 import { uid, lista } from '../base/texto.ts';
 import { bloques, sacarEsc, sinBloques, sugDe } from '../dominio/bloques.ts';
 import { chatSis, feed } from '../dominio/chat.ts';
 import { VIG } from '../dominio/constantes.ts';
 import { escDeJefe, motivoCritica } from '../dominio/escalaciones.ts';
-import { distroEn, entDe, lugarDe, lugarProy } from '../dominio/entornos.ts';
+import { entDe, lugarDe } from '../dominio/entornos.ts';
 import { S, permBase, procs, rolesDe } from '../dominio/estado.ts';
 import { descItem, entradas, resTool } from '../dominio/eventos.ts';
 import { usaComite } from '../dominio/limites.ts';
 import { abrirTurno, aPrevia, cancelar, enVuelta, loopVivo, pausar, recibido } from '../dominio/loop.ts';
-import { SIG_EMP, notaEquipo, notaLoop, notaSes, notaVuelta, promptTarea, sisEmp } from '../dominio/prompts.ts';
+import { SIG_EMP, notaEquipo, notaIntegrar, notaLoop, notaPaso, notaSes, notaVuelta, promptTarea, sisEmp } from '../dominio/prompts.ts';
 import { publica, reglasPublicar } from '../dominio/publicar.ts';
-import { aBandeja, agente, cancelarPermisos, devolver, equipoDe, crearHijo, entregar, equipoActual, hijos, jefeDe, linaje, loopDe, porNombre, proy, tarea } from '../dominio/tareas.ts';
+import { aBandeja, agente, cancelarPermisos, descendientes, devolver, equipoDe, crearHijo, entregar, equipoActual, hijos, jefeActivo, jefeDe, linaje, loopDe, pasoDe, porNombre, proy, tarea } from '../dominio/tareas.ts';
 import { args, esNativa, liberarSesion, SESION_GRACIA } from '../puente/claude.ts';
-import { nuevoWorktree } from '../puente/git.ts';
 import { avisarFaltantes, finDeSesion, resolverDudoso } from './entornos.ts';
 import type { Evento } from '../base/eventos.ts';
 import type { Consulta, Contexto, Item, Permiso, Proyecto, Tarea } from '../dominio/tipos.ts';
@@ -29,11 +26,13 @@ import { faltaDe, marcarHecha, pendGit } from './cierre.ts';
 import { correr } from './claude.ts';
 import { comite, revisarOChad } from './comite.ts';
 import { aCritica, nuevaEsc, responderEsc, subirEsc } from './consultas.ts';
+import { detuvoPaso, fallarPaso, terminarPaso } from './flujos.ts';
 import { guardar, guardarPendiente, marca, push } from './guardado.ts';
 import { notaRelacionadas } from './historial.ts';
 import { mcpEmp } from './mcp.ts';
 import { limpiarPw, pedirLogin, prepSesiones } from './sesiones.ts';
 import { cerrarVuelta, quedaPendiente } from './vueltas.ts';
+import { crearWt, nombreWt } from './worktree.ts';
 
 /** Lo que se va juntando mientras un agente trabaja. */
 interface Turno extends Contexto {
@@ -51,6 +50,9 @@ interface Turno extends Contexto {
   leido?: ReturnType<typeof setTimeout>;
 }
 const turnos = new Map<string, Turno>();
+const EDITAN = ['Edit', 'Write', 'NotebookEdit'];
+/** Trabaja sin que nadie mire entre un turno y otro: lo que publica se bloquea. */
+const sinPublicar = (t: Tarea) => !!loopDe(t) || !!pasoDe(t);
 export function vigilar() {
   if (S.config.vigilar === false) return;
   const now = Date.now();
@@ -78,26 +80,6 @@ export function vigilar() {
     }
   }
 }
-/** La rama y la carpeta del worktree de la tarea, con su ticket y su título. */
-function nombreWt(t: Tarea) {
-  const n = String(t.ticket || '').replace(/\D/g, '');
-  if (!n) throw new Error('falta el número de ticket');
-  const slug = t.titulo
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 40);
-  return { rama: `feature/${n}-${slug}`, dir: `${n}-${slug}` };
-}
-async function crearWt(t: Tarea, p: Proyecto) {
-  const { rama, dir: nom } = nombreWt(t),
-    dir = unir(p.path.replace(enLinux() ? /\/+$/ : /[\\/]+$/, '') + '.wt', nom);
-  await nuevoWorktree({ ...lugarProy(p), distro: distroEn(t.entorno || 'windows') }, dir, rama);
-  t.worktree = dir;
-  t.rama = rama;
-}
 /** La carpeta del proyecto no es un repo (suele tener varios adentro): arranca ahí y el agente crea su worktree en el repo que toque. */
 function sinRepo(t: Tarea, p: Proyecto) {
   t.usarWt = false;
@@ -117,6 +99,7 @@ export async function iniciar(t: Tarea) {
       t.estado = 'interrumpida';
       t.error = 'No pude mirar en la sesión de Claude si le había llegado lo último que se le mandó: ' + falla;
       pausar(t, 'No pude arrancar la vuelta.');
+      if (pasoDe(t)) fallarPaso(t, t.error);
     }
     guardar();
     emitir('todo');
@@ -127,6 +110,7 @@ export async function iniciar(t: Tarea) {
   const p = proy(t.proyectoId);
   // Cada vuelta de un loop empieza en una sesión nueva. La de la anterior queda en la tarea hasta que arranca.
   const l = loopVivo(t),
+    paso = pasoDe(t),
     nueva = !t.sesion || (!!l && !enVuelta(l)),
     ent = (t.entorno = entDe(t));
   avisarFaltantes(ent);
@@ -146,12 +130,13 @@ export async function iniciar(t: Tarea) {
   const ses = await prepSesiones(t, ent).catch(() => []);
   const sm = ses.find(x => x.slug === t.cuenta) || ses.find(x => x.slug === S.config.cuentaDef) || ses[0];
   const mcp = await mcpEmp(p, ent, t, sm).catch(() => null);
-  const pedidoVis = nueva ? promptTarea(t, p) + (l ? notaLoop(l, mensaje) : '') : mensaje || 'Seguí con la tarea donde quedaste.',
+  const pedidoVis = nueva ? promptTarea(t, p) + (l ? notaLoop(l, mensaje) : t.flujo ? notaIntegrar(t.flujo, mensaje) : '') : mensaje || 'Seguí con la tarea donde quedaste.',
     prompt = pedidoVis + notaSes(ses, sm),
-    rel = nueva ? await notaRelacionadas(t, equipoDe(t)) : '';
+    // Lo que hicieron los demás pasos ya va en el pedido.
+    rel = nueva ? await notaRelacionadas(t, paso ? [jefeDe(t)!, ...hijos(jefeDe(t)!)] : t.flujo ? [t, ...hijos(t)] : equipoDe(t)) : '';
   const dirs = await dirsAdjuntos(prompt, lugarDe(t));
   const sesion = nueva ? uid() : t.sesion!,
-    texto = prompt + rel + notaEquipo(t) + '\n\n' + (l ? notaVuelta() : SIG_EMP),
+    texto = prompt + rel + notaEquipo(t) + '\n\n' + (l ? notaVuelta() : paso ? notaPaso(paso) : SIG_EMP),
     // Sin poder medirla no se va a reconocer nada: en la duda se repite, no se pierde.
     desde = nueva ? 0 : await finDeSesion(t).catch(() => Number.MAX_SAFE_INTEGER);
   // Queda en el disco antes de mandarlo: si la app se corta, al volver se sabe qué buscar y en qué sesión.
@@ -177,6 +162,7 @@ export async function iniciar(t: Tarea) {
   delete t.novedades;
   t.mensaje = null;
   t.sugerencia = null;
+  delete t._recien;
   t.estado = 'curso';
   t.error = null;
   t.act = Date.now();
@@ -196,7 +182,7 @@ export async function iniciar(t: Tarea) {
           nombre: `${t.nombre ? t.nombre + ': ' : ''}${t.ticket ? '#' + t.ticket + ' ' : ''}${t.titulo}`.slice(0, 60),
           modo: S.config.modo,
           permisos,
-          denegar: loopDe(t) ? reglasPublicar(ent) : null,
+          denegar: [...(paso && !paso.escribe ? EDITAN : []), ...(sinPublicar(t) ? reglasPublicar(ent) : [])],
           mcp,
           dirs
         }),
@@ -250,7 +236,8 @@ function evEmp(t: Tarea, o: Evento, ctx: Turno) {
     const b = ctx.tools[o.tool_use_id!];
     const it: Item = { tool: o.tool_name!, input: b?.input || {} };
     // Estas no se pueden aprobar: preguntarlas no serviría. El agente ya recibió que están bloqueadas.
-    if (loopDe(t) && publica(it)) feed(t, 'al', 'HiveAgents lo bloqueó, en un loop no se publica: ' + descItem(it));
+    if (sinPublicar(t) && publica(it)) feed(t, 'al', `HiveAgents lo bloqueó, en un ${loopDe(t) ? 'loop' : 'workflow'} no se publica: ` + descItem(it));
+    else if (pasoDe(t)?.escribe === false && EDITAN.includes(it.tool)) feed(t, 'al', 'HiveAgents lo bloqueó, el paso es de solo lectura: ' + descItem(it));
     else if (!esNativa(it.tool, it.input) && !ctx.den.some(d => descItem(d) === descItem(it))) ctx.den.push(it);
   }
   if (isRes(o)) {
@@ -270,6 +257,7 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
   // Si además la detuvieron a mano, manda eso.
   if ((t.loop || t._cerrar) && t._det) delete t._trabada;
   const l = loopVivo(t),
+    paso = pasoDe(t),
     // Una vuelta que falla se cierra: lo que le habían escrito va en la que sigue, en una sesión nueva.
     fallo = !l || t._det ? '' : t._trabada ? 'HiveAgents la frenó: ' + t._trabada : ctx.den.length ? '' : ctx.final == null || ctx.err ? errorDe(ctx, r) : '';
   // Si contestó y cerró el turno, aunque sea con un error, lo recibió.
@@ -289,6 +277,13 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
     marca(t, 'sis', fallo);
     feed(t, 'al', fallo);
     cerrarVuelta(t, { falla: fallo, empezo });
+  } else if (t._trabada && paso) {
+    const m = 'HiveAgents la frenó: ' + t._trabada;
+    delete t._trabada;
+    delete t._det;
+    marca(t, 'sis', m);
+    feed(t, 'al', m);
+    fallarPaso(t, m);
   } else if (t._trabada) {
     const m = t._trabada;
     delete t._trabada;
@@ -309,6 +304,7 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
       delete t.novedades;
     }
     delete t._cortado;
+    if (!t._cerrar) detuvoPaso(t);
     aPrevia(t);
     cancelar(t);
     const q = t._cerrar ? 'Cortada: terminó la vuelta.' : 'Detenida por vos.';
@@ -325,7 +321,8 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
     t.error = errorDe(ctx, r);
     feed(t, 'al', 'Se cortó: ' + t.error);
     const j = jefeDe(t);
-    if (j) aBandeja(j, 'fin', `${agente(t)} se cortó ("${t.titulo}"): ${t.error}`);
+    if (paso) fallarPaso(t, t.error);
+    else if (j) aBandeja(j, 'fin', `${agente(t)} se cortó ("${t.titulo}"): ${t.error}`);
   } else {
     const fin = ctx.final,
       j = jefeDe(t);
@@ -345,14 +342,14 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
     }
     let nuevos = 0;
     for (const b of bloques(fin, 'equipo')) {
-      if (linaje(t).length < 2) for (const h of (Array.isArray(b.sumar) ? b.sumar : []).slice(0, 8)) if (crearHijo(t, h)) nuevos++;
-      for (const mm of Array.isArray(b.mensajes) ? b.mensajes : []) {
+      if (linaje(t).length < 2 && !paso) for (const h of (Array.isArray(b.sumar) ? b.sumar : []).slice(0, 8)) if (crearHijo(t, h)) nuevos++;
+      for (const mm of !paso && Array.isArray(b.mensajes) ? b.mensajes : []) {
         const h = porNombre(equipoActual(t), mm.a);
         if (!h || !mm.texto || h.estado === 'hecha') continue;
         const tx = 'Mensaje de ' + (t.nombre || 'tu responsable') + ':\n' + mm.texto;
         entregar(h, tx);
       }
-      for (const n of Array.isArray(b.cerrar) ? b.cerrar : []) {
+      for (const n of !paso && Array.isArray(b.cerrar) ? b.cerrar : []) {
         const h = porNombre(equipoActual(t), n);
         if (h && !procs.has(h.id) && h.estado !== 'encola') {
           h.estado = 'hecha';
@@ -380,8 +377,8 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
         const x = nuevaEsc<Consulta>(t, { tipo: 'consulta', nivel: 'gestos', ...e });
         aCritica(x, cr);
       } else {
-        const vivo = j && !['hecha', 'interrumpida'].includes(j.estado);
-        nuevaEsc<Consulta>(t, { tipo: 'consulta', nivel: vivo ? 'jefe' : 'vos', con: vivo ? j.id : null, ...e });
+        const vivo = jefeActivo(t);
+        nuevaEsc<Consulta>(t, { tipo: 'consulta', nivel: vivo ? 'jefe' : 'vos', con: vivo ? vivo.id : null, ...e });
         if (!vivo) feed(t, 'al', 'Consulta: ' + e.pregunta);
       }
     } else if (activos) {
@@ -391,6 +388,12 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
       // Con algo sin resolver o sin leer, la vuelta sigue.
       if (quedaPendiente(t)) t.estado = 'esperando';
       else cerrarVuelta(t, { texto: fin });
+    } else if (paso) {
+      // Con algo sin leer, el paso sigue.
+      if (quedaPendiente(t)) t.estado = 'esperando';
+      else if (bloques(fin, 'equipo').some(b => lista(b.sumar).length))
+        fallarPaso(t, 'Quiso armar un equipo, y los pasos de un workflow no pueden.', 'Los pasos de un workflow no arman equipos: hacé tu parte vos y cerrá.');
+      else terminarPaso(t, fin);
     } else if (!j && usaComite(t)) {
       t.final = sinBloques(fin).slice(0, 3000);
       feed(t, 'ok', sinBloques(fin) || 'Terminó su turno.');
@@ -430,8 +433,9 @@ const errorDe = (ctx: Turno, r: FinClaude) =>
 export function detener(t?: Tarea | null) {
   if (!t) return false;
   const c = procs.get(t.id);
-  if ((c === null || (!c && loopVivo(t))) && t.estado === 'encola') {
+  if ((c === null || (!c && (loopVivo(t) || pasoDe(t)))) && t.estado === 'encola') {
     t.estado = 'interrumpida';
+    detuvoPaso(t);
     cancelar(t);
     pausar(t, 'La detuviste.');
     marca(t, 'sis', 'Detenida por vos.');
@@ -445,12 +449,17 @@ export function detener(t?: Tarea | null) {
   c.kill().catch(() => {});
   return true;
 }
+/** Un workflow se lleva sus pasos: sin él no tienen quién los ordene. */
 export function quitarTarea(id: string) {
-  procs
-    .get(id)
-    ?.kill()
-    .catch(() => {});
-  liberarSesion(tarea(id)?.sesion);
-  S.tareas = S.tareas.filter(t => t.id !== id);
-  S.esc = S.esc.filter(x => x.tareaId !== id);
+  const t = tarea(id),
+    ids = new Set([id, ...(t?.flujo ? descendientes(t).map(h => h.id) : [])]);
+  for (const i of ids) {
+    procs
+      .get(i)
+      ?.kill()
+      .catch(() => {});
+    liberarSesion(tarea(i)?.sesion);
+  }
+  S.tareas = S.tareas.filter(t => !ids.has(t.id));
+  S.esc = S.esc.filter(x => !ids.has(x.tareaId));
 }

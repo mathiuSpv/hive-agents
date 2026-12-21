@@ -456,7 +456,7 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«14040:38547fda8514» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«16405:68f158f6653a» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
@@ -508,7 +508,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«2054:04fc8396b011» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«3780:d6f87ccdfa44» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "writeFile",
@@ -741,7 +741,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«3474:8629ffdfe9f4» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«5200:bc96182507bd» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "notify",
@@ -1220,7 +1220,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«5374:176420d1c142» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«7100:ac27726904da» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "notify",
@@ -1506,7 +1506,7 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«14040:38547fda8514» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«16405:68f158f6653a» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
@@ -1558,7 +1558,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«2054:fc85cfebd6cc» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«3780:b5fa6fba5c6e» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "exec",
@@ -1932,7 +1932,7 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«14040:38547fda8514» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«16405:68f158f6653a» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
@@ -1984,7 +1984,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«2055:eab61d118a67» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«3781:6d10f8e05d98» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "writeFile",
@@ -2447,7 +2447,7 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«14040:38547fda8514» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«16405:68f158f6653a» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
@@ -2499,7 +2499,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«2057:c7233d94600d» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«3783:ce9d02c3764c» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "writeFile",
@@ -2922,7 +2922,7 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«14040:38547fda8514» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«16405:68f158f6653a» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
@@ -2974,7 +2974,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«2055:54645cc4521f» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«3781:e58cd9124455» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "exists",
@@ -3104,7 +3104,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«2784:ba7cc8b14616» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«4510:9b425355f0aa» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "spawn",
@@ -3139,7 +3139,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«2521:9106f4677e6d» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«4247:864f2acf5f1c» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ]
   ],
   "logs": {
@@ -3386,7 +3386,7 @@
      "--model",
      "opus",
      "--append-system-prompt",
-     "«14040:38547fda8514» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
+     "«16405:68f158f6653a» Te llamás Orquestador: sos el orquestador de HiveAgents, el tablero con el que l",
      "-n",
      "Orquestador (HiveAgents)",
      "--dangerously-skip-permissions",
@@ -3438,7 +3438,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«2054:217fd2a12ee5» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«3780:7b145d05ddea» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "writeFile",

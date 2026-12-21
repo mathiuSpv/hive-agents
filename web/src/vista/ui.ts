@@ -15,7 +15,7 @@ interface Ui {
   abajo: boolean;
   /** Proyecto por el que se filtra el tablero. */
   proyecto: string | null;
-  /** Tarea que espera el segundo clic para quitarse, o "loop:" y la tarea si es para cortar su loop. */
+  /** Tarea que espera el segundo clic para quitarse, o "loop:", "flujo:" o "desde:" y la tarea si es para cortar su loop o su workflow, o para rehacer desde un paso. */
   quitarArm: string | null;
   /** Tarea del diálogo de cierre. */
   cerrando: string | null;

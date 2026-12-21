@@ -15,6 +15,7 @@ import { esRepo, git, gitOk } from '../puente/git.ts';
 import { avisar } from './avisos.ts';
 import { guardar } from './guardado.ts';
 import { revisar } from './lectura.ts';
+import { tocados } from './tocados.ts';
 import type { Comite, Tarea, VotoComite } from '../dominio/tipos.ts';
 
 const SEVERIDADES = ['alta', 'media', 'baja'] as const;
@@ -133,13 +134,15 @@ export async function comite(t: Tarea) {
     return;
   }
   const mod = S.config.comiteMod && MOD.includes(S.config.comiteMod) ? S.config.comiteMod : 'sonnet';
+  const tocaron = t.flujo ? [...(await tocados(t))] : [];
+  if (!vigente()) return;
   const repos = lugares.length > 1 || lugares[0] !== lugar ? lugares.map(l => nomRepo(l, lugar)) : [];
   const V = await Promise.all(
     secs.map(async k =>
       unirVotos(
         await Promise.all(
           lugares.map((l, i) =>
-            revisar(l, mod, promptCom(t, p, k, repos[i])).then((v): VotoComite => ({
+            revisar(l, mod, promptCom(t, p, k, repos[i], tocaron)).then((v): VotoComite => ({
               sector: k,
               modelo: mod,
               aprueba: v?.aprueba === true ? true : v?.aprueba === false ? false : null,

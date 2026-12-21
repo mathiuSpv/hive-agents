@@ -11,6 +11,8 @@ import { D } from '../puente/escritorio.ts';
 import { contarPr, esRepo, git, gitOk } from '../puente/git.ts';
 import { avisar } from './avisos.ts';
 import { guardar } from './guardado.ts';
+import { cerrarFlujo } from './flujos.ts';
+import { nuncaArranco, tocados } from './tocados.ts';
 import { cerrarEquipo } from './vueltas.ts';
 
 /** Lo que le falta a una tarea para quedar cerrada, como verbos (items) y en detalle (det). */
@@ -32,21 +34,15 @@ export async function pendGit(t: Tarea): Promise<Pendiente | null> {
     return { items: [], det: [], rama: '', falla: (e as Error).message };
   }
 }
-/** Los archivos que tocó la tarea según su registro. Vacío no quiere decir ninguno: lo que edita con Bash no queda anotado. */
-async function tocados(t: Tarea) {
-  try {
-    await D.idx.sync([docIdx(t)]);
-    return new Set(((await D.idx.arch(t.id)) || []).map(claveRuta));
-  } catch {
-    return new Set<string>();
-  }
-}
 const plural = (n: number, s: string) => `${n} ${s}${n > 1 ? 's' : ''}`;
-/** Sin worktree, la carpeta se comparte: cuenta los archivos que tocó la tarea o, si no se sabe cuáles son, todos. */
+/**
+ * Sin worktree, la carpeta se comparte: cuenta los archivos que tocó la tarea o, si no se sabe cuáles son, todos. En un workflow, todos: sus
+ * pasos, también los de lectura, pueden cambiar archivos con comandos sin que quede anotado.
+ */
 async function cambios(t: Tarea, lugar: Lugar) {
-  const mias = t.worktree ? null : await tocados(t);
+  const mias = t.worktree || t.flujo ? null : await tocados(t);
   // Una tarea que nunca arrancó no pudo cambiar nada.
-  if (mias && !mias.size && !t.sesion) return { n: 0, det: '' };
+  if ((t.flujo || (mias && !mias.size)) && nuncaArranco(t)) return { n: 0, det: '' };
   const top = mias?.size ? (await gitOk(lugar, ['rev-parse', '--show-toplevel'])).trim() : '';
   const rutaDe = (l: string) => {
     let r = l.slice(3).replace(/^"|"$/g, '');
@@ -63,7 +59,7 @@ async function cambios(t: Tarea, lugar: Lugar) {
     det:
       plural(n, 'archivo') +
       ' sin commitear' +
-      (mias && !mias.size ? ' en el repo (no sé cuáles son de esta tarea)' : otros ? ` (y ${otros} más en el repo que no figuran como de esta tarea)` : '')
+      (t.flujo && !t.worktree ? ' en el repo (de un workflow cuento todos)' : mias && !mias.size ? ' en el repo (no sé cuáles son de esta tarea)' : otros ? ` (y ${otros} más en el repo que no figuran como de esta tarea)` : '')
   };
 }
 async function revisarRepo(t: Tarea, lugar: Lugar): Promise<Pendiente> {
@@ -132,6 +128,7 @@ export async function cerrar(t: Tarea): Promise<Pendiente | null> {
 }
 export function marcarHecha(t: Tarea) {
   if (loopVivo(t)) cerrarEquipo(t);
+  cerrarFlujo(t, 'La marcaron hecha.');
   terminar(t, 'La marcaron hecha.');
   t.estado = 'hecha';
   t.act = Date.now();

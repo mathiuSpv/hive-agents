@@ -3,16 +3,18 @@ import { esc } from '../base/texto.ts';
 import { COLS, COM_TXT, SECTORES } from '../dominio/constantes.ts';
 import { efimera } from '../dominio/efimeras.ts';
 import { escDe } from '../dominio/escalaciones.ts';
-import { S, roles } from '../dominio/estado.ts';
+import { S, roles, vivos } from '../dominio/estado.ts';
 import { col, estadoTxt, teToca } from '../dominio/tablero.ts';
+import { flujoVivo } from '../dominio/flujo.ts';
 import { enEspera, loopVivo } from '../dominio/loop.ts';
-import { agente, archivos, equipoDe, proy, tarea } from '../dominio/tareas.ts';
+import { agente, archivos, equipoDe, pasoDe, proy, sinMensajes, tarea } from '../dominio/tareas.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { reposDe } from '../servicios/repos.ts';
 import { actividad } from './actividad.ts';
 import { ICO, pcol } from './dibujos.ts';
 import { $, revBaj } from './dom.ts';
 import { pintarEfi } from './efimeras.ts';
+import { claveFlujo, flujoHtml, pasosHtml } from './flujos.ts';
 import { claveLoop, loopHtml, loopPanel } from './loops.ts';
 import { cadena, consultas, decPanel, detalles, metricas, tablaArch } from './resumen.ts';
 import { phSug } from './sugerencias.ts';
@@ -20,8 +22,9 @@ import { ui } from './ui.ts';
 
 function acciones(t: Tarea) {
   const b: string[] = [];
-  // Entre vueltas, un loop se maneja desde su franja.
-  const s = loopVivo(t) && t.estado !== 'curso' ? '' : t.estado;
+  // Entre vueltas, un loop se maneja desde su franja. Un workflow y sus pasos, desde la lista de pasos.
+  const paso = pasoDe(t),
+    s = (loopVivo(t) || flujoVivo(t) || paso) && t.estado !== 'curso' ? '' : t.estado;
   if (s === 'nueva') b.push('<button class="pri ib" data-a="iniciar" title="Iniciar" aria-label="Iniciar">▶</button>');
   if (s === 'encola') b.push('<button class="ib" data-a="sacar" title="Sacar de la cola" aria-label="Sacar de la cola">⏏</button>');
   if (s === 'curso') b.push('<button class="ib" data-a="detener" title="Detener" aria-label="Detener">⏹</button>');
@@ -31,23 +34,25 @@ function acciones(t: Tarea) {
   b.push(
     `<button class="ib" data-a="resumen" title="${ui.resumen ? 'Cerrar resumen' : 'Resumen'}" aria-label="${ui.resumen ? 'Cerrar resumen' : 'Resumen'}">${ui.resumen ? '✕' : '📊'}</button>`
   );
-  b.push(
-    `<button class="ib" data-a="quitar" title="${ui.quitarArm === t.id ? 'Confirmar: quitar del tablero' : 'Quitar del tablero'}" aria-label="Quitar del tablero">${ui.quitarArm === t.id ? '🗑 ¿Seguro?' : '🗑'}</button>`
-  );
+  if (!paso)
+    b.push(
+      `<button class="ib" data-a="quitar" title="${ui.quitarArm === t.id ? 'Confirmar: quitar del tablero' : 'Quitar del tablero'}" aria-label="Quitar del tablero">${ui.quitarArm === t.id ? '🗑 ¿Seguro?' : '🗑'}</button>`
+    );
   return b.map(h => h.replace('data-a=', `data-id="${esc(t.id)}" data-a=`)).join('');
 }
 function cabecera(t: Tarea) {
   const c = col(t),
     i = COLS.findIndex(q => q[0] === c);
-  const al = (t.estado === 'interrumpida' && !loopVivo(t)) || (t.estado === 'esperando' && teToca(t));
+  const paso = pasoDe(t);
+  const al = (t.estado === 'interrumpida' && !loopVivo(t) && (!paso || paso.estado === 'fallo')) || flujoVivo(t)?.estado === 'detenido' || (t.estado === 'esperando' && teToca(t));
   const p = proy(t.proyectoId),
     tit = p.nombre + ' - ' + t.titulo,
     R = reposDe(t),
     dedicado = t.rol && t.rol !== 'general',
     mod = t.modelo || S.config.mEmp;
-  return `<div class="dt"><h2 title="${esc(tit)}"><span class="pn" style="--pc:${pcol(t.proyectoId)}">${esc(p.nombre)}</span> - ${esc(t.titulo)}</h2><button class="x" data-a="cerrar" aria-label="Cerrar">×</button></div><div class="chips">${t.sesion ? `<button type="button" class="chip cid" data-a="copiarId" data-id="${esc(t.sesion)}" title="Sesión de Claude Code de este agente: ${esc(t.sesion)} (clic para copiar)">Sesión ${esc(t.sesion.slice(0, 8))} ⧉</button>` : `<span class="chip" title="Todavía no arrancó: la sesión se crea en el primer turno">Sin sesión</span>`}${R.map(r => `<span class="chip repo" title="Repositorio ${esc(r.repo)} · branch ${esc(r.rama)}">${esc(r.repo)} - ${esc(r.rama)}</span>`).join('')}${t.ticket ? `<span class="chip">Ticket ${esc(t.ticket)}</span>` : ''}</div>
-  <div class="crew"><div class="cw"><i>${ICO.cpu}</i><div><span>Modelo desplegado</span><b>${esc(mod[0]!.toUpperCase() + mod.slice(1))}</b><small>${esc(t.modeloReal || (t.modelo ? 'Elegido para esta tarea' : 'Por defecto de Ajustes'))}</small></div></div><div class="cw"><i>${ICO.emp}</i><div><span>Agente</span><b>${esc(agente(t))}</b>${dedicado ? '' : '<small>Claude Code estándar, sin agente especial</small>'}</div>${dedicado ? `<button type="button" class="cred" data-a="credencial" data-id="${esc(t.id)}" title="Credencial: definición del agente" aria-label="Credencial del agente">🪪</button>` : ''}</div></div>
-  ${loopHtml(t)}${equipoHtml(t)}${comiteHtml(t)}<div class="bt">${acciones(t)}</div>
+  return `<div class="dt"><h2 title="${esc(tit)}"><span class="pn" style="--pc:${pcol(t.proyectoId)}">${esc(p.nombre)}</span> - ${esc(t.titulo)}</h2><button class="x" data-a="cerrar" aria-label="Cerrar">×</button></div><div class="chips">${t.sesion ? `<button type="button" class="chip cid" data-a="copiarId" data-id="${esc(t.sesion)}" title="Sesión de Claude Code de este agente: ${esc(t.sesion)} (clic para copiar)">Sesión ${esc(t.sesion.slice(0, 8))} ⧉</button>` : t.flujo ? '<span class="chip" title="Trabajan sus pasos: cada uno tiene su sesión">Workflow</span>' : `<span class="chip" title="Todavía no arrancó: la sesión se crea en el primer turno">Sin sesión</span>`}${R.map(r => `<span class="chip repo" title="Repositorio ${esc(r.repo)} · branch ${esc(r.rama)}">${esc(r.repo)} - ${esc(r.rama)}</span>`).join('')}${t.ticket ? `<span class="chip">Ticket ${esc(t.ticket)}</span>` : ''}</div>
+  ${t.flujo && !t.sesion ? '' : `<div class="crew"><div class="cw"><i>${ICO.cpu}</i><div><span>Modelo desplegado</span><b>${esc(mod[0]!.toUpperCase() + mod.slice(1))}</b><small>${esc(t.modeloReal || (t.modelo ? 'Elegido para esta tarea' : 'Por defecto de Ajustes'))}</small></div></div><div class="cw"><i>${ICO.emp}</i><div><span>Agente</span><b>${esc(agente(t))}</b>${dedicado ? '' : '<small>Claude Code estándar, sin agente especial</small>'}</div>${dedicado ? `<button type="button" class="cred" data-a="credencial" data-id="${esc(t.id)}" title="Credencial: definición del agente" aria-label="Credencial del agente">🪪</button>` : ''}</div></div>`}
+  ${loopHtml(t)}${flujoHtml(t)}${equipoHtml(t)}${comiteHtml(t)}<div class="bt">${acciones(t)}</div>
   <div class="steps">${COLS.map(([, n], j) => `<div class="st${j < i ? ' ok' : ''}${j === i ? ' now' + (al ? ' al' : '') : ''}">${j === i ? estadoTxt(t) : n}</div>`).join('')}</div>`;
 }
 export function renderDrawer() {
@@ -77,7 +82,8 @@ export function renderDrawer() {
     equipoDe(t).map(u => u.id + u.estado + u.nombre),
     t.comite?.estado,
     t.comite?.ronda,
-    claveLoop(t)
+    claveLoop(t),
+    claveFlujo(t)
   ]);
   if (k !== ui.dwKey) {
     ui.dwKey = k;
@@ -85,12 +91,16 @@ export function renderDrawer() {
   }
   // A un loop se le puede escribir también entre vueltas.
   const l = loopVivo(t)?.vuelta ? loopVivo(t) : undefined,
-    sinSesion = !t.sesion && !l && !(t.loop && t.estado === 'revisar'),
-    ok = !sinSesion && (t.estado !== 'curso' && (t.estado !== 'encola' || enEspera(t)));
+    noVa = sinMensajes(t),
+    paso = pasoDe(t),
+    sinSesion = !t.sesion && !l && !((t.loop || t.flujo) && t.estado === 'revisar') && paso?.estado !== 'fallo',
+    ok = !noVa && !sinSesion && (t.estado !== 'curso' && (t.estado !== 'encola' || enEspera(t)));
   $('#msg').disabled = !ok;
   $('#send').disabled = !ok;
   $('#msg').placeholder =
-    t.sugerencia && t.sesion && t.estado !== 'curso'
+    noVa
+      ? noVa
+      : t.sugerencia && t.sesion && t.estado !== 'curso'
       ? phSug(t.sugerencia)
       : sinSesion
         ? 'Disponible cuando la tarea arranque'
@@ -100,6 +110,8 @@ export function renderDrawer() {
             ? 'Tu respuesta cierra la consulta abierta y la tarea sigue'
             : l && (t.estado === 'interrumpida' || enEspera(t))
               ? l.estado === 'pausado' ? 'Lo recibe cuando reanudes el loop' : 'Lo recibe en la próxima vuelta'
+            : paso && t.estado === 'interrumpida'
+              ? `Lo recibe cuando ${paso.estado === 'fallo' ? 'lo reintentes' : 'reanudes el workflow'}`
             : t.estado === 'revisar'
               ? 'Pedí cambios o indicá el próximo paso'
               : 'Mensaje para el empleado';
@@ -115,7 +127,8 @@ export function renderLog() {
   const nF = archivos(t).length,
     nQ = S.esc.filter(e => e.tareaId === t.id).length;
   $('#dwv').innerHTML = t.error ? `<p class="err">${esc(t.error)}</p>` : '';
-  $('#dwt').innerHTML = actividad(t);
+  // Un workflow tiene actividad propia solo si después de los pasos abrió una sesión.
+  $('#dwt').innerHTML = (t.flujo ? pasosHtml(t) : '') + (t.flujo && !vivos.get(t.id)?.length ? '' : actividad(t));
   const ds = $('#dws');
   ds.hidden = !ui.resumen;
   $('#dw').classList.toggle('res', ui.resumen);

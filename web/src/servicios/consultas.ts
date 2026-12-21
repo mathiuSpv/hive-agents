@@ -11,7 +11,7 @@ import { descItem, regla } from '../dominio/eventos.ts';
 import { panelMods, usaPanel } from '../dominio/limites.ts';
 import { basePanel } from '../dominio/prompts.ts';
 import { esComando, publica } from '../dominio/publicar.ts';
-import { aBandeja, agente, encolar, jefeDe, loopDe, tarea } from '../dominio/tareas.ts';
+import { aBandeja, agente, encolar, jefeActivo, jefeDe, loopDe, pasoDe, tarea } from '../dominio/tareas.ts';
 import { avisar } from './avisos.ts';
 import { guardar } from './guardado.ts';
 import { votar } from './lectura.ts';
@@ -24,7 +24,7 @@ function pasarAJefe(x: Consulta) {
   const t = tarea(x.tareaId),
     j = tarea(x.con);
   if (!t) return;
-  if (!j || ['hecha', 'interrumpida'].includes(j.estado)) {
+  if (!j || pasoDe(t) || ['hecha', 'interrumpida'].includes(j.estado)) {
     x.nivel = 'vos';
     x.con = null;
     chatEsc(x);
@@ -41,7 +41,7 @@ function pasarAJefe(x: Consulta) {
 }
 export function subirEsc(x: Consulta, t: Tarea) {
   x.trail.push({ nivel: 'jefe', quien: t.nombre, decision: 'escalar', motivo: 'subió la consulta' });
-  const j = jefeDe(t);
+  const j = pasoDe(t) ? null : jefeDe(t);
   x.con = j?.id || null;
   if (j) pasarAJefe(x);
   else aPersonaOChad(x);
@@ -70,12 +70,12 @@ function aPersonaOChad(x: Escalacion) {
 }
 export function aCritica(x: Consulta, motivo: string) {
   const t = tarea(x.tareaId),
-    j = t && jefeDe(t);
+    j = t && jefeActivo(t);
   x.critica = motivo;
   x.con = null;
   x.trail.push({ nivel: 'gestos', decision: 'escalar', motivo: 'crítica: ' + motivo });
   if (t) feed(t, 'al', 'Consulta crítica para vos: ' + x.pregunta);
-  if (j && !['hecha', 'interrumpida'].includes(j.estado))
+  if (t && j)
     aBandeja(j, 'fin', `Aviso: ${agente(t)} le consultó directo a la persona por ser crítica (${motivo}): ${x.pregunta}`);
   aPersona(x);
 }

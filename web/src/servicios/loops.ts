@@ -1,8 +1,8 @@
 // Lo que se le puede hacer a un loop desde el chat o desde su tarjeta. Cada función devuelve '' o por qué no se pudo.
 import { emitir } from '../base/bus.ts';
 import { feed } from '../dominio/chat.ts';
-import { cerrarEsc, escDe } from '../dominio/escalaciones.ts';
-import { procs, S } from '../dominio/estado.ts';
+import { cerrarEsc, escDe, esperaRespuesta } from '../dominio/escalaciones.ts';
+import { procs } from '../dominio/estado.ts';
 import { frenoUso } from '../dominio/limites.ts';
 import { detenido, enEspera, enVuelta, leerLimites, loopVivo, MINUTO, pausar, proximaVuelta, terminar, type Limites } from '../dominio/loop.ts';
 import { cancelarPermisos, descendientes, encolar, hijos } from '../dominio/tareas.ts';
@@ -40,7 +40,7 @@ export function reanudarLoop(t?: Tarea | null) {
     // La vuelta que se detuvo sigue donde estaba. Si esperaba algo, lo sigue esperando.
     const espera =
       enVuelta(l) &&
-      (escDe(t.id) || (S.logins || []).some(x => x.estado === 'abierta' && x.tareas.includes(t.id)) || hijos(t).some(h => ['curso', 'encola', 'esperando'].includes(h.estado)));
+      (esperaRespuesta(t.id) || hijos(t).some(h => ['curso', 'encola', 'esperando'].includes(h.estado)));
     if (espera && !t.mensaje) {
       t.estado = 'esperando';
       t.error = null;

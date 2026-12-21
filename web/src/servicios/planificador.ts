@@ -3,14 +3,16 @@ import { PRIO } from '../dominio/constantes.ts';
 import { S, procs } from '../dominio/estado.ts';
 import { frenoUso, topePrio } from '../dominio/limites.ts';
 import { enEspera, frenoLoop } from '../dominio/loop.ts';
-import { congelada, descendientes, encolar, hijos, sumarAprobados } from '../dominio/tareas.ts';
+import { congelada, descendientes, encolar, hijos, pasoDe, sumarAprobados } from '../dominio/tareas.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { iniciar } from './agentes.ts';
 import { tray } from './bandeja.ts';
+import { avanzar } from './flujos.ts';
 
 const orden = (t: Tarea) => PRIO[t.prio || 'normal'] ?? 1;
 
 export function planificar() {
+  for (const t of S.tareas.filter(t => t.flujo)) avanzar(t);
   for (const j of S.tareas) {
     if (congelada(j)) continue;
     if (!j.bandeja?.length || procs.has(j.id) || ['curso', 'encola', 'hecha', 'interrumpida', 'nueva'].includes(j.estado)) continue;
@@ -44,8 +46,9 @@ export function planificar() {
       t.frena = freno;
       continue;
     }
-    // A quien trabajaba en la vuelta anterior lo están cortando: hasta que cierre puede tocar los mismos archivos.
-    if (enEspera(t) && descendientes(t).some(h => procs.has(h.id))) {
+    // A quien trabajaba en la vuelta anterior, o en un paso del workflow, lo están cortando: hasta que cierre puede tocar los mismos archivos.
+    // Su equipo de después, en cambio, trabaja a la par como el de cualquier tarea.
+    if (descendientes(t).some(h => procs.has(h.id) && (enEspera(t) || !!pasoDe(h)))) {
       delete t.frena;
       continue;
     }

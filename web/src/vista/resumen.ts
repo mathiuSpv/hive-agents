@@ -9,13 +9,14 @@ import { escDe, nomNivel, quienEsc, txtVotos } from '../dominio/escalaciones.ts'
 import { distroEn, entDe, nomEnt } from '../dominio/entornos.ts';
 import { S, rolesDe, vivos } from '../dominio/estado.ts';
 import { cat, descItem } from '../dominio/eventos.ts';
-import { agente, archivos, hijos, linaje, proy, relp, tarea } from '../dominio/tareas.ts';
+import { agente, archivos, hijos, linaje, pasoDe, proy, relp, tarea } from '../dominio/tareas.ts';
 import type { Escalacion, Tarea } from '../dominio/tipos.ts';
 import { ICO } from './dibujos.ts';
 
 export function cadena(t: Tarea) {
   const x = escDe(t.id);
-  const L = [t, ...linaje(t)];
+  // A un paso de un workflow no le contesta nadie antes del Orquestador o de la persona.
+  const L = pasoDe(t) ? [t] : [t, ...linaje(t)];
   const N: [nombre: string, papel: string, icono: string][] = [
     ...L.map((u, i): [string, string, string] => [
       u.nombre || 'Empleado',
@@ -59,7 +60,7 @@ export function cadena(t: Tarea) {
       : 'Sin consultas todavía. Si se traba, la consulta sube por esta cadena.';
   }
   const pulso = (j: number) => j === pos && (x?.enRuta || (j === 0 && t.estado === 'curso'));
-  const eq = hijos(t);
+  const eq = hijos(t).filter(h => !pasoDe(h));
   return `<div class="pan"><h3>Cadena de consulta</h3><div class="chain">${N.map((n, j) => `${j ? `<span class="ln${pos > 0 && j <= pos ? ' pas' : ''}"></span>` : ''}<div class="nd${pas[j] ? ' pas' : ''}${j === pos ? ' now' + (j === V ? ' al' : '') : ''}${pulso(j) ? ' pulse' : ''}"><i>${ICO[n[2]]}</i><b>${esc(n[0])}</b><small>${esc(sub[j])}</small></div>`).join('')}</div><p class="cap">${esc(cap)}</p>${eq.length ? `<h3>Su equipo</h3><ul class="eqp">${eq.map(h => `<li><button data-a="abrir" data-id="${esc(h.id)}">${esc(agente(h))}</button> <span class="hint">${esc(h.titulo)} · ${esc(ESTADOS.find(e => e[0] === h.estado)?.[1] || h.estado)}</span></li>`).join('')}</ul>` : ''}</div>`;
 }
 export function metricas(t: Tarea) {
@@ -83,6 +84,7 @@ export function metricas(t: Tarea) {
 }
 export function tablaArch(t: Tarea) {
   const L = archivos(t);
+  if (!L.length && t.flujo) return '<p class="vac">Cada paso tiene los suyos: abrilo desde la lista de pasos.</p>';
   if (!L.length) return '<p class="vac">Todavía no leyó ni editó archivos.</p>';
   const distro = distroEn(entDe(t)),
     enHive = (f: string) => (distro && rutaLocal(f, distro)) || f;

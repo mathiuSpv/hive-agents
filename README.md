@@ -10,6 +10,7 @@ Desktop app for Windows and Linux (experimental) that splits work across Claude 
 - **Ephemeral tasks:** single-step requests that change nothing (reading a ticket, looking something up, defining a criterion). They run right away and get their own card, marked with a lightning bolt, with the full answer inside. Failed ones can be retried. When you finalize a card it is deleted: no committee, no git checks, and it never goes to Done.
 - **Tasks:** multi-step work that edits files. They go on the board, their agent can put together a team that works in parallel and, when finished, they go through the approval committee.
 - **Loops:** a task that repeats on its own until a condition is met, within limits you approve. See [Loops](#loops).
+- **Workflows:** a plan of fixed steps that you approve before it starts, each one done by a new agent. See [Workflows](#workflows).
 - **Approval committee:** agents for each area (security, code quality, functional and other optional ones) review the changes in parallel. If they request changes, the work goes back to the agent before it reaches you.
 - **Questions:** each agent escalates to its lead, to a panel that votes on technical questions, or to the orchestrator. Critical questions (production, data, credentials, publishing, scope, costs) go straight to you.
 - **Outside this machine:** the orchestrator can read GitHub and Azure DevOps on its own, through a fixed list of read-only `gh` and `az` commands that HiveAgents runs. Anything that writes or publishes waits for your OK: use the buttons or just answer "ok" or "no" in the chat.
@@ -132,6 +133,36 @@ Claude Code's own `/loop`, `/schedule`, scheduled wakeups and workflows are turn
 
 Before going back to a HiveAgents version without loops, pause them: that version would run a waiting loop once, as a normal task.
 
+## Workflows
+
+Use one when you know the steps beforehand: "first analyze it, then change it, and have someone else review it". For work that can't be planned, create a normal task: its agent can put together a team as it goes.
+
+The Orchestrator answers with a card showing every step: what it does, its role and model, whether it can edit, what it waits for and which step it checks. Nothing runs until you approve it, with the button or by answering "ok". The approved plan can't be changed: ask for another one. A plan with a cycle, a missing dependency or more than 12 steps is rejected with the reason, and so is one where a check depends on a step that has to wait for that check. A role that isn't installed where the project runs is shown and run as `general`.
+
+Each step starts a new Claude session with the goal, its own instructions and what the steps it depends on reported. A step never starts before them.
+
+- **In parallel:** up to 3 read-only steps run at once. A step that edits runs alone, because they all share one folder. With a worktree, there is one for the whole workflow.
+- **Checks:** a step can check another. If it rejects the work, that step fixes it in its own session and every step that checks it looks again. Nothing that depends on it starts until it is approved. After 2 rejections of the same step, from any of its checks, the workflow stops and tells you. **Reintentar** gives it 2 more. Only the checked step is redone, not the ones it depends on.
+- **Failures:** if a step fails, the ones already running finish, nothing new starts and you get a notification.
+- **Committee:** it reviews all the changes once, at the end. If it requests changes, or you write to the card, a new session gets what every step reported.
+
+There is one card on the board, such as `2/5 pasos`. Open it to see each step with its status, dependencies and tokens, and to open its conversation:
+
+| Button | What it does |
+| --- | --- |
+| **Pausar** / **Reanudar** | What is running finishes and nothing else starts, until you resume |
+| **Reintentar** | The failed step goes on in the same session. Finished steps are not repeated |
+| **Desde acá** | Redoes that step and the ones that wait for it, in new sessions. It doesn't undo their changes in the files |
+| **Cortar** | Stops what is running and leaves the task for you to review |
+
+Closing HiveAgents pauses the workflow: when you open it again nothing starts until you resume, and the results are kept. New steps also wait while your plan's usage is at 75% or more.
+
+Steps can't publish, the same as [loops](#loops) and with the same limits. Read-only steps don't have the editing tools, but they can still run commands, and a command can change files: they are told not to, it isn't enforced. While the repository has uncommitted changes, marking the task as done asks you first. In a workflow they all count, because a step can change files with commands without HiveAgents knowing which ones.
+
+**Templates:** ask the Orchestrator to save a workflow with a name, and then to use it in any project, with another request if you want. It shows the plan and waits for your OK every time.
+
+Before going back to a HiveAgents version without workflows, finish or stop them: that version would treat them as a team.
+
 ## Windows or WSL
 
 Each project has an environment: Windows or a WSL distro. Its agents, its committee, git, the worktrees, `~/.claude/agents` and `~/.claude.json` all come from there. HiveAgents picks it when you add the project:
@@ -149,7 +180,7 @@ In WSL, Claude Code is looked up with the `PATH` of your interactive shell, so i
 
 The window is Chrome, Chromium or Edge in app mode, with its own profile in `~/.gestos/ventana`. What changes compared to Windows:
 
-- **Closing the window closes the app.** The page runs the agents, and Chrome can't hide it in the tray. If an agent is working, a loop is active (even between rounds) or something is still being saved, it asks first. Interrupted tasks can be resumed the next time. Minimizing is fine.
+- **Closing the window closes the app.** The page runs the agents, and Chrome can't hide it in the tray. If an agent is working, a loop is active (even between rounds), a workflow is running or something is still being saved, it asks first. Interrupted tasks can be resumed the next time. Minimizing is fine.
 - There is no spell checker: Chrome would download its dictionary from Google. Its other background connections are off too.
 - The tray icon needs a desktop that shows them: KDE, XFCE and Cinnamon do; GNOME needs the AppIndicator extension.
 - Claude Code, git, `gh` and `az` are looked up with the `PATH` of your interactive shell, so installs through nvm or `~/.local/bin` work even if you open HiveAgents from the menu.

@@ -2,10 +2,11 @@
 import { decisionDeEsc } from '../dominio/decisiones.ts';
 import { enMarcha } from '../dominio/efimeras.ts';
 import { cerrarEsc, escDe } from '../dominio/escalaciones.ts';
+import { flujoVivo } from '../dominio/flujo.ts';
 import { loopVivo } from '../dominio/loop.ts';
 import { enLinux } from '../base/sistema.ts';
 import { S, procs } from '../dominio/estado.ts';
-import { escribirle, tarea } from '../dominio/tareas.ts';
+import { escribirle, sinMensajes, tarea } from '../dominio/tareas.ts';
 import { alIrse, guardar, sinGuardar } from '../servicios/guardado.ts';
 import { cortarOrq, orq } from '../servicios/orquestador.ts';
 import { planificar } from '../servicios/planificador.ts';
@@ -47,9 +48,9 @@ export function escucharDivisor() {
 let saliendo = false;
 /** Después de elegir Salir ya no hay que preguntar. */
 export const noPreguntar = () => void (saliendo = true);
-/** En Linux, cerrar la ventana cierra la app: corta a los agentes, a los loops aunque estén entre vueltas, y lo que se estaba guardando. El navegador pregunta con su propio texto. */
+/** En Linux, cerrar la ventana cierra la app: corta a los agentes, a los loops aunque estén entre vueltas, a los workflows y lo que se estaba guardando. El navegador pregunta con su propio texto. */
 export function preguntarAlCerrar(e: BeforeUnloadEvent) {
-  const algo = procs.size || orq.ocupado || S.efimeras?.some(enMarcha) || S.tareas.some(t => loopVivo(t)?.estado === 'activo') || sinGuardar();
+  const algo = procs.size || orq.ocupado || S.efimeras?.some(enMarcha) || S.tareas.some(t => (loopVivo(t) || flujoVivo(t))?.estado === 'activo') || sinGuardar();
   if (enLinux() && algo && !saliendo) e.preventDefault();
 }
 export function escucharEventos() {
@@ -96,7 +97,7 @@ export function escucharEventos() {
     if (!b) return;
     const a = b.dataset.a as Boton,
       id = b.dataset.id || '';
-    if (a !== 'quitar' && a !== 'loopCortar') ui.quitarArm = null;
+    if (!['quitar', 'loopCortar', 'flujoCortar', 'pasoDesde'].includes(a)) ui.quitarArm = null;
     await (A[a] as ((id: string, b: HTMLElement) => unknown) | undefined)?.(id, b);
     if (!LIBRES.has(a)) {
       guardar();
@@ -133,7 +134,7 @@ export function escucharEventos() {
     e.preventDefault();
     const t = tarea(ui.sel);
     const s = $('#msg').value.trim();
-    if (!t || !s) return;
+    if (!t || !s || sinMensajes(t)) return;
     const x = escDe(t.id);
     if (x) {
       cerrarEsc(x, s, 'vos');

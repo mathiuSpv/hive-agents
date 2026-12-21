@@ -5,9 +5,10 @@ import { feed } from './chat.ts';
 import { MOD } from './constantes.ts';
 import { S, home, procs, vivos } from './estado.ts';
 import { cat } from './eventos.ts';
+import { flujoVivo } from './flujo.ts';
 import { abrirTurno, anotar, detenido, loopVivo, pausar, recibido, sacar } from './loop.ts';
 import type { PedidoEquipo } from './acciones.ts';
-import type { Aviso, Envio, Modelo, Proyecto, Tarea } from './tipos.ts';
+import type { Aviso, Envio, Modelo, PasoFlujo, Proyecto, Tarea } from './tipos.ts';
 
 interface ArchivoTocado {
   f: string;
@@ -73,17 +74,38 @@ export function linaje(t: Tarea) {
   }
   return L;
 }
-/** Su equipo de ahora. Cada vuelta de un loop arma el suyo: el de las anteriores ya se cerró. */
-export const equipoActual = (j: Tarea) => hijos(j).filter(h => !j.loop || h.estado !== 'hecha');
+/** El paso que hace, si es parte de un workflow. Lo que el workflow sume después de terminar, para corregir, es un equipo común. */
+export const pasoDe = (t?: Tarea | null): PasoFlujo | undefined => (t?.jefeId ? jefeDe(t)?.flujo?.pasos.find(p => p.tareaId === t.id) : undefined);
+/** El responsable que puede contestarle. Un workflow no tiene agente mientras corren sus pasos: ellos le preguntan al Orquestador o a la persona. */
+export const jefeActivo = (t: Tarea) => {
+  const j = jefeDe(t);
+  return j && !pasoDe(t) && !['hecha', 'interrumpida'].includes(j.estado) ? j : null;
+};
+/** Un paso que no sigue hasta que lo decida el workflow: no está en curso, o quedó detenido con el workflow frenado. */
+export function pasoQuieto(t: Tarea) {
+  const p = pasoDe(t);
+  return !!p && (p.estado !== 'curso' || (t.estado === 'interrumpida' && jefeDe(t)!.flujo!.estado !== 'activo'));
+}
+/** Por qué no se le puede escribir a esa tarea, o ''. Es por el plan: lo aprobado no se modifica y cada paso corre cuando le toca. */
+export function sinMensajes(t: Tarea) {
+  if (flujoVivo(t)) return 'Es un workflow en marcha: escribile al paso que corresponda.';
+  const p = pasoDe(t);
+  if (!p) return '';
+  if (!flujoVivo(jefeDe(t))) return 'Su workflow ya terminó: escribile al workflow.';
+  return p.estado === 'listo' ? 'Ese paso ya terminó: para cambiarlo, rehacelo desde el workflow.' : p.estado === 'pendiente' ? 'A ese paso todavía no le toca.' : '';
+}
+/** Su equipo de ahora. Cada vuelta de un loop arma el suyo: el de las anteriores ya se cerró. Los pasos de un workflow no son un equipo. */
+export const equipoActual = (j: Tarea) => hijos(j).filter(h => (!j.loop || h.estado !== 'hecha') && !pasoDe(h));
 export function equipoDe(t: Tarea) {
+  if (pasoDe(t)) return [];
   const j = jefeDe(t),
     lid = j || (equipoActual(t).length ? t : null);
   return lid ? [lid, ...equipoActual(lid)] : [];
 }
 /** El loop en el que trabaja: el suyo o el de su responsable. */
 export const loopDe = (t: Tarea) => [t, ...linaje(t)].map(loopVivo).find(l => !!l);
-/** Su loop está quieto hasta que lo reanuden: ni ella ni su equipo arrancan. */
-export const congelada = (t: Tarea) => [t, ...linaje(t)].some(detenido);
+/** Su loop o su workflow está quieto hasta que lo reanuden: ni ella ni su equipo arrancan. */
+export const congelada = (t: Tarea) => [t, ...linaje(t)].some(detenido) || pasoQuieto(t) || !!flujoVivo(t);
 export function aBandeja(j: Tarea, k: Aviso['k'], s: string, permisos?: string[]) {
   (j.bandeja || (j.bandeja = [])).push({ k, s, t: Date.now(), ...(permisos && { permisos }) });
 }
@@ -158,7 +180,7 @@ const AGREGADO = 'Agregado antes de arrancar:\n\n';
 /** Deja el mensaje para el próximo turno, después de los que ya esperaban. Sin sesión, ese turno es el pedido inicial: va al detalle. El de un loop que ya arrancó no se toca: lo reciben todas las vueltas. escrito: la parte que no es un aviso automático. */
 export function sumarMensaje(t: Tarea, msg: string, escrito = msg) {
   const l = loopVivo(t);
-  if (t.sesion || l?.vuelta) {
+  if (t.sesion || l?.vuelta || t.flujo) {
     t.mensaje = t.mensaje ? t.mensaje + '\n\n' + msg : msg;
     if (l && escrito) anotar(l, escrito);
   } else t.detalle = (t.detalle ? t.detalle + '\n\n' : '') + AGREGADO + msg;
@@ -167,6 +189,9 @@ export function sumarMensaje(t: Tarea, msg: string, escrito = msg) {
 /** permisos: los que anuncia el mensaje. Viajan con él, así valen en ese turno y en ningún otro. escrito: como en sumarMensaje. */
 export function encolar(t: Tarea | null | undefined, msg?: string, permisos?: string[], escrito = permisos ? '' : msg) {
   if (!t) return;
+  // A un paso que ya cerró, o al que no le toca, no hay nada que decirle; y de un workflow trabajan los pasos.
+  const paso = pasoDe(t);
+  if (flujoVivo(t) || paso?.estado === 'listo' || paso?.estado === 'pendiente') return;
   // Con el proceso vivo, al terminar el turno se pisaría el estado y el mensaje no saldría nunca.
   if (procs.get(t.id)) {
     if (msg) aBandeja(t, 'msg', msg, permisos);
@@ -174,8 +199,8 @@ export function encolar(t: Tarea | null | undefined, msg?: string, permisos?: st
   }
   if (msg) sumarMensaje(t, msg, escrito);
   if (permisos) t.permisosTurno = [...(t.permisosTurno || []), ...permisos];
-  // Un loop quieto lo guarda para cuando lo reanuden.
-  if (detenido(t)) return;
+  // Un loop o un paso quieto lo guarda para cuando lo reanuden.
+  if (detenido(t) || pasoQuieto(t)) return;
   t.estado = 'encola';
   t.colaT = Date.now();
   t.error = null;
@@ -208,8 +233,8 @@ export function devolver(t: Tarea) {
   delete t.sinLeer;
   if (x.buscar) t.dudoso = x;
   if (x.nueva) t.sesion = null;
-  // En un loop, lo que escribió la persona va aparte del pedido también en el primer turno de la vuelta.
-  if (!x.nueva || loopVivo(t)?.vuelta) t.mensaje = x.mensaje;
+  // En un loop, lo que escribió la persona va aparte del pedido también en el primer turno de la vuelta. En un workflow que terminó, en el primero que abre.
+  if (!x.nueva || loopVivo(t)?.vuelta || t.flujo) t.mensaje = x.mensaje;
   if (x.novedades) t.novedades = x.novedades;
   t.permisosTurno = x.permisosTurno || [];
   return true;
@@ -220,7 +245,7 @@ export function yaLlego(t: Tarea, x: Envio) {
     sigue = sacar(t.mensaje, x.mensaje);
   if (x.nueva) {
     t.sesion = x.buscar!.sesion;
-    t.mensaje = [t.detalle.slice(x.largo).replaceAll(AGREGADO, '').trim(), t.loop && sigue].filter(Boolean).join('\n\n') || null;
+    t.mensaje = [t.detalle.slice(x.largo).replaceAll(AGREGADO, '').trim(), (t.loop || t.flujo) && sigue].filter(Boolean).join('\n\n') || null;
     if (l) abrirTurno(l, []);
   } else t.mensaje = sigue || null;
   if (l) {
@@ -231,6 +256,12 @@ export function yaLlego(t: Tarea, x: Envio) {
   delete t.novedades;
   const suya = (b: Aviso) => x.novedades!.some(v => v.t === b.t && v.s === b.s);
   if (t.bandeja) t.bandeja = t.bandeja.filter(b => !suya(b));
+}
+/** Un paso que estaba en la cola vuelve a esperar. Lo que iba a recibir queda en su tarea. */
+export function aPendiente(p: PasoFlujo, h: Tarea) {
+  p.estado = 'pendiente';
+  h.estado = h.sesion ? 'interrumpida' : 'nueva';
+  delete h.frena;
 }
 /** Al abrir la app: lo que estaba trabajando se cortó al cerrarla. */
 export function retomarTareas() {
@@ -256,5 +287,23 @@ export function retomarTareas() {
     if (!l) continue;
     if (l.estado === 'activo') pausar(t, 'Se cerró HiveAgents.');
     if (['curso', 'encola', 'esperando'].includes(t.estado)) t.estado = 'interrumpida';
+  }
+  // Un workflow tampoco. Lo que estaba en la cola vuelve a esperar su turno; lo que estaba trabajando queda para retomarlo en su sesión.
+  for (const t of S.tareas) {
+    const f = flujoVivo(t);
+    if (!f) continue;
+    if (f.estado === 'activo') {
+      f.estado = 'pausado';
+      f.motivo = 'Se cerró HiveAgents.';
+    }
+    for (const p of f.pasos) {
+      const h = p.estado === 'curso' && tarea(p.tareaId);
+      if (!h) {
+        if (p.estado === 'curso') p.estado = 'pendiente';
+        continue;
+      }
+      if (h.estado === 'encola') aPendiente(p, h);
+      else h.estado = 'interrumpida';
+    }
   }
 }

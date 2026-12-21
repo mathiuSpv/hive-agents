@@ -60,6 +60,8 @@ export interface Tarea {
   frena?: 'uso' | 'max' | 'loop';
   /** Se repite hasta cumplir una condición. Falta en las tareas comunes. */
   loop?: Loop;
+  /** Es un workflow: no trabaja ella, sino sus pasos, que son tareas con jefeId. Falta en las tareas comunes. */
+  flujo?: Flujo;
   cierre?: boolean;
   porChad?: boolean;
   revAuto?: number;
@@ -69,6 +71,8 @@ export interface Tarea {
   _trabada?: string;
   /** Al terminar de cortarse queda hecha: su equipo ya no la necesita. */
   _cerrar?: boolean;
+  /** La puso en la cola su workflow y todavía no arrancó: si el workflow se frena, no arranca. */
+  _recien?: boolean;
   /** Se cortó su loop: al terminar de detenerse queda para revisar. */
   _cortado?: boolean;
 }
@@ -116,6 +120,42 @@ export interface Vuelta {
   tokOut: number;
   avance: boolean;
   evidencia: string;
+}
+/** Un paso como está en el plan que se aprueba. */
+export interface PasoPlan {
+  id: string;
+  titulo: string;
+  detalle: string;
+  rol: string;
+  modelo?: Modelo;
+  /** Si no, corre sin las herramientas de edición y puede ir a la par de otros. */
+  escribe: boolean;
+  depende: string[];
+  /** Revisa ese otro paso y cierra con un veredicto. */
+  verifica?: string;
+}
+export interface PasoFlujo extends PasoPlan {
+  /** curso: desde que se lo pone en la cola hasta que cierra, también si espera una respuesta o quedó detenido. */
+  estado: 'pendiente' | 'curso' | 'listo' | 'fallo';
+  /** La tarea que lo hace. Falta hasta que arranca por primera vez. */
+  tareaId?: string;
+  /** En una verificación, cuántas veces seguidas rechazó. */
+  rechazos: number;
+  /** Lo que informó al terminar: lo reciben los que dependen de él. */
+  resultado?: string;
+}
+export interface Flujo {
+  /** detenido: falló un paso y hay que decidir. pausado: lo frenó la persona o se cerró la app. En los dos, lo que está trabajando termina. */
+  estado: 'activo' | 'pausado' | 'detenido' | 'terminado';
+  motivo?: string;
+  pasos: PasoFlujo[];
+}
+/** Un plan guardado para volver a usarlo, en cualquier proyecto. */
+export interface Plantilla {
+  id: string;
+  nombre: string;
+  objetivo: string;
+  pasos: PasoPlan[];
 }
 /** Lo que hay que devolverle a la tarea si el envío no llegó, y con qué buscarlo en la sesión. */
 export interface Envio extends Pick<Tarea, 'mensaje' | 'permisosTurno' | 'novedades'> {
@@ -354,6 +394,7 @@ export interface Estado {
   logins?: Login[];
   cuentas?: Cuenta[];
   decisiones?: Record<string, Decision[]>;
+  plantillas?: Plantilla[];
   efimeras?: Efimera[];
   /** Solo en estados guardados por versiones anteriores: al abrir pasan a efimeras. */
   efiRec?: EfimeraVieja[];

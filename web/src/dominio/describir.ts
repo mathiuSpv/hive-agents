@@ -4,6 +4,7 @@ import { lista } from '../base/texto.ts';
 import { efimera, tituloEfi } from './efimeras.ts';
 import { preguntaDe } from './escalaciones.ts';
 import { leerLoop, ritmoTxt } from './loop.ts';
+import { plantilla } from './plantillas.ts';
 import { buscarProy, tarea } from './tareas.ts';
 
 const HACER: Record<string, string> = {
@@ -12,6 +13,13 @@ const HACER: Record<string, string> = {
   cortar: 'Cortar el loop de',
   ahora: 'Adelantar la próxima vuelta de',
   limites: 'Cambiar los límites del loop de'
+};
+const HACER_FLUJO: Record<string, string> = {
+  pausar: 'Pausar el workflow',
+  reanudar: 'Reanudar el workflow',
+  cortar: 'Cortar el workflow',
+  reintentar: 'Reintentar un paso de',
+  desde: 'Rehacer desde un paso de'
 };
 const loopTxt = (v: unknown) => {
   const l = leerLoop(v);
@@ -26,6 +34,16 @@ export function describir(a: Recibida) {
       return `Crear en ${buscarProy(a.proyecto)?.nombre || a.proyecto}: “${a.titulo}” · ${a.nombre ? a.nombre + ' · ' : ''}${a.rol || 'general'}${a.ticket ? ' · ticket ' + a.ticket : ''}${a.modelo ? ' · ' + a.modelo : ''}${a.worktree ? ' · worktree' : ''}${a.loop ? loopTxt(a.loop) : a.iniciar ? ' · a la cola' : ''}`;
     case 'loop':
       return `${HACER[String(a.hacer)] || 'Cambiar'} ${tt}${a.hacer !== 'limites' ? '' : [a.max_vueltas != null && `${a.max_vueltas} vueltas`, a.cada_min != null && `cada ${a.cada_min} min`].filter(Boolean).map((x, i) => (i ? ', ' : ': ') + x).join('')}`;
+    case 'crear_workflow':
+      return `Crear el workflow en ${buscarProy(a.proyecto)?.nombre || a.proyecto}: “${a.titulo}”${Array.isArray(a.pasos) ? ` · ${a.pasos.length} ${a.pasos.length === 1 ? 'paso' : 'pasos'}` : ''}${a.ticket ? ' · ticket ' + a.ticket : ''}${a.worktree ? ' · worktree' : ''}`;
+    case 'workflow':
+      return `${HACER_FLUJO[String(a.hacer)] || 'Cambiar el workflow'} ${tt}${a.paso ? ': ' + a.paso : ''}`;
+    case 'guardar_plantilla':
+      return `Guardar ${tt} como plantilla “${a.nombre}”`;
+    case 'usar_plantilla':
+      return `Usar la plantilla “${plantilla(a.plantilla)?.nombre || a.plantilla}” en ${buscarProy(a.proyecto)?.nombre || a.proyecto}: “${a.titulo}”`;
+    case 'borrar_plantilla':
+      return `Borrar la plantilla “${plantilla(a.plantilla)?.nombre || a.plantilla}”`;
     case 'permiso':
       return `${a.aprobar ? 'Aprobar' : 'Rechazar'} el permiso`;
     case 'pedir_ok':

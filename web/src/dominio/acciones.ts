@@ -1,5 +1,5 @@
 // Acciones que el Orquestador puede pedir (las que describe su prompt) y bloques que pueden mandar los agentes.
-import type { AccionGuardada, Modelo, Prioridad } from './tipos.ts';
+import type { AccionGuardada, Modelo, PasoPlan, Prioridad } from './tipos.ts';
 
 type Accion =
   | {
@@ -17,6 +17,20 @@ type Accion =
       loop?: PedidoLoop;
     }
   | { tipo: 'loop'; tarea: string; hacer: 'pausar' | 'reanudar' | 'cortar' | 'ahora' | 'limites'; max_vueltas?: number; cada_min?: number }
+  | {
+      tipo: 'crear_workflow';
+      proyecto: string;
+      titulo: string;
+      objetivo: string;
+      ticket?: string;
+      worktree?: boolean;
+      prioridad?: Prioridad;
+      pasos: (Omit<PasoPlan, 'rol' | 'modelo'> & { rol?: string; modelo?: Modelo | '' })[];
+    }
+  | { tipo: 'workflow'; tarea: string; hacer: 'pausar' | 'reanudar' | 'cortar' | 'reintentar' | 'desde'; paso?: string }
+  | { tipo: 'guardar_plantilla'; tarea: string; nombre: string }
+  | { tipo: 'usar_plantilla'; plantilla: string; proyecto: string; titulo: string; pedido?: string; ticket?: string; worktree?: boolean; prioridad?: Prioridad }
+  | { tipo: 'borrar_plantilla'; plantilla: string }
   | { tipo: 'ephemeral'; proyecto?: string; pedido: string; modelo?: Modelo | '' }
   | { tipo: 'leer_ephemeral'; tarea: string }
   | { tipo: 'finalizar_ephemeral'; tarea: string }

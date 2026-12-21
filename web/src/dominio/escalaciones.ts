@@ -8,6 +8,8 @@ import type { Consulta, Escalacion, Nivel, Tarea } from './tipos.ts';
 
 export const escId = (id: unknown) => S.esc.find(x => x.id === id);
 export const escDe = (id: string) => S.esc.find(x => x.tareaId === id && x.estado === 'abierta');
+/** Preguntó algo o pidió un login, y todavía no le contestaron. */
+export const esperaRespuesta = (id: string) => !!escDe(id) || (S.logins || []).some(l => l.estado === 'abierta' && l.tareas.includes(id));
 /** Pregunta de una consulta; los permisos no tienen. */
 export const preguntaDe = (id: unknown) => {
   const x = escId(id);

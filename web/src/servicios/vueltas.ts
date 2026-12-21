@@ -23,12 +23,12 @@ function gasto(t: Tarea): typeof CERO {
   return r;
 }
 /** La vuelta siguiente arma su propio equipo. A los que siguen trabajando, si esta falló, los corta. */
-export function cerrarEquipo(t: Tarea) {
+export function cerrarEquipo(t: Tarea, por = '(terminó la vuelta)') {
   for (const h of hijos(t)) {
-    cerrarEquipo(h);
+    cerrarEquipo(h, por);
     const x = escDe(h.id),
       c = procs.get(h.id);
-    if (x) cerrarEsc(x, '(terminó la vuelta)', 'sistema');
+    if (x) cerrarEsc(x, por, 'sistema');
     if (h.estado === 'hecha') continue;
     h.estado = 'hecha';
     h.act = Date.now();

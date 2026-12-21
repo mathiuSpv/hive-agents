@@ -12,6 +12,7 @@ import { permiso, responderEsc } from '../servicios/consultas.ts';
 import { detenerEfimera, finalizarEfimera, reintentarEfimera } from '../servicios/efimeras.ts';
 import { cargarLog, guardar } from '../servicios/guardado.ts';
 import { ahoraLoop, cortarLoop, pausarLoop, quitarPermisoLoop, reanudarLoop } from '../servicios/loops.ts';
+import { cortarFlujo, pausarFlujo, reanudarFlujo, rehacerDesde, reintentarPaso } from '../servicios/flujos.ts';
 import { resolverOk } from '../servicios/orquestador.ts';
 import { abrirLogin, loginListo, olvidarSesion } from '../servicios/sesiones.ts';
 import { abrirTerminal } from '../servicios/terminal.ts';
@@ -95,7 +96,7 @@ export const A = {
       ui.filtro = 'todo';
       ui.limite = 250;
       ui.abajo = true;
-      ui.solapa = tarea(id)?.loop ? 'loop' : 'arch';
+      ui.solapa = tarea(id)?.loop ? 'loop' : tarea(id)?.flujo ? 'det' : 'arch';
     }
     ui.sel = id;
     ui.notif = false;
@@ -217,7 +218,7 @@ export const A = {
   reabrir: id => {
     const t = tarea(id);
     // Si nunca llegó a arrancar no hay nada que revisar: se puede iniciar.
-    if (t) t.estado = t.sesion ? 'revisar' : 'nueva';
+    if (t) t.estado = t.sesion || t.flujo ? 'revisar' : 'nueva';
   },
   olvidarCuenta: id => {
     olvidarSesion(id);
@@ -260,6 +261,26 @@ export const A = {
     }
     ui.quitarArm = null;
     avisarSi(cortarLoop(tarea(id)));
+  },
+  flujoPausar: id => avisarSi(pausarFlujo(tarea(id))),
+  flujoReanudar: id => avisarSi(reanudarFlujo(tarea(id))),
+  flujoCortar: id => {
+    if (ui.quitarArm !== 'flujo:' + id) {
+      ui.quitarArm = 'flujo:' + id;
+      return;
+    }
+    ui.quitarArm = null;
+    avisarSi(cortarFlujo(tarea(id)));
+  },
+  pasoReintentar: (id, b) => avisarSi(reintentarPaso(tarea(id), b.dataset.p)),
+  pasoDesde: (id, b) => {
+    const k = `desde:${id}:${b.dataset.p}`;
+    if (ui.quitarArm !== k) {
+      ui.quitarArm = k;
+      return;
+    }
+    ui.quitarArm = null;
+    avisarSi(rehacerDesde(tarea(id), b.dataset.p));
   },
   loopQuitarPermiso: (id, b) => quitarPermisoLoop(tarea(id), Number(b.dataset.i)),
   rechazar: id => permiso(permisoDe(id), false, motivoEn(id)),
