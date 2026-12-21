@@ -105,7 +105,8 @@ test('el worktree se crea al lado del repo', async () => {
   const t = tarea({ ticket: '7', usarWt: true });
   planificar();
   await asentar();
-  assert.equal(L[0], `git -C '/srv/Mi Demo' worktree add '/srv/Mi Demo.wt/7-arreglo' -b feature/7-arreglo`);
+  // Primero anota el commit en que arranca, para el comité; después crea el worktree.
+  assert.deepEqual(L.slice(0, 2), [`git -C '/srv/Mi Demo' --no-replace-objects rev-parse --verify -q 'HEAD^{commit}'`, `git -C '/srv/Mi Demo' worktree add '/srv/Mi Demo.wt/7-arreglo' -b feature/7-arreglo`]);
   assert.deepEqual([t.worktree, d.procs[0]!.o.cwd], ['/srv/Mi Demo.wt/7-arreglo', '/srv/Mi Demo.wt/7-arreglo']);
 });
 test('abrir: signos válidos en Linux sí, rutas relativas y de Windows no', async () => {

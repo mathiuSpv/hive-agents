@@ -8,7 +8,7 @@ import { lugarDe } from '../dominio/entornos.ts';
 import { S } from '../dominio/estado.ts';
 import { comElegidos, comMax, comRondas, comSecs } from '../dominio/limites.ts';
 import { promptCom } from '../dominio/prompts.ts';
-import { FABRICA, cambiadosDesde, delProyecto, nomRevisor, revisorDe, type Revisor } from '../dominio/revisores.ts';
+import { FABRICA, delProyecto, nomRevisor, revisorDe, type Revisor } from '../dominio/revisores.ts';
 import { docIdx } from '../dominio/indice.ts';
 import { agente, encolar, hijos, proy } from '../dominio/tareas.ts';
 import { D } from '../puente/escritorio.ts';
@@ -16,7 +16,7 @@ import { esRepo, git, gitOk } from '../puente/git.ts';
 import { avisar } from './avisos.ts';
 import { guardar } from './guardado.ts';
 import { revisar } from './lectura.ts';
-import { avisarRevisores, cargarRevisores } from './revisores.ts';
+import { avisarRevisores, cargarRevisores, revisoresDelProyecto } from './revisores.ts';
 import { tocados } from './tocados.ts';
 import type { Comite, Tarea, VotoComite } from '../dominio/tipos.ts';
 
@@ -121,24 +121,17 @@ export async function comite(t: Tarea) {
   const c: Comite = { estado: 'revisando', ronda, votos: [] };
   t.comite = c;
   const vigente = () => S.tareas.includes(t) && t.estado === 'esperando' && t.comite?.estado === 'revisando' && t.comite.ronda === ronda;
-  // Se leen en cada revisión: lo que la persona cambió en los .md vale para las tareas creadas después, sin reiniciar. Lo que cambió
-  // después de crearse esta tarea no la revisa: pudo cambiarlo la tarea misma.
-  await cargarRevisores(p);
+  // Se leen en cada revisión, así lo que cambió la persona vale sin reiniciar. Los del proyecto, del commit en que arrancó la tarea:
+  // la tarea misma pudo cambiarlos en el disco.
+  const [, propios] = await Promise.all([cargarRevisores(p), revisoresDelProyecto(p, t)]);
   if (!vigente()) return;
-  const desde = t.creada,
-    cambiados = cambiadosDesde(p, desde),
-    elegidos = comElegidos(p, desde),
-    fuera = elegidos.slice(comMax());
-  let R = comSecs(p, desde).flatMap(k => revisorDe(k, p, desde) || []);
-  if (cambiados.length)
-    avisarRevisores(
-      `Estos revisores del comité cambiaron después de que se creó la tarea "${t.titulo}", así que no cuentan para ella (valen para las tareas nuevas):\n${cambiados.map(x => '- ' + x.archivo).join('\n')}`
-    );
+  const fuera = comElegidos(p, propios).slice(comMax());
+  let R = comSecs(p, propios).flatMap(k => revisorDe(k, p, propios) || []);
   if (!R.length) {
     R = FABRICA.filter(r => r.defecto);
     avisarRevisores(`Con los archivos de revisores y lo elegido en Ajustes, el comité de ${p.nombre} se quedaba sin revisores: revisan los de fábrica (${R.map(r => r.titulo).join(', ')}).`);
   }
-  const P = delProyecto(p, desde),
+  const P = delProyecto(p, propios),
     deP = [P.reemplaza.length && 'reemplaza ' + P.reemplaza.join(', '), P.quita.length && 'saca ' + P.quita.join(', '), P.suma.length && 'suma ' + P.suma.join(', ')].filter(Boolean);
   feed(
     t,

@@ -19,7 +19,6 @@ export function escritorioFalso(archivos: Record<string, string> = {}, sistema: 
   let tocados: string[] = [];
   let detecta: Record<string, Partial<Deteccion>> = {};
   const miradas: string[] = [];
-  const cambios: Record<string, number> = {};
   const terminales: unknown[][] = [];
   let freno: Promise<void> | undefined;
   const falta = (p: string) => Promise.reject(new Error('ENOENT: ' + p));
@@ -38,7 +37,7 @@ export function escritorioFalso(archivos: Record<string, string> = {}, sistema: 
     },
     copyFile: async (a: string, b: string) => void (F[b] = F[a]!),
     exists: async (p: string) => p === '~' || Object.keys(F).some(f => f === p || f.startsWith(p + '/')),
-    stat: async (p: string) => (p in F ? { size: Buffer.byteLength(F[p]!), ...(p in cambios && { mtimeMs: cambios[p] }) } : falta(p)),
+    stat: async (p: string) => (p in F ? { size: Buffer.byteLength(F[p]!) } : falta(p)),
     readdir: async (p: string) => {
       const L = new Map<string, boolean>();
       // Con la barra de Linux o la de Windows, como el puente de verdad.
@@ -104,8 +103,6 @@ export function escritorioFalso(archivos: Record<string, string> = {}, sistema: 
     miradas,
     terminales,
     /** Qué hay en 'windows' y en cada distro. Lo que no se nombra no se puede mirar. */
-    /** Cuándo se cambió un archivo, para stat. */
-    cambios,
     hay: (x: typeof detecta) => void (detecta = x),
     /** Qué contesta childProcess.exec. */
     ejecuta: (f: typeof alEjecutar) => void (alEjecutar = f),

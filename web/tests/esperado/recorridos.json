@@ -36,6 +36,7 @@
      "colaT": 1797382800000,
      "origen": "orquestador",
      "entorno": "windows",
+     "revBase": "-",
      "sesion": "00000005-0000-4000-8000-000000000000",
      "permisosTurno": [],
      "mensaje": null,
@@ -509,6 +510,17 @@
      "cwd": "C:\\Users\\demo"
     },
     "«3780:d6f87ccdfa44» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" --no-replace-objects rev-parse --verify -q \"HEAD^{commit}\"",
+    {
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
+    }
    ],
    [
     "writeFile",
@@ -1325,6 +1337,7 @@
      "colaT": 1797382800000,
      "origen": "orquestador",
      "entorno": "windows",
+     "revBase": "-",
      "worktree": "C:\\proyectos\\demo.wt\\123-gama",
      "rama": "feature/123-gama",
      "sesion": "00000005-0000-4000-8000-000000000000",
@@ -1559,6 +1572,17 @@
      "cwd": "C:\\Users\\demo"
     },
     "«3780:b5fa6fba5c6e» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" --no-replace-objects rev-parse --verify -q \"HEAD^{commit}\"",
+    {
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
+    }
    ],
    [
     "exec",
@@ -1987,6 +2011,17 @@
     "«3781:6d10f8e05d98» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" --no-replace-objects rev-parse --verify -q \"HEAD^{commit}\"",
+    {
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
+    }
+   ],
+   [
     "writeFile",
     "~/.gestos/mcp-p1.json",
     "{\n \"mcpServers\": {}\n}"
@@ -2228,6 +2263,7 @@
      "colaT": 1797382800000,
      "origen": "orquestador",
      "entorno": "windows",
+     "revBase": "-",
      "sesion": "00000005-0000-4000-8000-000000000000",
      "permisosTurno": [],
      "mensaje": null,
@@ -2500,6 +2536,17 @@
      "cwd": "C:\\Users\\demo"
     },
     "«3783:ce9d02c3764c» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" --no-replace-objects rev-parse --verify -q \"HEAD^{commit}\"",
+    {
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
+    }
    ],
    [
     "writeFile",
@@ -3221,6 +3268,7 @@
      "colaT": 1797382800000,
      "origen": "orquestador",
      "entorno": "windows",
+     "revBase": "-",
      "sesion": "00000007-0000-4000-8000-000000000000",
      "permisosTurno": [],
      "mensaje": null,
@@ -3253,6 +3301,7 @@
      "colaT": 1797382800000,
      "origen": "orquestador",
      "entorno": "windows",
+     "revBase": "-",
      "sesion": "00000006-0000-4000-8000-000000000000",
      "permisosTurno": [],
      "mensaje": null,
@@ -3441,6 +3490,17 @@
     "«3780:7b145d05ddea» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" --no-replace-objects rev-parse --verify -q \"HEAD^{commit}\"",
+    {
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
+    }
+   ],
+   [
     "writeFile",
     "~/.gestos/mcp-p1.json",
     "{\n \"mcpServers\": {}\n}"
@@ -3495,6 +3555,17 @@
     {
      "body": "Terminó su turno: Dos",
      "tareaId": ""
+    }
+   ],
+   [
+    "exec",
+    "git -C \"C:\\proyectos\\demo\" --no-replace-objects rev-parse --verify -q \"HEAD^{commit}\"",
+    {
+     "timeout": 20000,
+     "env": {
+      "LC_ALL": "C",
+      "WSL_UTF8": "1"
+     }
     }
    ],
    [

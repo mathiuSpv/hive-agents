@@ -169,12 +169,12 @@ When a task finishes with changes, a reviewer for each area reads the diff in pa
 
 Each reviewer is a Markdown file in the format of Claude Code subagents. The built-in ones come inside the app (`web/src/dominio/revisores/`): Security, Code quality and Functional run by default; Tests, Performance and Data and migrations are optional. Without any file of your own, everything works as it does out of the box.
 
-**Where your reviewers go.** HiveAgents reads them every time the committee starts, so a change counts for every task created after it, without restarting:
+**Where your reviewers go.** HiveAgents reads them every time the committee starts, so a change counts without restarting:
 
 | Folder | Applies to |
 | --- | --- |
 | `~/.claude/hiveagents/revisores/*.md` | All your projects in that environment. As with `~/.claude/agents`, it's the home folder of the project's environment: on Windows `%USERPROFILE%\.claude\hiveagents\revisores`, in WSL `/home/<you>/.claude/hiveagents/revisores` inside the distro, on Linux your home |
-| `<project>/.claude/hiveagents/revisores/*.md` | Only that project. You can commit it so the whole team uses the same reviewers |
+| `<project>/.claude/hiveagents/revisores/*.md` | Only that project, and only if it's a git repository: they're read from git, committed (see below). The whole team uses the same reviewers |
 
 They're kept apart from `~/.claude/agents` on purpose: those are development roles that the Orchestrator offers to agents, and a reviewer there would show up as a role (and a role as a reviewer). Claude Code doesn't load anything from `.claude/hiveagents`.
 
@@ -199,7 +199,7 @@ The body is the reviewer's instructions. They go in the prompt right after "sect
 
 **A file that doesn't work breaks nothing.** An empty file, one without the `---` header, without `name`, `description` or instructions, or with an invalid `model` or `por-defecto`, is ignored: the reviewer it would have replaced stays, and the chat says which file and why, once per session. If a folder exists but can't be read (a distro that doesn't answer, for example), the reviewers read before are kept.
 
-**A task doesn't review itself with reviewers it changed.** Agents can write files, including these. A reviewer file changed after a task was created doesn't count for that task's committee: the one below it is used (yours or the built-in one) and the chat lists the files. This is a safeguard against accidents, not a security barrier: an agent determined to skip the committee has other ways, such as changing a file's date.
+**A task doesn't review itself with reviewers it changed.** Agents can write files, including a project's reviewers. That's why the committee doesn't read them from the disk: when a task first starts, before its agent can do anything, HiveAgents copies the project's reviewers from the current commit (with git, ignoring `git replace`) into the task, and its committee uses that copy. Anything changed afterwards (uncommitted, in the task's worktree or in new commits) doesn't count for that task, whatever the files' dates say, and the chat lists it, as well as reviewers that are on the disk but not in the commit (ignored by `.gitignore`, links, or a folder whose case differs in git). For a change to count, commit it before the task starts. If the project folder isn't a git repository, had no commits when the task started, or the task started with an older version, the project's reviewers aren't used and the chat says so. This protects the committee from what a task changes while it works; it isn't a barrier against an agent set on skipping it, which could, for example, change HiveAgents' settings. Your own reviewers, in your home folder, are read from the disk each time.
 
 ## Windows or WSL
 

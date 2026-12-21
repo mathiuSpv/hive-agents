@@ -25,6 +25,7 @@ import { avisar } from './avisos.ts';
 import { faltaDe, marcarHecha, pendGit } from './cierre.ts';
 import { correr } from './claude.ts';
 import { comite, revisarOChad } from './comite.ts';
+import { anotarBase } from './revisores.ts';
 import { aCritica, nuevaEsc, responderEsc, subirEsc } from './consultas.ts';
 import { detuvoPaso, fallarPaso, terminarPaso } from './flujos.ts';
 import { guardar, guardarPendiente, marca, push } from './guardado.ts';
@@ -115,6 +116,8 @@ export async function iniciar(t: Tarea) {
     ent = (t.entorno = entDe(t));
   avisarFaltantes(ent);
   await liberarSesion(t.sesion);
+  // Antes de que el agente pueda tocar nada: el comité lee de ese commit los revisores del proyecto.
+  await anotarBase(t);
   try {
     if (nueva && t.usarWt && !t.worktree) await crearWt(t, p).catch(e => (/not a git repository/i.test((e as Error).message) ? sinRepo(t, p) : Promise.reject(e)));
   } catch (e) {

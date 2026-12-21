@@ -171,7 +171,9 @@ test('el worktree de una tarea de WSL se crea con rutas de Linux', async () => {
   const t = tarea({ ticket: '7', usarWt: true });
   planificar();
   await asentar();
-  assert.match(L[0]!, /'worktree' 'add' '\/mnt\/c\/demo\.wt\/7-arreglo' '-b' 'feature\/7-arreglo'/);
+  // Primero anota el commit en que arranca, para el comité; después crea el worktree.
+  assert.match(L[0]!, /cd '\/mnt\/c\/demo' \|\| exit 125\nexec 'git' '--no-replace-objects' 'rev-parse' '--verify' '-q' 'HEAD\^\{commit\}'/);
+  assert.match(L[1]!, /'worktree' 'add' '\/mnt\/c\/demo\.wt\/7-arreglo' '-b' 'feature\/7-arreglo'/);
   assert.equal(t.worktree, 'C:\\demo.wt\\7-arreglo');
   assert.equal(d.procs[0]!.o.cwd, '/mnt/c/demo.wt/7-arreglo');
   assert.match(d.procs[0]!.entrada, /worktree \/mnt\/c\/demo\.wt\/7-arreglo,/);

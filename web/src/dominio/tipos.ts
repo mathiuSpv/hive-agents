@@ -67,6 +67,13 @@ export interface Tarea {
   porChad?: boolean;
   revAuto?: number;
   sinComite?: boolean;
+  /**
+   * El commit del proyecto cuando arrancó por primera vez, antes de que su agente pudiera tocar nada; '-' si no había (sin repo, sin
+   * commits o git no respondió). Solo en la tarea que revisa el comité: la de más arriba de su equipo o el contenedor del workflow.
+   */
+  revBase?: string;
+  /** Los revisores del proyecto en ese commit, copiados en ese momento: el comité usa esta copia, que la tarea no puede cambiar. */
+  revProy?: ArchivoRevisor[];
   /** Solo en memoria: al guardar se descarta lo que empieza con "_". */
   _det?: boolean;
   _trabada?: string;
@@ -186,6 +193,11 @@ export interface Comite {
   estado: EstadoComite;
   ronda: number;
   votos: VotoComite[];
+}
+export interface ArchivoRevisor {
+  /** Nombre del .md dentro de la carpeta de revisores del proyecto. */
+  name: string;
+  texto: string;
 }
 export interface VotoComite {
   sector: Sector;

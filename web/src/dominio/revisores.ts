@@ -31,8 +31,6 @@ export interface Revisor {
   cuerpo: string;
   capa: Capa;
   archivo: string;
-  /** Cuándo se cambió el archivo, si se sabe: lo que cambió después de crearse una tarea no revisa esa tarea. */
-  cambio?: number;
 }
 /** Como está en el archivo: sin por-defecto hereda el del revisor que reemplaza. */
 export type RevisorLeido = Omit<Revisor, 'defecto'> & { defecto?: boolean };
@@ -42,7 +40,6 @@ export interface Quitar {
   quitar: true;
   capa: Capa;
   archivo: string;
-  cambio?: number;
 }
 export type Leido = RevisorLeido | Quitar;
 export type Lectura = { ok: Leido } | { error: string; nombre?: string };
@@ -158,28 +155,24 @@ export const claveUsuario = (e: IdEntorno) => 'u:' + e;
 export const claveProyecto = (id: string) => 'p:' + id;
 export const ponerLeidos = (clave: string, L: Leido[]) => void leidos.set(clave, L);
 export const vaciarLeidos = () => leidos.clear();
-/** Lo de las carpetas de un proyecto (o, sin proyecto, de la persona en todos sus entornos). */
-const capasDe = (p?: Proyecto | null) =>
-  p ? [leidos.get(claveUsuario(entProy(p))) || [], leidos.get(claveProyecto(p.id)) || []] : [...leidos].filter(([k]) => k.startsWith('u:')).map(([, L]) => L);
-/** Los archivos que cambiaron después de ese momento: no cuentan para una tarea creada antes, que podría haberlos tocado. */
-export const cambiadosDesde = (p: Proyecto | null | undefined, desde?: number) => (desde ? capasDe(p).flat().filter(x => x.cambio && x.cambio > desde) : []);
-
 /**
- * Los revisores de un proyecto: los de fábrica, los de la persona en su entorno y los del proyecto. Sin proyecto, los de la persona en
- * todos sus entornos. Con desde, sin los archivos que cambiaron después.
+ * Lo de las carpetas de un proyecto (o, sin proyecto, de la persona en todos sus entornos). propios: los del proyecto que vale usar; si no
+ * se dan, los últimos que se leyeron, que sirven para mostrar nombres.
  */
-export function revisoresDe(p?: Proyecto | null, desde?: number): Revisor[] {
-  const C = capasDe(p);
-  return combinar(desde ? C.map(L => L.filter(x => !x.cambio || x.cambio <= desde)) : C);
-}
-export const revisorDe = (k: string, p?: Proyecto | null, desde?: number) => revisoresDe(p, desde).find(r => r.nombre === k);
+const capasDe = (p?: Proyecto | null, propios?: Leido[]) =>
+  p
+    ? [leidos.get(claveUsuario(entProy(p))) || [], propios || leidos.get(claveProyecto(p.id)) || []]
+    : [...leidos].filter(([k]) => k.startsWith('u:')).map(([, L]) => L);
+
+/** Los revisores de un proyecto: los de fábrica, los de la persona en su entorno y los del proyecto. Sin proyecto, los de la persona en todos sus entornos. */
+export const revisoresDe = (p?: Proyecto | null, propios?: Leido[]): Revisor[] => combinar(capasDe(p, propios));
+export const revisorDe = (k: string, p?: Proyecto | null, propios?: Leido[]) => revisoresDe(p, propios).find(r => r.nombre === k);
 /** Lo que la carpeta del proyecto cambia sobre los de fábrica y los de la persona: un repo de otros también puede traer los suyos. */
-export function delProyecto(p: Proyecto, desde?: number) {
-  const C = capasDe(p).map(L => (desde ? L.filter(x => !x.cambio || x.cambio <= desde) : L)),
-    debajo = combinar(C.slice(0, 1)),
+export function delProyecto(p: Proyecto, propios?: Leido[]) {
+  const [usuario = [], L = []] = capasDe(p, propios),
+    debajo = combinar([usuario]),
     tit = (k: string) => debajo.find(r => r.nombre === k)?.titulo || k,
     hay = (k: string) => debajo.some(r => r.nombre === k);
-  const L = C[1] || [];
   return {
     reemplaza: L.filter(x => !('quitar' in x) && hay(x.nombre)).map(x => tit(x.nombre)),
     quita: L.filter(x => 'quitar' in x && hay(x.nombre)).map(x => tit(x.nombre)),
