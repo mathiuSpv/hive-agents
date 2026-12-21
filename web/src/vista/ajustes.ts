@@ -2,14 +2,16 @@
 import { nomSistema } from '../base/sistema.ts';
 import { esc } from '../base/texto.ts';
 import { fecha } from '../base/tiempo.ts';
-import { CATS, COM_RONDAS, MOD, SECTORES } from '../dominio/constantes.ts';
+import { CATS, COM_MAX, COM_RONDAS, MOD } from '../dominio/constantes.ts';
 import { critCats } from '../dominio/escalaciones.ts';
 import { detectados, distros, enDistro, entGeneral, entProy, nomEnt, sirve } from '../dominio/entornos.ts';
 import { S, claudeExe } from '../dominio/estado.ts';
-import { comSecs, panelMods } from '../dominio/limites.ts';
-import type { Categoria, Config, IdEntorno, Modelo, Sector } from '../dominio/tipos.ts';
+import { comElegidos, comMax, comRondas, panelMods } from '../dominio/limites.ts';
+import { revisoresDe } from '../dominio/revisores.ts';
+import type { Categoria, Config, IdEntorno, Modelo } from '../dominio/tipos.ts';
 import { avisarFaltantes, cargarRoles, detectar, elegirGeneral } from '../servicios/entornos.ts';
 import { guardar } from '../servicios/guardado.ts';
+import { cargarRevisores } from '../servicios/revisores.ts';
 import { prepararOrq } from '../servicios/orquestador.ts';
 import { planificar } from '../servicios/planificador.ts';
 import { abrirDlg, cerrarDlg } from './dialogos.ts';
@@ -119,17 +121,43 @@ export function modalAjustes() {
     <details class="ajd"><summary>Más palabras que la vuelven crítica</summary><textarea id="a-cre" rows="3" class="mono" placeholder="Una expresión regular por línea">${esc(S.config.criticas?.re || '')}</textarea></details>
     ${ck('a-panel', S.config.panel !== false, 'Panel de agentes para consultas técnicas', 'Votan antes de pasártela: si coinciden se resuelve; si no, te llega con los votos.')}
     <div class="two"><label>Modelos del panel<input id="a-pmods" value="${esc(panelMods().join(','))}" placeholder="3 a 5, separados por coma"></label><label>Apagar el panel con el plan al (%)<input id="a-ptope" inputmode="numeric" value="${S.config.panelTope ?? 75}"></label></div></section>
-  <section class="ajs" data-s="com">${ck('a-com', S.config.comite !== false, 'Comité de aprobación', 'Cuando una tarea termina con cambios, agentes de cada sector la revisan en paralelo. Si piden cambios, vuelve al agente (hasta ' + COM_RONDAS + ' rondas) antes de llegarte.')}
-    <p class="hint">Sectores que revisan:</p><div class="chks">${Object.entries(SECTORES)
-      .map(
-        ([k, [n]]) =>
-          `<label class="chk"><input type="checkbox" class="a-sec" value="${k}"${comSecs().includes(k as Sector) ? ' checked' : ''}> ${esc(n)}</label>`
-      )
-      .join('')}</div>
+  <section class="ajs" data-s="com">${ck('a-com', S.config.comite !== false, 'Comité de aprobación', 'Cuando una tarea termina con cambios, agentes de cada sector la revisan en paralelo. Si piden cambios, vuelve al agente (hasta ' + comRondas() + (comRondas() === 1 ? ' ronda' : ' rondas') + ') antes de llegarte.')}
+    <p class="hint">Sectores que revisan:</p><div class="chks" id="a-secs">${chksRevisores()}</div>
+    <div class="two"><label>Rondas de cambios<input id="a-cron" inputmode="numeric" value="${comRondas()}"></label><label>Revisores como mucho<input id="a-cmax" inputmode="numeric" value="${comMax()}"></label></div>
     <label>Modelo del comité<select id="a-cmod">${MOD.map(m => `<option value="${m}"${m === (S.config.comiteMod || 'sonnet') ? ' selected' : ''}>${m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></label></section>
   <section class="ajs" data-s="ava"><label>Programa claude${distros.length ? ' en Windows' : ''}<input id="a-claude" value="${esc(S.config.claude)}" placeholder="${esc(claudeExe())}"></label><p class="hint">Dejalo vacío para usar el que encuentra HiveAgents.</p>${ajustesEnt()}</section>
   <div class="bt end"><button type="button" data-a="cerrarDlg">Cancelar</button><button class="pri">Guardar</button></div>`
   );
+  // Un .md que la persona agregó o cambió desde la última lectura aparece sin reiniciar. Lo que ya tocó en las casillas queda.
+  cargarRevisores().then(() => {
+    const caja = document.querySelector<HTMLElement>('#dlg #a-secs');
+    if (!caja) return;
+    const antes = new Map([...caja.querySelectorAll<HTMLInputElement>('.a-sec')].map(e => [e.value, e.checked]));
+    caja.innerHTML = chksRevisores(antes);
+  });
+}
+/** Las casillas de los revisores de la persona. marcadas: lo que ya está en pantalla, para no pisarlo. */
+function chksRevisores(marcadas = new Map<string, boolean>()) {
+  const elegidos = comElegidos();
+  return revisoresDe()
+    .map(
+      r =>
+        `<label class="chk" title="${esc(r.foco)}"><input type="checkbox" class="a-sec" value="${esc(r.nombre)}"${(marcadas.get(r.nombre) ?? elegidos.includes(r.nombre)) ? ' checked' : ''}> ${esc(r.titulo)}</label>`
+    )
+    .join('');
+}
+/** Los revisores elegidos. Los que no tienen casilla (de un entorno que todavía no se leyó) se conservan; si son los de por defecto no se guardan, así un revisor nuevo con por-defecto también revisa. */
+function revisoresElegidos() {
+  const vistos = new Set([...document.querySelectorAll<HTMLInputElement>('#dlg .a-sec')].map(e => e.value));
+  const sec = [...new Set([...marcadas('#dlg .a-sec'), ...(S.config.comiteSec || []).filter(k => !vistos.has(k))])];
+  const def = revisoresDe().filter(r => r.defecto).map(r => r.nombre);
+  return sec.length === def.length && def.every(k => sec.includes(k)) ? undefined : sec;
+}
+/** Un número de Ajustes, acotado: si no se entiende queda el que había; si es el de siempre no se guarda, para que siga a futuros cambios de fábrica. */
+function numero(txt: string, ahora: number, def: number, min: number, max: number) {
+  const n = parseInt(txt);
+  const x = Math.min(max, Math.max(min, Number.isFinite(n) ? n : ahora));
+  return x === def ? undefined : x;
 }
 /** Los valores de las casillas marcadas. */
 const marcadas = <T extends string>(sel: string) => [...document.querySelectorAll<HTMLInputElement>(sel + ':checked')].map(e => e.value as T);
@@ -149,8 +177,10 @@ export function guardarAjustes() {
     criticas: { cats: marcadas<Categoria>('.a-crit'), re: $('#a-cre').value },
     panel: $('#a-panel').checked,
     comite: $('#a-com').checked,
-    comiteSec: marcadas<Sector>('.a-sec'),
+    comiteSec: revisoresElegidos(),
     comiteMod: MOD.find(m => m === v('a-cmod')) || 'sonnet',
+    comiteRondas: numero(v('a-cron'), comRondas(), COM_RONDAS, 1, 5),
+    comiteMax: numero(v('a-cmax'), comMax(), COM_MAX, 1, 12),
     panelMods: v('a-pmods'),
     panelTope: Math.min(100, Math.max(0, parseInt(v('a-ptope')) || 75))
   };

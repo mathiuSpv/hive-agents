@@ -3,11 +3,12 @@ import { claveCarpeta, distroDe, relativa, rutaLocal, unir, type Lugar } from '.
 import { lista } from '../base/texto.ts';
 import { emitir } from '../base/bus.ts';
 import { chatSis, feed } from '../dominio/chat.ts';
-import { COM_RONDAS, MOD, SECTORES } from '../dominio/constantes.ts';
+import { MOD } from '../dominio/constantes.ts';
 import { lugarDe } from '../dominio/entornos.ts';
 import { S } from '../dominio/estado.ts';
-import { comSecs } from '../dominio/limites.ts';
+import { comElegidos, comMax, comRondas, comSecs } from '../dominio/limites.ts';
 import { promptCom } from '../dominio/prompts.ts';
+import { FABRICA, cambiadosDesde, delProyecto, nomRevisor, revisorDe, type Revisor } from '../dominio/revisores.ts';
 import { docIdx } from '../dominio/indice.ts';
 import { agente, encolar, hijos, proy } from '../dominio/tareas.ts';
 import { D } from '../puente/escritorio.ts';
@@ -15,6 +16,7 @@ import { esRepo, git, gitOk } from '../puente/git.ts';
 import { avisar } from './avisos.ts';
 import { guardar } from './guardado.ts';
 import { revisar } from './lectura.ts';
+import { avisarRevisores, cargarRevisores } from './revisores.ts';
 import { tocados } from './tocados.ts';
 import type { Comite, Tarea, VotoComite } from '../dominio/tipos.ts';
 
@@ -106,7 +108,7 @@ function aRevision(t: Tarea, rechazo = false) {
     const V = (t.comite?.votos || []).filter(v => v.aprueba === false);
     avisar('Comité rechazó: ' + t.titulo);
     chatSis(
-      `🐝 El comité de aprobación sigue rechazando el trabajo de **${agente(t)}** ("${t.titulo}") después de ${t.comite?.ronda} rondas. Revisalo vos:\n${V.map(v => '- **' + SECTORES[v.sector][0] + '**: ' + v.hallazgos.join('; ')).join('\n')}`,
+      `🐝 El comité de aprobación sigue rechazando el trabajo de **${agente(t)}** ("${t.titulo}") después de ${t.comite?.ronda} rondas. Revisalo vos:\n${V.map(v => '- **' + nomRevisor(v.sector, proy(t.proyectoId)) + '**: ' + v.hallazgos.join('; ')).join('\n')}`,
       { tareaId: t.id }
     );
   } else revisarOChad(t);
@@ -114,15 +116,37 @@ function aRevision(t: Tarea, rechazo = false) {
 export async function comite(t: Tarea) {
   const p = proy(t.proyectoId),
     lugar = lugarDe(t),
-    secs = comSecs(),
     ronda = (t.comite?.ronda || 0) + 1;
   t.estado = 'esperando';
   const c: Comite = { estado: 'revisando', ronda, votos: [] };
   t.comite = c;
-  feed(t, 'wt', `🐝 El comité de aprobación revisa (${secs.map(k => SECTORES[k][0]).join(', ')}).`);
+  const vigente = () => S.tareas.includes(t) && t.estado === 'esperando' && t.comite?.estado === 'revisando' && t.comite.ronda === ronda;
+  // Se leen en cada revisión: lo que la persona cambió en los .md vale para las tareas creadas después, sin reiniciar. Lo que cambió
+  // después de crearse esta tarea no la revisa: pudo cambiarlo la tarea misma.
+  await cargarRevisores(p);
+  if (!vigente()) return;
+  const desde = t.creada,
+    cambiados = cambiadosDesde(p, desde),
+    elegidos = comElegidos(p, desde),
+    fuera = elegidos.slice(comMax());
+  let R = comSecs(p, desde).flatMap(k => revisorDe(k, p, desde) || []);
+  if (cambiados.length)
+    avisarRevisores(
+      `Estos revisores del comité cambiaron después de que se creó la tarea "${t.titulo}", así que no cuentan para ella (valen para las tareas nuevas):\n${cambiados.map(x => '- ' + x.archivo).join('\n')}`
+    );
+  if (!R.length) {
+    R = FABRICA.filter(r => r.defecto);
+    avisarRevisores(`Con los archivos de revisores y lo elegido en Ajustes, el comité de ${p.nombre} se quedaba sin revisores: revisan los de fábrica (${R.map(r => r.titulo).join(', ')}).`);
+  }
+  const P = delProyecto(p, desde),
+    deP = [P.reemplaza.length && 'reemplaza ' + P.reemplaza.join(', '), P.quita.length && 'saca ' + P.quita.join(', '), P.suma.length && 'suma ' + P.suma.join(', ')].filter(Boolean);
+  feed(
+    t,
+    'wt',
+    `🐝 El comité de aprobación revisa (${R.map(r => r.titulo).join(', ')}).${fuera.length ? ` Quedan fuera por el máximo de ${comMax()} revisores: ${fuera.map(k => nomRevisor(k, p)).join(', ')}.` : ''}${deP.length ? ` La carpeta del proyecto ${deP.join('; ')}.` : ''}`
+  );
   guardar();
   emitir('todo');
-  const vigente = () => S.tareas.includes(t) && t.estado === 'esperando' && t.comite?.estado === 'revisando' && t.comite.ronda === ronda;
   const { nada, lugares } = await aRevisar(lugar, t);
   if (nada) {
     if (!vigente()) return;
@@ -138,13 +162,13 @@ export async function comite(t: Tarea) {
   if (!vigente()) return;
   const repos = lugares.length > 1 || lugares[0] !== lugar ? lugares.map(l => nomRepo(l, lugar)) : [];
   const V = await Promise.all(
-    secs.map(async k =>
+    R.map(async (r: Revisor) =>
       unirVotos(
         await Promise.all(
           lugares.map((l, i) =>
-            revisar(l, mod, promptCom(t, p, k, repos[i], tocaron)).then((v): VotoComite => ({
-              sector: k,
-              modelo: mod,
+            revisar(l, r.modelo || mod, promptCom(t, p, r, repos[i], tocaron)).then((v): VotoComite => ({
+              sector: r.nombre,
+              modelo: r.modelo || mod,
               aprueba: v?.aprueba === true ? true : v?.aprueba === false ? false : null,
               severidad: SEVERIDADES.find(s => s === v?.severidad) || 'media',
               hallazgos: lista(v?.hallazgos).map(String).slice(0, 8)
@@ -158,17 +182,17 @@ export async function comite(t: Tarea) {
   if (!vigente()) return;
   c.votos = V;
   const malos = V.filter(v => v.aprueba === false && v.severidad !== 'baja');
-  const res = V.map(v => `${SECTORES[v.sector][0]}: ${v.aprueba === true ? '✅' : v.aprueba === false ? '❌' : '— se abstuvo'}`).join(' · ');
+  const res = V.map(v => `${nomRevisor(v.sector, p)}: ${v.aprueba === true ? '✅' : v.aprueba === false ? '❌' : '— se abstuvo'}`).join(' · ');
   if (!malos.length) {
     c.estado = 'aprobado';
     feed(t, 'ok', '🐝 Comité aprobado. ' + res);
     aRevision(t);
-  } else if (ronda < COM_RONDAS) {
+  } else if (ronda < comRondas()) {
     c.estado = 'cambios';
     feed(t, 'al', '🐝 El comité pidió cambios. ' + res);
     encolar(
       t,
-      `(Mensaje automático de HiveAgents.) El comité de aprobación pidió cambios antes de pasarle tu trabajo a la persona. Corregí esto y, al terminar, resumí qué cambiaste:\n${malos.map(v => '- [' + SECTORES[v.sector][0] + ', ' + v.severidad + '] ' + v.hallazgos.join('; ')).join('\n')}`
+      `(Mensaje automático de HiveAgents.) El comité de aprobación pidió cambios antes de pasarle tu trabajo a la persona. Corregí esto y, al terminar, resumí qué cambiaste:\n${malos.map(v => '- [' + nomRevisor(v.sector, p) + ', ' + v.severidad + '] ' + v.hallazgos.join('; ')).join('\n')}`
     );
   } else {
     c.estado = 'rechazado';

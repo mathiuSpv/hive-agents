@@ -11,6 +11,7 @@ import { leerEstado, volcarRegistros } from '../puente/persistencia.ts';
 import { vigilar } from './agentes.ts';
 import { panel } from './consultas.ts';
 import { cargarRoles, enUso, prepararEntornos, resolverDudoso } from './entornos.ts';
+import { cargarRevisores } from './revisores.ts';
 import { guardar, idxSync } from './guardado.ts';
 import { alOrquestador, drenarCola, prepararOrq, triar, vencerOks } from './orquestador.ts';
 import { planificar } from './planificador.ts';
@@ -57,6 +58,8 @@ export async function cargarTodo() {
   await cargarRoles('windows');
   // Los de WSL pueden tener que esperar a que arranque la distro.
   for (const e of enUso()) if (e !== 'windows') cargarRoles(e).then(() => emitir('todo'));
+  // Los revisores del comité de la persona, para Ajustes: cada revisión vuelve a leer los de su proyecto.
+  cargarRevisores().then(() => emitir('todo'));
   if (!S.uso?.r5)
     D.idx
       ?.uso?.()

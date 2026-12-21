@@ -2,7 +2,7 @@
 import { unir } from '../base/rutas.ts';
 import { enLinux } from '../base/sistema.ts';
 import { fecha, rel } from '../base/tiempo.ts';
-import { CATS, SECTORES } from './constantes.ts';
+import { CATS } from './constantes.ts';
 import { decis } from './decisiones.ts';
 import { efisOrq } from './efimeras.ts';
 import { critCats } from './escalaciones.ts';
@@ -15,7 +15,8 @@ import { topePrio } from './limites.ts';
 import { cada, MAX_VUELTAS, MIN_INTERVALO, proximaVuelta, ritmoTxt } from './loop.ts';
 import { estadoTxt } from './tablero.ts';
 import { agente, equipoDe, hijos, jefeDe, linaje, loopDe, pasoDe, proy, tarea, tk } from './tareas.ts';
-import type { Consulta, Escalacion, Flujo, Loop, PasoFlujo, Proyecto, Sector, SesionNav, Tarea } from './tipos.ts';
+import type { Revisor } from './revisores.ts';
+import type { Consulta, Escalacion, Flujo, Loop, PasoFlujo, Proyecto, SesionNav, Tarea } from './tipos.ts';
 
 /** Los programas con los que un agente podría abrir algo en la pantalla, que no tiene que usar. */
 const abridor = () => (enLinux() ? '"xdg-open"' : '"start"');
@@ -343,9 +344,8 @@ export function sisEfi(p?: Proyecto | null) {
   }${notaEntorno(p ? entProy(p) : entGeneral())}`;
 }
 /** repo: el repo de adentro que se revisa, cuando la carpeta del proyecto no es un repo. tocados: los archivos que anotaron los pasos, si es un workflow. */
-export function promptCom(t: Tarea, p: Proyecto, k: Sector, repo?: string, tocados: string[] = []) {
-  const [n, foco] = SECTORES[k];
-  return `(Mensaje automático de HiveAgents.) Sos parte del comité de aprobación de HiveAgents, sector ${n}. Revisá solo tu sector: ${foco}.
+export function promptCom(t: Tarea, p: Proyecto, r: Revisor, repo?: string, tocados: string[] = []) {
+  return `(Mensaje automático de HiveAgents.) Sos parte del comité de aprobación de HiveAgents, sector ${r.titulo}. ${r.cuerpo}
 Proyecto: ${p.nombre} (${repo ? `la carpeta del proyecto tiene varios repos; tu carpeta actual es el repo ${repo}, uno de los que cambió la tarea` : `es tu carpeta actual${t.rama ? ', rama ' + t.rama : ''}`}). Tarea: "${t.titulo}"${tk(t)}.
 Pedido: ${String(t.detalle || '-').slice(0, 1500)}
 Resumen ${t.flujo && !t.sesion ? 'de los pasos' : 'del agente'} al terminar: ${String(t.final || '-').slice(0, 2500)}${

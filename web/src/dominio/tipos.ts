@@ -11,7 +11,8 @@ export type Categoria = 'prd' | 'datos' | 'credenciales' | 'publicar' | 'alcance
 /** Dónde corren claude y git. */
 /** 'windows' es el sistema donde corre HiveAgents, también si es Linux: es el valor que ya estaba guardado. */
 export type IdEntorno = 'windows' | `wsl:${string}`;
-export type Sector = 'seguridad' | 'calidad' | 'funcional' | 'tests' | 'rendimiento' | 'datos';
+/** El name de un revisor del comité: los de fábrica (seguridad, calidad, funcional, tests, rendimiento, datos) o los que sume la persona. */
+export type Sector = string;
 
 export interface Tarea {
   id: string;
@@ -257,6 +258,10 @@ export interface Config {
   comite?: boolean;
   comiteSec?: Sector[];
   comiteMod?: Modelo;
+  /** Rondas de cambios antes de pasarle a la persona un trabajo que el comité sigue rechazando. */
+  comiteRondas?: number;
+  /** Cuántos revisores como mucho por tarea. */
+  comiteMax?: number;
   criticas?: { cats: Categoria[]; re: string };
   tema?: 'claro' | 'oscuro' | 'sistema';
   cuentaDef?: string;

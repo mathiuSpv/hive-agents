@@ -11,7 +11,7 @@ Desktop app for Windows and Linux (experimental) that splits work across Claude 
 - **Tasks:** multi-step work that edits files. They go on the board, their agent can put together a team that works in parallel and, when finished, they go through the approval committee.
 - **Loops:** a task that repeats on its own until a condition is met, within limits you approve. See [Loops](#loops).
 - **Workflows:** a plan of fixed steps that you approve before it starts, each one done by a new agent. See [Workflows](#workflows).
-- **Approval committee:** agents for each area (security, code quality, functional and other optional ones) review the changes in parallel. If they request changes, the work goes back to the agent before it reaches you.
+- **Approval committee:** agents for each area (security, code quality, functional and other optional ones) review the changes in parallel. If they request changes, the work goes back to the agent before it reaches you. Each reviewer is a Markdown file you can edit. See [Approval committee](#approval-committee).
 - **Questions:** each agent escalates to its lead, to a panel that votes on technical questions, or to the orchestrator. Critical questions (production, data, credentials, publishing, scope, costs) go straight to you.
 - **Outside this machine:** the orchestrator can read GitHub and Azure DevOps on its own, through a fixed list of read-only `gh` and `az` commands that HiveAgents runs. Anything that writes or publishes waits for your OK: use the buttons or just answer "ok" or "no" in the chat.
 
@@ -163,6 +163,44 @@ Steps can't publish, the same as [loops](#loops) and with the same limits. Read-
 
 Before going back to a HiveAgents version without workflows, finish or stop them: that version would treat them as a team.
 
+## Approval committee
+
+When a task finishes with changes, a reviewer for each area reads the diff in parallel (read-only) and votes. If one rejects it for a medium or high severity problem, the work goes back to the agent with the findings; if it is still rejected after the last round, it reaches you with the votes. In Settings → Committee you choose which reviewers run, the model, the rounds (1 to 5, default 2) and the maximum number of reviewers per task (1 to 12, default 6).
+
+Each reviewer is a Markdown file in the format of Claude Code subagents. The built-in ones come inside the app (`web/src/dominio/revisores/`): Security, Code quality and Functional run by default; Tests, Performance and Data and migrations are optional. Without any file of your own, everything works as it does out of the box.
+
+**Where your reviewers go.** HiveAgents reads them every time the committee starts, so a change counts for every task created after it, without restarting:
+
+| Folder | Applies to |
+| --- | --- |
+| `~/.claude/hiveagents/revisores/*.md` | All your projects in that environment. As with `~/.claude/agents`, it's the home folder of the project's environment: on Windows `%USERPROFILE%\.claude\hiveagents\revisores`, in WSL `/home/<you>/.claude/hiveagents/revisores` inside the distro, on Linux your home |
+| `<project>/.claude/hiveagents/revisores/*.md` | Only that project. You can commit it so the whole team uses the same reviewers |
+
+They're kept apart from `~/.claude/agents` on purpose: those are development roles that the Orchestrator offers to agents, and a reviewer there would show up as a role (and a role as a reviewer). Claude Code doesn't load anything from `.claude/hiveagents`.
+
+A file whose `name` matches another reviewer replaces it in its place: yours replace the built-in ones and a project's replace yours. If it doesn't say `por-defecto`, it keeps the one of the reviewer it replaces. A new `name` adds a reviewer at the end of the list. To remove one, write a file with its `name` and `quitar: true`.
+
+**Format:**
+
+```markdown
+---
+name: accesibilidad            # required: lowercase letters, numbers and hyphens. It's the key that replaces another
+titulo: Accesibilidad          # optional: how it's shown. Default: the name
+description: contraste, navegación con teclado, textos alternativos y lectores de pantalla   # required: its focus
+model: sonnet                  # optional: sonnet, opus, haiku, fable or inherit. Default: the committee model in Settings
+por-defecto: true              # optional: whether it reviews when you haven't chosen reviewers in Settings. Default: the one of the reviewer it replaces, or false
+---
+Revisá solo tu sector: contraste de colores, que todo se pueda usar con teclado, textos alternativos en imágenes y etiquetas para lectores de pantalla en los cambios de interfaz.
+```
+
+The body is the reviewer's instructions. They go in the prompt right after "sector <titulo>.", between the task, the request and the agent's summary that HiveAgents adds, and the instructions to look at the diff with git and answer with a `veredicto` block, which stay in the app because the vote is read from it. Other subagent fields, such as `tools`, `color` or lists and maps, are ignored.
+
+**Which ones review.** The ones you check in Settings that still exist or, if you leave the ones marked by default, the ones with `por-defecto: true` (a new one with `por-defecto: true` joins on its own). A project's reviewers with `por-defecto: true` also review in that project, even if you chose others in Settings. If there are more than the maximum, the first ones in the list review and the task's activity says which were left out. If your files and your choice leave the committee with no reviewers, the built-in default ones review and the chat tells you. Settings shows the built-in reviewers and yours from every environment in use; a project's reviewers show up in its committee.
+
+**A file that doesn't work breaks nothing.** An empty file, one without the `---` header, without `name`, `description` or instructions, or with an invalid `model` or `por-defecto`, is ignored: the reviewer it would have replaced stays, and the chat says which file and why, once per session. If a folder exists but can't be read (a distro that doesn't answer, for example), the reviewers read before are kept.
+
+**A task doesn't review itself with reviewers it changed.** Agents can write files, including these. A reviewer file changed after a task was created doesn't count for that task's committee: the one below it is used (yours or the built-in one) and the chat lists the files. This is a safeguard against accidents, not a security barrier: an agent determined to skip the committee has other ways, such as changing a file's date.
+
 ## Windows or WSL
 
 Each project has an environment: Windows or a WSL distro. Its agents, its committee, git, the worktrees, `~/.claude/agents` and `~/.claude.json` all come from there. HiveAgents picks it when you add the project:
@@ -264,7 +302,7 @@ Everything stays on your machine, in `~/.gestos`: state (`state.json`), logs for
 The interface is in `web/`: `index.html`, `css/` and `src/`. Each layer only imports the ones listed before it, which a test checks:
 
 - `src/base`: text, dates, Markdown and the event bus
-- `src/dominio`: types, state and rules, with no access to the page or the disk
+- `src/dominio`: types, state and rules, with no access to the page or the disk. `src/dominio/revisores/` has the built-in committee reviewers, embedded in the build as text
 - `src/puente`: typed calls to Go. `src/shim.ts` is the script that connects them to the window and, on Linux, `src/enlace.ts` the one that opens the WebSocket
 - `src/servicios`: agents, queue, orchestrator, saving and history
 - `src/vista`: rendering and user events

@@ -1,7 +1,8 @@
 // Qué se puede hacer según el uso del plan: prioridades que se frenan, comité y panel.
-import { COM_DEF, MOD, SECTORES } from './constantes.ts';
+import { COM_MAX, COM_RONDAS, MOD } from './constantes.ts';
 import { S } from './estado.ts';
-import type { Escalacion, Modelo, Tarea } from './tipos.ts';
+import { revisoresDe } from './revisores.ts';
+import type { Escalacion, Modelo, Proyecto, Sector, Tarea } from './tipos.ts';
 
 /** Fracción usada de la ventana del plan más cargada (5 horas o 7 días). */
 const usoMax = () => Math.max(vigente(S.uso?.h5, S.uso?.r5), vigente(S.uso?.d7, S.uso?.r7));
@@ -16,10 +17,22 @@ export function topePrio() {
   const u = usoMax();
   return u >= 0.9 ? 0 : u >= 0.75 ? 1 : 2;
 }
-export const comSecs = () => {
-  const v = (S.config.comiteSec || COM_DEF).filter(k => SECTORES[k]);
-  return v.length ? v : COM_DEF;
-};
+/** Un número de Ajustes dentro de sus límites; si no hay o no es número, el de siempre. */
+const entre = (v: unknown, def: number, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : def);
+export const comRondas = () => entre(S.config.comiteRondas, COM_RONDAS, 1, 5);
+export const comMax = () => entre(S.config.comiteMax, COM_MAX, 1, 12);
+/**
+ * Los revisores que tocan, en orden y sin el máximo: los elegidos en Ajustes que existen (o los marcados por defecto si no eligió ninguno)
+ * y, en un proyecto, los suyos marcados por defecto. Con desde, sin los archivos que cambiaron después (ver revisoresDe).
+ */
+export function comElegidos(p?: Proyecto | null, desde?: number): Sector[] {
+  const R = revisoresDe(p, desde),
+    hay = new Set(R.map(r => r.nombre)),
+    def = R.filter(r => r.defecto).map(r => r.nombre);
+  const v = (S.config.comiteSec || def).filter(k => hay.has(k));
+  return [...new Set([...(v.length ? v : def), ...R.filter(r => r.defecto && r.capa === 'proyecto').map(r => r.nombre)])];
+}
+export const comSecs = (p?: Proyecto | null, desde?: number) => comElegidos(p, desde).slice(0, comMax());
 export function usaComite(t: Tarea) {
   if (S.config.comite === false || t.jefeId || t.sinComite) return false;
   return usoMax() < (S.config.panelTope ?? 75) / 100;

@@ -1,7 +1,7 @@
 // Listas y límites fijos del tablero, las consultas, el panel y el comité.
 
 import type { TipoAccion } from './acciones.ts';
-import type { Categoria, Columna, EstadoComite, EstadoTarea, Modelo, Nivel, Prioridad, Sector } from './tipos.ts';
+import type { Categoria, Columna, EstadoComite, EstadoTarea, Modelo, Nivel, Prioridad } from './tipos.ts';
 
 export const COLS: [Columna, string][] = [
   ['porhacer', 'Por hacer'],
@@ -79,25 +79,9 @@ export const PRIO: Record<Prioridad, number> = { alta: 0, normal: 1, baja: 2 };
 export const esPrio = (v: unknown): v is Prioridad => Object.hasOwn(PRIO, String(v));
 export const VIG = { quieto: 20 * 60e3, rep: 7, largo: 60 * 60e3 };
 export const MSURL = /microsoft|sharepoint|office|powerapps|dynamics|azure|live\.com|outlook/i;
-export const SECTORES: Record<Sector, [nombre: string, foco: string]> = {
-  seguridad: [
-    'Seguridad',
-    'secretos o credenciales en código o logs, inyección (SQL, comandos, XSS), validación de entradas, autenticación y permisos, datos sensibles expuestos, dependencias nuevas riesgosas'
-  ],
-  calidad: [
-    'Calidad de código',
-    'legibilidad, duplicación, nombres, manejo de errores, complejidad innecesaria, convenciones y estilo del repo, código muerto o de debug olvidado'
-  ],
-  funcional: [
-    'Funcional',
-    'que el cambio haga lo que pidió la tarea y nada más, casos borde, regresiones probables en lo que toca, nada a medio hacer'
-  ],
-  tests: ['Tests', 'si el cambio tiene o necesita tests y si los existentes quedarían rotos (sin correrlos)'],
-  rendimiento: ['Rendimiento', 'consultas N+1, bucles costosos, carga innecesaria, fugas de memoria o recursos'],
-  datos: ['Datos y migraciones', 'cambios de esquema, migraciones reversibles, pérdida de datos, compatibilidad con los datos existentes']
-};
-export const COM_DEF: Sector[] = ['seguridad', 'calidad', 'funcional'];
+/** Rondas del comité y revisores por tarea si la persona no los cambió en Ajustes. Los revisores están en revisores.ts. */
 export const COM_RONDAS = 2;
+export const COM_MAX = 6;
 export const COM_TXT: Record<EstadoComite, string> = {
   revisando: 'revisando',
   aprobado: 'aprobado',

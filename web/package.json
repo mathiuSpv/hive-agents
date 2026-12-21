@@ -5,7 +5,7 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "tipos": "tsc --noEmit",
-    "test": "node --test tests/*.test.ts",
+    "test": "node --import ./tests/md.ts --test tests/*.test.ts",
     "capturas": "node tests/capturas.ts"
   },
   "devDependencies": {

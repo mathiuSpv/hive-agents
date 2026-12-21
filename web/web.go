@@ -9,7 +9,7 @@ import (
 	"runtime"
 )
 
-//go:generate go tool esbuild app=src/main.ts css/app.css css/fuentes.css --bundle --loader:.woff2=copy --asset-names=[name] --format=esm --target=es2023 --charset=utf8 --entry-names=[name] --outdir=dist --log-level=warning
+//go:generate go tool esbuild app=src/main.ts css/app.css css/fuentes.css --bundle --loader:.woff2=copy --loader:.md=text --asset-names=[name] --format=esm --target=es2023 --charset=utf8 --entry-names=[name] --outdir=dist --log-level=warning
 //go:generate go tool esbuild src/shim.ts --bundle --format=iife --target=es2023 --charset=utf8 --outfile=dist/shim.js --log-level=warning
 //go:generate go tool esbuild src/enlace.ts --bundle --format=iife --target=es2023 --charset=utf8 --outfile=dist/enlace.js --log-level=warning
 
