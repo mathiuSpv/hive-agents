@@ -2,12 +2,12 @@
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark;--bg:#09090b;--panel:rgb(255 255 255/.07);--well:rgb(0 0 0/.22);--ink:#e6edf3;--mute:#9aa7b5;--line:rgb(255 255 255/.13);--chip:rgb(255 255 255/.1);--run:#58a6ff;--red:#f85149;--redbg:#3d1d1c;--mono:'Cascadia Code','JetBrains Mono',Consolas,ui-monospace,monospace}
 :root[data-theme=dark] body{font-family:'Segoe UI Variable','Segoe UI',Inter,system-ui,sans-serif}
-:root[data-theme=dark] #inbox,:root[data-theme=dark] #chm,:root[data-theme=dark] .md code,:root[data-theme=dark] .md pre,:root[data-theme=dark] .cmd{font-family:var(--mono)}
+:root[data-theme=dark] #inbox,:root[data-theme=dark] .om,:root[data-theme=dark] .caja textarea,:root[data-theme=dark] .md code,:root[data-theme=dark] .md pre,:root[data-theme=dark] .cmd{font-family:var(--mono)}
 :root[data-theme=dark] #inbox{background:var(--well)}
 :root[data-theme=dark] .om{font-size:13.5px}
 :root[data-theme=dark] .om.vos{background:#1f6feb;color:#fff}
-:root[data-theme=dark] .om.orq{background:var(--panel);border-color:var(--line)}
-:root[data-theme=dark] .om.orq>b{color:#3fb950;letter-spacing:.04em}
+:root[data-theme=dark] .om.otro{background:var(--panel);border-color:var(--line)}
+:root[data-theme=dark] .om.otro>b{color:#3fb950;letter-spacing:.04em}
 :root[data-theme=dark] .md code{background:var(--chip);color:#79c0ff}
 :root[data-theme=dark] .md pre{background:#010409;border:1px solid var(--line)}
 :root[data-theme=dark] .mt s{background:#8b949e}

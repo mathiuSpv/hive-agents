@@ -4,8 +4,8 @@
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Page } from 'playwright-core';
-import { abrir, navegador } from './pagina.ts';
-import { estado, ids, registros } from './datos.ts';
+import { abrir, hasta, navegador } from './pagina.ts';
+import { estado, estadoChats, ids, idsChat, registros, registrosChats } from './datos.ts';
 
 const TOLERANCIA = 3;
 
@@ -69,7 +69,47 @@ async function sacar(dir: string) {
   await foto('chat-devuelto');
   await cerrar();
   if (errores.length) throw new Error('La página tuvo errores:\n' + errores.join('\n'));
+  for (const tema of ['oscuro', 'claro']) await chats(dir, tema);
   console.log(`${readdirSync(dir).length} capturas en ${dir}`);
+}
+
+/** El chat general y el de cada clase de tarea, con un agente trabajando. */
+async function chats(dir: string, tema: string) {
+  const { page: p, errores, cerrar } = await abrir({
+    estado: estadoChats(tema),
+    archivos: registrosChats,
+    guion: { agentes: { 'Trabajando ahora': [{ texto: 'Listo.', freno: 'nunca' }] } }
+  });
+  const foto = async (n: string) => {
+    await p.mouse.move(0, 0);
+    await p.waitForTimeout(250);
+    await p.screenshot({ path: join(dir, `chat-${tema}-${n}.png`), animations: 'disabled', caret: 'hide' });
+  };
+  try {
+    await p.waitForTimeout(1200);
+    await hasta(p, `JSON.parse(__archivos['~/.gestos/state.json']).tareas.some(t=>t.estado==='curso')`);
+    await p.evaluate(() => document.getElementById('chl')!.scrollTo(0, 0));
+    await foto('general-arriba');
+    await p.evaluate(() => document.getElementById('chl')!.scrollTo(0, 1e9));
+    await foto('general');
+    for (const [k, id] of Object.entries(idsChat)) {
+      // Un paso de workflow no tiene tarjeta: se abre desde su workflow.
+      if (k === 'paso') {
+        await p.click(`#board .card[data-id="${idsChat.flujo}"]`);
+        await p.click(`#dwt [data-a=abrir][data-id="${id}"]`);
+      } else await p.click(`#board .card[data-id="${id}"]`);
+      await p.waitForTimeout(300);
+      await foto(k);
+      if (k === 'charla') {
+        await p.evaluate(() => document.getElementById('dwb')!.scrollTo(0, 0));
+        await foto(k + '-arriba');
+      }
+      await p.keyboard.press('Escape');
+    }
+  } finally {
+    await cerrar();
+  }
+  if (errores.length) throw new Error('La página tuvo errores:\n' + errores.join('\n'));
 }
 
 async function comparar(a: string, b: string) {

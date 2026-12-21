@@ -221,3 +221,67 @@ export const registros = {
     j({ type: 'result', result: 'x', num_turns: 4, duration_ms: 120000, total_cost_usd: 0, duration_api_ms: 1 })
   ].join('\n')
 };
+
+/** Los dos chats con un caso de cada cosa: para las capturas de antes y después. */
+export const idsChat = { charla: id('d1a'), curso: id('d2b'), nueva: id('d3c'), loop: id('d4d'), flujo: id('d5f'), paso: id('d6a') };
+export const estadoChats = (tema: string) => {
+  const e = estado();
+  const paso = (pid: string, titulo: string, x: object) => ({ id: pid, titulo, detalle: 'x', rol: 'general', modelo: 'sonnet', escribe: false, depende: [], estado: 'pendiente', rechazos: 0, ...x });
+  return {
+    ...e,
+    config: { ...e.config, tema, autoChad: false, comite: false },
+    tareas: [
+      t('d1a', 'revisar', 'Conversación', { sesion: 'c1', sugerencia: 'Sumá un test para el caso vacío' }),
+      t('d2b', 'encola', 'Trabajando ahora'),
+      t('d3c', 'nueva', 'Sin arrancar', { detalle: 'Revisá el filtro de fechas.\n\nAgregado antes de arrancar:\n\nY mirá también el de horas.' }),
+      t('d4d', 'interrumpida', 'Vigilar el deploy', {
+        sesion: 'c4',
+        loop: { hasta: 'el sitio responde la versión nueva', ritmo: 'intervalo', cadaMin: 30, max: 20, estado: 'pausado', motivo: 'Lo pausaste.', vuelta: 2, sinAvance: 1, fallas: 0, hist: [{ n: 1, t: AHORA - 4e6, durMs: 5000, tokIn: 900, tokOut: 40, avance: true, evidencia: 'sigue la 1.2' }, { n: 2, t: AHORA - 2e6, durMs: 4000, tokIn: 800, tokOut: 30, avance: false, evidencia: 'sigue la 1.2' }] }
+      }),
+      t('d5f', 'esperando', 'Arreglar las fechas', {
+        flujo: { estado: 'activo', pasos: [paso('a', 'Relevar', { estado: 'listo', resultado: 'Hay 3 pantallas.', tareaId: id('d6a') }), paso('b', 'Corregir', { estado: 'pendiente', depende: ['a'] })] }
+      }),
+      t('d6a', 'hecha', 'Relevar', { sesion: 'c6', jefeId: id('d5f'), final: 'Hay 3 pantallas.' })
+    ],
+    esc: [],
+    okOrq: [],
+    feed: [
+      { t: AHORA - 4e6 + 1000, id: id('d4d'), k: 'ok', s: '🔁 Vuelta 1 de 20: con avance. sigue la 1.2' },
+      { t: AHORA - 2e6 + 1000, id: id('d4d'), k: 'wt', s: '🔁 Vuelta 2 de 20: sin avance. sigue la 1.2' },
+      { t: AHORA - 3e5, id: id('d5f'), k: 'ok', s: '🧩 Paso 1 de 2: terminó "Relevar".' }
+    ]
+  };
+};
+/** Cada entrada, un minuto después de la anterior, desde t0. */
+const log = (t0: number, ...L: object[]) => L.map((o, i) => JSON.stringify({ ...o, ...('k' in o && { t: t0 + i * 6e4 }), _t: t0 + i * 6e4 })).join('\n');
+const texto = (s: string) => ({ type: 'assistant', message: { content: [{ type: 'text', text: s }] } });
+export const registrosChats = {
+  ...registros,
+  [`~/.gestos/logs/${idsChat.charla}.jsonl`]: log(
+    AHORA - 9e5,
+    { type: 'gestos', k: 'yo', s: 'Tarea: Conversación\n\nMirá por qué falla el filtro de fechas.' },
+    texto('Lo encontré: el filtro corta en `<` en vez de `<=`.\n\n```ts\nreturn d < fin;\n```'),
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'r1', name: 'Read', input: { file_path: 'C:\\proyectos\\demo\\src\\fechas.ts' } }] } },
+    { type: 'gestos', k: 'sis', s: 'demo no es un repo de git: arrancó sin worktree.' },
+    { type: 'result', result: 'x', num_turns: 2, duration_ms: 60000, total_cost_usd: 0, duration_api_ms: 1 },
+    { type: 'gestos', k: 'yo', s: 'Dale, corregilo y sumá un test.' },
+    texto('Listo: corregí la comparación y sumé `fechas.test.ts`.\n\n| caso | antes | ahora |\n|---|---|---|\n| 31/1 | ✕ | ✓ |'),
+    { type: 'result', result: 'x', num_turns: 2, duration_ms: 60000, total_cost_usd: 0, duration_api_ms: 1 },
+    { type: 'gestos', k: 'yo', s: 'Mensaje de Agent-B3C: ya revisé el cambio, falta el caso bisiesto.' },
+    texto('Sumé el caso bisiesto.'),
+    { type: 'result', result: 'x', num_turns: 1, duration_ms: 30000, total_cost_usd: 0, duration_api_ms: 1 },
+    { type: 'gestos', k: 'yo', s: '(Mensaje automático de HiveAgents.) El comité de aprobación pidió cambios antes de pasarle tu trabajo a la persona.' },
+    texto('Corregido lo que pidió el comité.'),
+    { type: 'result', result: 'x', num_turns: 1, duration_ms: 30000, total_cost_usd: 0, duration_api_ms: 1 }
+  ),
+  [`~/.gestos/logs/${idsChat.loop}.jsonl`]: log(
+    AHORA - 4.1e6,
+    { type: 'gestos', k: 'yo', s: 'Tarea: Vigilar el deploy\n\nFijate si el sitio ya responde la versión nueva.' },
+    texto('Sigue la 1.2.'),
+    { type: 'result', result: 'x', num_turns: 1, duration_ms: 5000, total_cost_usd: 0, duration_api_ms: 1 },
+    { type: 'gestos', k: 'yo', s: 'Vuelta 2 de 20. Fijate de nuevo.' },
+    texto('Sigue la 1.2.'),
+    { type: 'result', result: 'x', num_turns: 1, duration_ms: 4000, total_cost_usd: 0, duration_api_ms: 1 }
+  ),
+  [`~/.gestos/logs/${idsChat.paso}.jsonl`]: log(AHORA - 6e5, { type: 'gestos', k: 'yo', s: 'Tarea: Relevar\n\nListá las pantallas del login.' }, texto('Hay 3 pantallas.'), { type: 'result', result: 'x', num_turns: 1, duration_ms: 5000, total_cost_usd: 0, duration_api_ms: 1 })
+};

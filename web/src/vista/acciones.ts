@@ -24,9 +24,9 @@ import { ui, ventanaChat, type Filtro, type Solapa } from './ui.ts';
 import { chatAparte, chatVolver } from './ventana-chat.ts';
 
 type Accion = (id: string, b: HTMLElement) => unknown;
-/** Lo escrito en el motivo de un permiso (m) o en la respuesta de una consulta (r). */
-const campo = (k: 'm' | 'r', id: string) => document.getElementById(k + '-' + id) as HTMLInputElement | null;
-const motivoEn = (id: string) => campo('m', id)?.value.trim();
+/** Lo escrito en el motivo de un permiso (m) o en la respuesta de una consulta (r), en la tarjeta del botón: la misma consulta puede estar en 🔔 y en el chat de la tarea. */
+const campo = (k: 'm' | 'r', id: string, b: HTMLElement) => (b.closest('.ec') || document).querySelector<HTMLInputElement>(`[id="${k}-${CSS.escape(id)}"]`);
+const motivoEn = (id: string, b: HTMLElement) => campo('m', id, b)?.value.trim();
 const permisoDe = (id: string) => {
   const x = escId(id);
   return x?.tipo === 'permiso' ? x : undefined;
@@ -198,8 +198,13 @@ export const A = {
   cerrarDlg,
   opcion: (id, b) => {
     const x = escId(id);
-    const el = campo('r', id);
-    if (x?.tipo === 'consulta' && el) el.value = x.opciones[Number(b.dataset.i)] || '';
+    // En el chat de la tarea la tarjeta no tiene campo: se contesta con la caja del chat.
+    const el = campo('r', id, b) || (b.closest('#dw') ? $('#msg') : null);
+    if (el?.disabled) return toast('Ahora no se le puede escribir: mirá el motivo en la caja de texto.');
+    if (x?.tipo === 'consulta' && el) {
+      el.value = x.opciones[Number(b.dataset.i)] || '';
+      el.focus();
+    }
   },
   iniciar: id => encolar(tarea(id)),
   sacar: id => {
@@ -249,7 +254,7 @@ export const A = {
     if (e) finalizarEfimera(e);
     ui.sel = null;
   },
-  aprobar: id => permiso(permisoDe(id), true, motivoEn(id)),
+  aprobar: (id, b) => permiso(permisoDe(id), true, motivoEn(id, b)),
   aprobarTodas: id => permiso(permisoDe(id), true, '', 'vos', true),
   loopPausar: id => avisarSi(pausarLoop(tarea(id))),
   loopReanudar: id => avisarSi(reanudarLoop(tarea(id))),
@@ -283,10 +288,10 @@ export const A = {
     avisarSi(rehacerDesde(tarea(id), b.dataset.p));
   },
   loopQuitarPermiso: (id, b) => quitarPermisoLoop(tarea(id), Number(b.dataset.i)),
-  rechazar: id => permiso(permisoDe(id), false, motivoEn(id)),
-  responder: id => {
+  rechazar: (id, b) => permiso(permisoDe(id), false, motivoEn(id, b)),
+  responder: (id, b) => {
     const x = escId(id);
-    const s = campo('r', id)?.value.trim();
+    const s = campo('r', id, b)?.value.trim();
     if (!s) return toast('Escribí la respuesta.');
     if (x?.tipo === 'consulta') responderEsc(x, s, 'la persona');
   },

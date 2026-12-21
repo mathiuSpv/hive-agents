@@ -1,6 +1,7 @@
 // Detalle de una tarea: cabecera, mensaje y panel abierto.
 import { esc } from '../base/texto.ts';
-import { COLS, COM_TXT, SECTORES } from '../dominio/constantes.ts';
+import { COLS, COM_TXT } from '../dominio/constantes.ts';
+import { nomRevisor } from '../dominio/revisores.ts';
 import { efimera } from '../dominio/efimeras.ts';
 import { escDe } from '../dominio/escalaciones.ts';
 import { S, roles, vivos } from '../dominio/estado.ts';
@@ -10,7 +11,8 @@ import { enEspera, loopVivo } from '../dominio/loop.ts';
 import { agente, archivos, equipoDe, pasoDe, proy, sinMensajes, tarea } from '../dominio/tareas.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { reposDe } from '../servicios/repos.ts';
-import { actividad } from './actividad.ts';
+import { actividad, soloAvisos } from './actividad.ts';
+import { alFinal } from './conversacion.ts';
 import { ICO, pcol } from './dibujos.ts';
 import { $, revBaj } from './dom.ts';
 import { pintarEfi } from './efimeras.ts';
@@ -123,12 +125,12 @@ export function renderLog() {
   const t = ui.sel && tarea(ui.sel);
   if (!t) return;
   const b = $('#dwb');
-  const cerca = b.scrollHeight - b.scrollTop - b.clientHeight < 120;
+  const cerca = alFinal(b);
   const nF = archivos(t).length,
     nQ = S.esc.filter(e => e.tareaId === t.id).length;
   $('#dwv').innerHTML = t.error ? `<p class="err">${esc(t.error)}</p>` : '';
   // Un workflow tiene actividad propia solo si después de los pasos abrió una sesión.
-  $('#dwt').innerHTML = (t.flujo ? pasosHtml(t) : '') + (t.flujo && !vivos.get(t.id)?.length ? '' : actividad(t));
+  $('#dwt').innerHTML = (t.flujo ? pasosHtml(t) : '') + (t.flujo && !vivos.get(t.id)?.length ? soloAvisos(t) : actividad(t));
   const ds = $('#dws');
   ds.hidden = !ui.resumen;
   $('#dw').classList.toggle('res', ui.resumen);
@@ -153,7 +155,7 @@ export function renderLog() {
   if (ui.abajo) {
     ui.abajo = false;
     b.scrollTop = b.scrollHeight;
-  } else if (cerca && t.estado === 'curso') b.scrollTop = b.scrollHeight;
+  } else if (cerca) b.scrollTop = b.scrollHeight;
   revBaj();
 }
 function equipoHtml(t: Tarea) {
@@ -165,5 +167,5 @@ function equipoHtml(t: Tarea) {
 function comiteHtml(t: Tarea) {
   const c = t.comite;
   if (!c || c.estado === 'sin cambios' || c.estado === 'aprobado') return '';
-  return `<div class="eqp"><span>🐝 Comité (ronda ${c.ronda}): ${esc(COM_TXT[c.estado] || c.estado)}</span>${(c.votos || []).map(v => `<span class="eqm${v.aprueba === false ? ' no' : ''}" title="${esc(v.hallazgos.join('\n') || 'Sin hallazgos')}">${esc(SECTORES[v.sector]?.[0] || v.sector)} ${v.aprueba === true ? '✅' : v.aprueba === false ? '❌' : '—'}</span>`).join('')}</div>`;
+  return `<div class="eqp"><span>🐝 Comité (ronda ${c.ronda}): ${esc(COM_TXT[c.estado] || c.estado)}</span>${(c.votos || []).map(v => `<span class="eqm${v.aprueba === false ? ' no' : ''}" title="${esc(v.hallazgos.join('\n') || 'Sin hallazgos')}">${esc(nomRevisor(v.sector, S.proyectos.find(p => p.id === t.proyectoId)))} ${v.aprueba === true ? '✅' : v.aprueba === false ? '❌' : '—'}</span>`).join('')}</div>`;
 }

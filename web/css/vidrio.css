@@ -3,7 +3,7 @@
 :root[data-theme=dark]:not(.nlg) body::before{background:radial-gradient(42vw 42vw at 0% 0%,rgb(245 184 28/.16),transparent 70%),radial-gradient(38vw 38vw at 100% 22%,rgb(255 255 255/.05),transparent 70%),radial-gradient(38vw 38vw at 45% 112%,rgb(245 160 20/.08),transparent 70%),linear-gradient(135deg,#09090b,#111113)}
 :root:not(.nlg) body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='96' viewBox='0 0 56 96'%3E%3Cpath d='M0 16L28 0L56 16M0 16V48L28 64L56 48M28 64V96' fill='none' stroke='%23e0a020' stroke-opacity='.14' stroke-width='1'/%3E%3C/svg%3E")}
 :root:not(.nlg) :is(.top,.col,#inbox,#notif,#dw,#dws,dialog,#toast,.strip){backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--shine),inset 0 -14px 26px -20px rgb(255 255 255/.2),var(--sh)}
-:root:not(.nlg) :is(.pan,.tl,.ec,.ftab,.msg,.cw,.card,.orq){border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--shine),0 6px 16px rgb(0 0 0/.1)}
+:root:not(.nlg) :is(.pan,.tl,.ec,.ftab,.cw,.card,.otro){border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--shine),0 6px 16px rgb(0 0 0/.1)}
 :root:not(.nlg) button{border-radius:12px;border-color:var(--edge);background:var(--chip);box-shadow:inset 0 1px 0 var(--shine);transition:transform .15s,background .15s,border-color .15s}
 :root:not(.nlg) button:hover:not(:disabled){border-color:var(--ink);transform:translateY(-1px)}
 :root:not(.nlg) button.pri,:root:not(.nlg) #pf button.on,:root:not(.nlg) .fil button.on,:root:not(.nlg) #tabs button.on,:root:not(.nlg) .rtabs button.on{background:var(--amber);color:#1a1208;border-color:rgb(255 225 140/.9)}
@@ -26,13 +26,13 @@
 :root:not(.nlg) #inbox{background:var(--gl);border-radius:22px}
 :root:not(.nlg) #inbox.hay{box-shadow:inset 0 3px 0 var(--red),var(--sh)}
 :root:not(.nlg) .om{border-radius:18px}
-:root:not(.nlg) .om.orq{background:var(--panel)}
+:root:not(.nlg) .om.otro{background:var(--panel)}
 :root:not(.nlg) .om.vos{background:linear-gradient(180deg,rgb(59 130 246/.88),rgb(37 99 235/.78));color:#fff;border:1px solid rgb(147 197 253/.6)}
 :root:not(.nlg) #veil{background:rgb(0 0 0/.2);backdrop-filter:blur(3px)}
 :root:not(.nlg) :is(#dw,#notif,#dws){background:var(--gls);border-radius:24px 0 0 24px;border-right:0}
 :root:not(.nlg) #dw:not(.res){border-radius:0;border-left:0}
 :root:not(.nlg) #dw{background:var(--gl);backdrop-filter:blur(40px) saturate(180%);-webkit-backdrop-filter:blur(40px) saturate(180%)}
-:root:not(.nlg) #dw :is(.msg,.cw){background:var(--panel);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--shine);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+:root:not(.nlg) #dw .cw{background:var(--panel);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--shine);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 :root:not(.nlg) #dws{border-radius:24px}
 :root:not(.nlg) :is(#dwh,.oqh){background:transparent;color:var(--ink);border-bottom:1px solid var(--line)}
 :root:not(.nlg) :is(#dwh,.oqh) button{background:var(--chip);color:var(--ink);border-color:var(--edge)}
@@ -50,7 +50,7 @@
 :root:not(.nlg) .st.now{color:var(--ink);border-color:#f5b81c}:root:not(.nlg) .st.now.al{border-color:var(--red)}
 :root:not(.nlg) #dwf{background:transparent}
 :root:not(.nlg) :is(.fil,#dws>header){background:var(--gls);backdrop-filter:blur(20px)}
-:root:not(.nlg) :is(.pan,.tl,.ftab,.msg,.ec){border-radius:16px}
+:root:not(.nlg) :is(.pan,.tl,.ftab,.ec){border-radius:16px}
 :root:not(.nlg) .ec{border-left:4px solid var(--red)}
 :root:not(.nlg) dialog{background:var(--gls);border-radius:22px}
 :root:not(.nlg) dialog::backdrop{background:rgb(0 0 0/.25);backdrop-filter:blur(4px)}

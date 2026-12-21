@@ -15,7 +15,8 @@ import { guardarAjustes } from './ajustes.ts';
 import { pedirCierre, reintentarHecha } from './dialogos.ts';
 import { $, irFinal, onDoc, revBaj } from './dom.ts';
 import { render } from './pintar.ts';
-import { t0Sug, tabSug } from './sugerencias.ts';
+import { escucharCaja } from './conversacion.ts';
+import { t0Sug } from './sugerencias.ts';
 import { ui, ventanaChat } from './ui.ts';
 
 export function escucharDivisor() {
@@ -130,10 +131,9 @@ export function escucharEventos() {
     else if ($('#dlg').dataset.k === 'hechaSinGit') reintentarHecha();
     else if ($('#dlg').dataset.k === 'ajustes') guardarAjustes();
   });
-  $('#dwf').addEventListener('submit', e => {
-    e.preventDefault();
+  escucharCaja($('#dwf'), $('#msg'), t0Sug, v => {
     const t = tarea(ui.sel);
-    const s = $('#msg').value.trim();
+    const s = v.trim();
     if (!t || !s || sinMensajes(t)) return;
     const x = escDe(t.id);
     if (x) {
@@ -147,12 +147,5 @@ export function escucharEventos() {
     guardar();
     render();
     planificar();
-  });
-  $('#msg').addEventListener('keydown', e => {
-    if (tabSug(e, $('#msg'), t0Sug())) return;
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-      e.preventDefault();
-      $('#dwf').requestSubmit();
-    }
   });
 }
