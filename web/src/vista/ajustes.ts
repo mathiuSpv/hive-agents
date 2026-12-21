@@ -14,13 +14,14 @@ import { guardar } from '../servicios/guardado.ts';
 import { cargarRevisores } from '../servicios/revisores.ts';
 import { prepararOrq } from '../servicios/orquestador.ts';
 import { planificar } from '../servicios/planificador.ts';
-import { abrirDlg, cerrarDlg } from './dialogos.ts';
+import { abrirDlg, cerrarDlg, pieDlg } from './dialogos.ts';
+import { boton, fila, ib } from './piezas.ts';
 import { $ } from './dom.ts';
 import { render } from './pintar.ts';
 import { ventanaChat } from './ui.ts';
 
-const selMod = (id: string, n: string, v: Modelo) =>
-  `<label>${n}<select id="${id}">${MOD.map(m => `<option${m === v ? ' selected' : ''}>${m}</option>`).join('')}</select></label>`;
+const selMod = (id: string, n: string, v: Modelo, mayus = false) =>
+  `<label>${n}<select id="${id}">${MOD.map(m => `<option value="${m}"${m === v ? ' selected' : ''}>${mayus ? m[0]!.toUpperCase() + m.slice(1) : m}</option>`).join('')}</select></label>`;
 const temas = () => [
   ['claro', '☀️', 'Claro'],
   ['oscuro', '🌙', 'Oscuro'],
@@ -59,7 +60,7 @@ function ajustesEnt() {
         entornos().filter(e => sirve(e, p.path))
       )
     )
-    .join('')}</div><p class="hint">Las tareas que ya arrancaron siguen donde estaban.</p><ul class="hint" id="a-ents">${estadoEnt()}</ul><div class="bt"><button type="button" data-a="entornos">Buscar de nuevo</button></div></details>`;
+    .join('')}</div><p class="hint">Las tareas que ya arrancaron siguen donde estaban.</p><ul class="hint" id="a-ents">${estadoEnt()}</ul>${fila([boton({ a: 'entornos', suelto: true }, 'Buscar de nuevo')])}</details>`;
 }
 /** Mira todos los entornos y actualiza el diálogo a medida que contestan. */
 export async function buscarEntornos() {
@@ -98,11 +99,12 @@ export function modalAjustes() {
     ['plan', 'Solo planificar, sin cambios'],
     ['skip', 'Sin preguntar nada (riesgoso)']
   ];
-  const tab = (k: string, n: string) => `<button type="button" class="ajt${k === 'gen' ? ' on' : ''}" data-a="ajTab" data-id="${k}">${n}</button>`;
+  const tab = (k: string, n: string) => boton({ a: 'ajTab', id: k, suelto: true, clase: 'ajt' + (k === 'gen' ? ' on' : '') }, n),
+    tema = S.config.tema || 'oscuro';
   abrirDlg(
     'ajustes',
     `<h2>Ajustes</h2><div class="ajts">${tab('gen', 'General')}${tab('agt', 'Agentes')}${tab('con', 'Consultas')}${tab('com', 'Comité')}${tab('ava', 'Avanzado')}</div>
-  <section class="ajs on" data-s="gen"><div class="temas" role="radiogroup" aria-label="Tema">${temas().map(([k, i, n]) => `<button type="button" class="tema${(S.config.tema || 'oscuro') === k ? ' on' : ''}" data-a="tema" data-id="${k}" role="radio" aria-checked="${(S.config.tema || 'oscuro') === k}" title="${n}" aria-label="${n}">${i}</button>`).join('')}</div><div class="two">${selMod('a-memp', 'Modelo de los agentes', S.config.mEmp)}${selMod('a-mpm', 'Modelo del Orquestador', S.config.mPm)}</div>
+  <section class="ajs on" data-s="gen"><div class="temas" role="radiogroup" aria-label="Tema">${temas().map(([k, i, n]) => boton({ a: 'tema', id: k, suelto: true, clase: 'tema' + (tema === k ? ' on' : ''), tip: n, aria: true, attrs: `role="radio" aria-checked="${tema === k}"` }, i)).join('')}</div><div class="two">${selMod('a-memp', 'Modelo de los agentes', S.config.mEmp)}${selMod('a-mpm', 'Modelo del Orquestador', S.config.mPm)}</div>
     <label>Agentes en paralelo<input id="a-max" inputmode="numeric" value="${S.config.maxPar || ''}" placeholder="Sin límite"></label>
     ${ck('a-conf', S.config.orqConfirma !== false, 'Confirmar los planes del Orquestador', 'Te muestra el plan y espera tu OK antes de ejecutarlo.')}
     ${ck('a-vig', S.config.vigilar !== false, 'Frenar agentes trabados', '20 min sin señales o repitiendo la misma acción.')}
@@ -110,7 +112,7 @@ export function modalAjustes() {
   <section class="ajs" data-s="agt"><label>Permisos de los agentes<select id="a-modo">${MODOS.map(([m, n]) => `<option value="${m}"${m === S.config.modo ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
     <p class="hint">"Sin preguntar nada" deja a cada agente ejecutar cualquier comando y editar cualquier archivo de su carpeta, incluidos borrados, commits y push.</p>
     <details class="ajd"><summary>Reglas permitidas sin preguntar</summary><textarea id="a-perm" rows="5" class="mono">${esc(S.config.permisos)}</textarea><p class="hint">Una regla por línea. Lo demás se bloquea y te llega en el chat y en 🔔; al aprobar, vale para el turno siguiente.</p></details>
-    ${S.cuentas?.length ? `<details class="ajd"><summary>Sesiones del navegador (${S.cuentas.length})</summary><p class="hint">La marcada es la que usan los agentes por defecto.</p>${S.cuentas.map(c => `<div class="erow"><label class="chk"><input type="radio" name="a-cdef" value="${esc(c.slug)}"${S.config.cuentaDef === c.slug ? ' checked' : ''}> ${esc(c.cuenta)}</label><span class="hint">${c.estado === 'ok' ? 'desde ' + fecha(c.desde) : 'sin iniciar'}</span><button class="ib" data-a="olvidarCuenta" data-id="${esc(c.slug)}" title="Olvidar sesión" aria-label="Olvidar sesión">🗑</button></div>`).join('')}</details>` : ''}</section>
+    ${S.cuentas?.length ? `<details class="ajd"><summary>Sesiones del navegador (${S.cuentas.length})</summary><p class="hint">La marcada es la que usan los agentes por defecto.</p>${S.cuentas.map(c => `<div class="erow"><label class="chk"><input type="radio" name="a-cdef" value="${esc(c.slug)}"${S.config.cuentaDef === c.slug ? ' checked' : ''}> ${esc(c.cuenta)}</label><span class="hint">${c.estado === 'ok' ? 'desde ' + fecha(c.desde) : 'sin iniciar'}</span>${ib('olvidarCuenta', c.slug, 'Olvidar sesión', '🗑')}</div>`).join('')}</details>` : ''}</section>
   <section class="ajs" data-s="con">${ck('a-auto', S.config.autoChad !== false, 'El Orquestador resuelve las consultas simples', 'Solo te pasa las importantes.')}
     <p class="hint">Siempre te llegan directo las consultas sobre:</p><div class="chks">${Object.entries(CATS)
       .map(
@@ -124,9 +126,9 @@ export function modalAjustes() {
   <section class="ajs" data-s="com">${ck('a-com', S.config.comite !== false, 'Comité de aprobación', 'Cuando una tarea termina con cambios, agentes de cada sector la revisan en paralelo. Si piden cambios, vuelve al agente (hasta ' + comRondas() + (comRondas() === 1 ? ' ronda' : ' rondas') + ') antes de llegarte.')}
     <p class="hint">Sectores que revisan:</p><div class="chks" id="a-secs">${chksRevisores()}</div>
     <div class="two"><label>Rondas de cambios<input id="a-cron" inputmode="numeric" value="${comRondas()}"></label><label>Revisores como mucho<input id="a-cmax" inputmode="numeric" value="${comMax()}"></label></div>
-    <label>Modelo del comité<select id="a-cmod">${MOD.map(m => `<option value="${m}"${m === (S.config.comiteMod || 'sonnet') ? ' selected' : ''}>${m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></label></section>
+    ${selMod('a-cmod', 'Modelo del comité', S.config.comiteMod || 'sonnet', true)}</section>
   <section class="ajs" data-s="ava"><label>Programa claude${distros.length ? ' en Windows' : ''}<input id="a-claude" value="${esc(S.config.claude)}" placeholder="${esc(claudeExe())}"></label><p class="hint">Dejalo vacío para usar el que encuentra HiveAgents.</p>${ajustesEnt()}</section>
-  <div class="bt end"><button type="button" data-a="cerrarDlg">Cancelar</button><button class="pri">Guardar</button></div>`
+  ${pieDlg('Cancelar', '', 'Guardar')}`
   );
   // Un .md que la persona agregó o cambió desde la última lectura aparece sin reiniciar. Lo que ya tocó en las casillas queda.
   cargarRevisores().then(() => {

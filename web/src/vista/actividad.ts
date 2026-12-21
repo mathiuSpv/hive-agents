@@ -9,6 +9,7 @@ import { relp } from '../dominio/tareas.ts';
 import { cuerpoMd, enCola, globo, tarjetaEsc, textoLargo, vacio, vivo } from './conversacion.ts';
 import { FIL, ICO, NOM } from './dibujos.ts';
 import type { Entrada, Novedad, Tarea } from '../dominio/tipos.ts';
+import { boton } from './piezas.ts';
 import { ui, type Filtro } from './ui.ts';
 
 function objeto(e: Entrada, t: Tarea) {
@@ -121,5 +122,5 @@ export function actividad(t: Tarea) {
   if (charla || ui.filtro === 'bloq') h.push(espera(t));
   if (charla && t.estado === 'curso') h.push(vivo({ estado: 'Trabajando', cuerpo: `<div class="ult">${esc(ultimo(v, t))}</div>` }));
   const html = h.join('');
-  return `<div class="fil">${FIL.map(([k, i, l]) => `<button data-a="filtro" data-id="${k}" class="${ui.filtro === k ? 'on' : ''}" title="${l}" aria-label="${l}">${i}</button>`).join('')}</div>${it.length > vis.length ? `<button class="mas" data-a="mas">Mostrar ${Math.min(250, it.length - vis.length)} anteriores</button>` : ''}${html ? `<div class="tml">${html}</div>` : vacio(v.length ? 'Nada con este filtro.' : 'Sin actividad todavía. Cuando el empleado arranque, cada paso aparece acá.')}`;
+  return `<div class="fil">${FIL.map(([k, i, l]) => boton({ a: 'filtro', id: k, clase: ui.filtro === k ? 'on' : '', tip: l, aria: true }, i)).join('')}</div>${it.length > vis.length ? boton({ a: 'mas', clase: 'mas' }, `Mostrar ${Math.min(250, it.length - vis.length)} anteriores`) : ''}${html ? `<div class="tml">${html}</div>` : vacio(v.length ? 'Nada con este filtro.' : 'Sin actividad todavía. Cuando el empleado arranque, cada paso aparece acá.')}`;
 }

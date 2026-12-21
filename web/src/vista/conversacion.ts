@@ -7,6 +7,7 @@ import { descItem } from '../dominio/eventos.ts';
 import type { Escalacion, PedidoOk } from '../dominio/tipos.ts';
 import { sirveParaTodas } from '../servicios/consultas.ts';
 import { tabSug } from './sugerencias.ts';
+import { boton, fila, ib } from './piezas.ts';
 import { ui } from './ui.ts';
 
 /**
@@ -62,11 +63,11 @@ export function vivo(o: { estado: string; ayuda?: string; botones?: string; cuer
 export const vacio = (txt: string) => `<p class="vac">${esc(txt)}</p>`;
 /** Un botón por archivo, para abrirlo. */
 export const botonesArch = (L: string[]) =>
-  `<div class="bt">${L.map(r => `<button data-a="abrirArch" data-id="${esc(r)}" title="${esc(r)}">📄 ${esc(String(r).split(/[\\/]/).pop() || r)}</button>`).join('')}</div>`;
+  fila(L.map(r => boton({ a: 'abrirArch', id: r, tip: r }, '📄 ' + esc(String(r).split(/[\\/]/).pop() || r))));
 
 /** Un pedido de OK del Orquestador, igual en el chat y en 🔔. */
 export const tarjetaOk = (o: PedidoOk, donde: string) =>
-  `<article class="ec"><b class="eh">ORQUESTADOR · ${o.acciones ? 'antes de arrancar' : 'fuera de esta máquina'}</b><div class="eq md">${md(o.que)}</div>${o.como ? `<pre class="cmd">${esc(o.como)}</pre>` : ''}<div class="bt"><button class="pri" data-a="okSi" data-id="${esc(o.id)}" title="Aprobar y ejecutar">✓ Aprobar</button><button data-a="okNo" data-id="${esc(o.id)}" title="Rechazar sin ejecutar">✕ Rechazar</button></div><p class="hint">${donde}</p></article>`;
+  `<article class="ec"><b class="eh">ORQUESTADOR · ${o.acciones ? 'antes de arrancar' : 'fuera de esta máquina'}</b><div class="eq md">${md(o.que)}</div>${o.como ? `<pre class="cmd">${esc(o.como)}</pre>` : ''}${fila([boton({ a: 'okSi', id: o.id, clase: 'pri', tip: 'Aprobar y ejecutar' }, '✓ Aprobar'), boton({ a: 'okNo', id: o.id, tip: 'Rechazar sin ejecutar' }, '✕ Rechazar')])}<p class="hint">${donde}</p></article>`;
 /**
  * Un permiso o una consulta que espera a la persona. En 🔔 va con la cabecera de la tarea y los campos para el motivo o la
  * respuesta; en el chat de la tarea, sin campos: se contesta con la caja del chat, que no se borra al redibujar.
@@ -75,10 +76,13 @@ export function tarjetaEsc(x: Escalacion, cabecera?: string) {
   const id = esc(x.id),
     enChat = !cabecera;
   if (x.tipo === 'permiso')
-    return `<article class="ec">${cabecera || ''}<p class="eq">Pide permiso para:</p>${x.items.map(i => `<code class="cmd">${esc(descItem(i))}</code>`).join('')}${x.texto && !enChat ? `<details><summary>Lo que dijo el empleado</summary><div class="md">${md(x.texto)}</div></details>` : ''}${enChat ? '' : `<input id="m-${id}" placeholder="Motivo, si rechazás">`}<div class="bt"><button class="pri ib" data-a="aprobar" data-id="${id}" title="Aprobar y seguir" aria-label="Aprobar y seguir">✓</button>${sirveParaTodas(x) ? `<button data-a="aprobarTodas" data-id="${id}" title="No lo vuelve a pedir en este loop. Vale solo para este comando, tal cual, y lo podés quitar desde el detalle">✓ Para todas las vueltas</button>` : ''}<button class="ib" data-a="rechazar" data-id="${id}" title="Rechazar" aria-label="Rechazar">✕</button></div>${enChat ? '<p class="hint">También está en 🔔. Si le escribís abajo, no lo aprueba: le llega tu mensaje y la tarea sigue.</p>' : ''}</article>`;
-  return `<article class="ec">${cabecera || ''}<div class="eq md">${md(x.pregunta)}</div>${x.contexto ? `<div class="ex md">${md(x.contexto)}</div>` : ''}${(x.trail || []).map(r => `<p class="tr"><b>${esc(nomNivel(r.nivel, r.quien))}:</b> ${esc(r.motivo || 'no pudo decidir')}</p>`).join('')}${x.opciones?.length ? `<div class="op">${x.opciones.map((o, i) => `<button data-a="opcion" data-id="${id}" data-i="${i}">${esc(o)}</button>`).join('')}</div>` : ''}${enChat ? '<p class="hint">Respondé abajo: tu mensaje cierra la consulta y la tarea sigue. Las opciones lo completan.</p>' : `<textarea id="r-${id}" rows="3" placeholder="Tu respuesta"></textarea><div class="bt"><button class="pri ib" data-a="responder" data-id="${id}" title="Responder" aria-label="Responder">➤</button></div>`}</article>`;
+    return `<article class="ec">${cabecera || ''}<p class="eq">Pide permiso para:</p>${pedidoEsc(x)}${x.texto && !enChat ? `<details><summary>Lo que dijo el empleado</summary>${cuerpoMd(x.texto)}</details>` : ''}${enChat ? '' : `<input id="m-${id}" placeholder="Motivo, si rechazás">`}<div class="bt">${ib('aprobar', x.id, 'Aprobar y seguir', '✓', 'pri')}${sirveParaTodas(x) ? boton({ a: 'aprobarTodas', id: x.id, tip: 'No lo vuelve a pedir en este loop. Vale solo para este comando, tal cual, y lo podés quitar desde el detalle' }, '✓ Para todas las vueltas') : ''}${ib('rechazar', x.id, 'Rechazar', '✕')}</div>${enChat ? '<p class="hint">También está en 🔔. Si le escribís abajo, no lo aprueba: le llega tu mensaje y la tarea sigue.</p>' : ''}</article>`;
+  return `<article class="ec">${cabecera || ''}${pedidoEsc(x)}${(x.trail || []).map(r => `<p class="tr"><b>${esc(nomNivel(r.nivel, r.quien))}:</b> ${esc(r.motivo || 'no pudo decidir')}</p>`).join('')}${x.opciones?.length ? `<div class="op">${x.opciones.map((o, i) => boton({ a: 'opcion', id: x.id, attrs: `data-i="${i}"` }, esc(o))).join('')}</div>` : ''}${enChat ? '<p class="hint">Respondé abajo: tu mensaje cierra la consulta y la tarea sigue. Las opciones lo completan.</p>' : `<textarea id="r-${id}" rows="3" placeholder="Tu respuesta"></textarea>${fila([ib('responder', x.id, 'Responder', '➤', 'pri')])}`}</article>`;
 }
 
+/** Lo que pide un permiso (sus comandos) o una consulta (la pregunta y su contexto). */
+export const pedidoEsc = (x: Escalacion) =>
+  x.tipo === 'permiso' ? x.items.map(i => `<code class="cmd">${esc(descItem(i))}</code>`).join('') : `<div class="eq md">${md(x.pregunta)}</div>${x.contexto ? `<div class="ex md">${md(x.contexto)}</div>` : ''}`;
 /** Si la lista está al final o casi: después de redibujar, se la vuelve a llevar ahí. */
 export const alFinal = (l: HTMLElement) => l.scrollHeight - l.scrollTop - l.clientHeight < 80;
 

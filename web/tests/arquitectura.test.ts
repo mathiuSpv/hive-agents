@@ -56,7 +56,8 @@ test('ningún archivo apaga la revisión de tipos', () => {
 });
 test('cada botón tiene su acción y cada acción su botón', () => {
   const html = readFileSync(join(SRC, '../index.html'), 'utf8') + [...texto.values()].join('\n');
-  const botones = new Set([...html.matchAll(/data-a="(\w+)"/g)].map(m => m[1]!));
+  // Los botones se escriben a mano (data-a="x") o con piezas.ts: boton({ a: 'x' }), seguro({ a: 'x' }) o ib('x', …).
+  const botones = new Set([...html.matchAll(/data-a="(\w+)"|\b(?:boton|seguro)\(\s*\{[^}]*?\ba: '(\w+)'|\bib\('(\w+)'/g)].map(m => (m[1] || m[2] || m[3])!));
   const s = texto.get('vista/acciones.ts')!,
     cuerpo = s.slice(s.indexOf('export const A = {'), s.indexOf('} satisfies'));
   const acciones = new Set([...cuerpo.matchAll(/^ {2}(\w+)[:,]/gm)].map(m => m[1]!));

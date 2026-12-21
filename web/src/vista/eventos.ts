@@ -106,30 +106,26 @@ export function escucharEventos() {
     }
     render();
   });
+  // Escape cierra el resumen; si no hay nada abierto, corta al Orquestador; si no, cierra el detalle o 🔔.
   onDoc('keydown', e => {
-    if (e.key === 'Escape' && !$('#dlg').open && ui.resumen && ui.sel) {
+    if (e.key !== 'Escape' || $('#dlg').open) return;
+    if (ui.resumen && ui.sel) {
       e.preventDefault();
       ui.resumen = false;
       ui.dwKey = '';
-      render();
-      return;
-    }
-    if (e.key === 'Escape' && !$('#dlg').open && orq.ocupado && !ui.sel && !ui.notif) {
+    } else if (orq.ocupado && !ui.sel && !ui.notif) {
       e.preventDefault();
-      cortarOrq();
-      return;
-    }
-    if (e.key === 'Escape' && !$('#dlg').open && (ui.sel || ui.notif)) {
+      return cortarOrq();
+    } else if (ui.sel || ui.notif) {
       ui.sel = null;
       ui.notif = false;
-      render();
-    }
+    } else return;
+    render();
   });
+  const enviar: Record<string, () => void> = { hecha: pedirCierre, hechaSinGit: reintentarHecha, ajustes: guardarAjustes };
   $('#dlgf').addEventListener('submit', e => {
     e.preventDefault();
-    if ($('#dlg').dataset.k === 'hecha') pedirCierre();
-    else if ($('#dlg').dataset.k === 'hechaSinGit') reintentarHecha();
-    else if ($('#dlg').dataset.k === 'ajustes') guardarAjustes();
+    enviar[$('#dlg').dataset.k!]?.();
   });
   escucharCaja($('#dwf'), $('#msg'), t0Sug, v => {
     const t = tarea(ui.sel);

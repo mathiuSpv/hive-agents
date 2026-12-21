@@ -6,8 +6,9 @@ import { agente, proy, tarea } from '../dominio/tareas.ts';
 import type { Escalacion } from '../dominio/tipos.ts';
 import { cerrarHuerfanas } from '../servicios/consultas.ts';
 import { om } from './chat.ts';
-import { tarjetaEsc, tarjetaOk } from './conversacion.ts';
+import { tarjetaEsc, tarjetaOk, vacio } from './conversacion.ts';
 import { $ } from './dom.ts';
+import { boton, fila } from './piezas.ts';
 import { ui } from './ui.ts';
 
 export function renderNotif() {
@@ -34,12 +35,11 @@ export function renderNotif() {
   $('#notif').hidden = !ui.notif;
   if (!ui.notif) return;
   const ib = $('#notl');
-  ib.innerHTML = `${oks.length + planes.length > 1 ? `<div class="bt end"><button data-a="okTodo" title="Descartar todos los pedidos y planes del Orquestador sin ejecutarlos">Descartar los ${oks.length + planes.length} del Orquestador</button></div>` : ''}${oks.map(o => tarjetaOk(o, 'También podés aprobarlo desde el chat: respondé <b>ok</b> o <b>no</b> al mensaje donde te lo pidió.')).join('')}${mias.map(escCard).join('')}${planes.map(om).join('')}${n ? '' : '<p class="vac">Nada espera tu OK. Los permisos que piden los agentes, las consultas que sus responsables no resuelven y lo que El Orquestador necesita hacer fuera de esta máquina llegan acá.</p>'}${ruta.length ? `<h3>Subiendo por la cadena</h3>${ruta.map(x => `<button class="ruta" data-a="abrir" data-id="${esc(x.tareaId)}"><b>${quienEsc(x)}${x.enRuta ? ', pensando' : ''}</b><span>${esc(x.tipo === 'consulta' ? x.pregunta : '')}</span><small>${esc(tarea(x.tareaId)?.titulo)}</small></button>`).join('')}` : ''}`;
+  ib.innerHTML = `${oks.length + planes.length > 1 ? fila([boton({ a: 'okTodo', tip: 'Descartar todos los pedidos y planes del Orquestador sin ejecutarlos' }, `Descartar los ${oks.length + planes.length} del Orquestador`)], 'end') : ''}${oks.map(o => tarjetaOk(o, 'También podés aprobarlo desde el chat: respondé <b>ok</b> o <b>no</b> al mensaje donde te lo pidió.')).join('')}${mias.map(escCard).join('')}${planes.map(om).join('')}${n ? '' : vacio('Nada espera tu OK. Los permisos que piden los agentes, las consultas que sus responsables no resuelven y lo que El Orquestador necesita hacer fuera de esta máquina llegan acá.')}${ruta.length ? `<h3>Subiendo por la cadena</h3>${ruta.map(x => boton({ a: 'abrir', id: x.tareaId, clase: 'ruta' }, `<b>${esc(quienEsc(x))}${x.enRuta ? ', pensando' : ''}</b><span>${esc(x.tipo === 'consulta' ? x.pregunta : '')}</span><small>${esc(tarea(x.tareaId)?.titulo)}</small>`)).join('')}` : ''}`;
 }
 function escCard(x: Escalacion) {
   const t = tarea(x.tareaId);
   if (!t) return '';
   const p = proy(t.proyectoId);
-  const head = `<button class="eh" data-a="abrir" data-id="${esc(x.tareaId)}">${esc(agente(t))} · ${esc(p.nombre)} · ${esc(t.titulo)}</button>`;
-  return tarjetaEsc(x, head);
+  return tarjetaEsc(x, boton({ a: 'abrir', id: x.tareaId, clase: 'eh' }, `${esc(agente(t))} · ${esc(p.nombre)} · ${esc(t.titulo)}`));
 }

@@ -41,13 +41,15 @@ const resolver = (id: string, aprobar: boolean) => {
 const avisarSi = (mal: string) => {
   if (mal) toast(mal);
 };
+/** Los botones de dos clics (piezas.seguro): el primero lo arma; el segundo da true. */
+function armado(k: string) {
+  if (ui.quitarArm === k) return !(ui.quitarArm = null);
+  ui.quitarArm = k;
+  return false;
+}
 export const A = {
-  okSi: id => {
-    resolver(id, true);
-  },
-  okNo: id => {
-    resolver(id, false);
-  },
+  okSi: id => resolver(id, true),
+  okNo: id => resolver(id, false),
   citar: id => {
     const m = (S.orqHist || []).find(x => x.id === id);
     if (!m) return;
@@ -61,15 +63,9 @@ export const A = {
     ui.cita = null;
     pintarCita();
   },
-  sacarCola: id => {
-    S.orqHist = (S.orqHist || []).filter(m => !(m.id === id && m.cola));
-  },
-  oqVer: () => {
-    ui.verOrq = !ui.verOrq;
-  },
-  verTraza: id => {
-    ui.trazas.has(id) ? ui.trazas.delete(id) : ui.trazas.add(id);
-  },
+  sacarCola: id => (S.orqHist = (S.orqHist || []).filter(m => !(m.id === id && m.cola))),
+  oqVer: () => (ui.verOrq = !ui.verOrq),
+  verTraza: id => ui.trazas.has(id) ? ui.trazas.delete(id) : ui.trazas.add(id),
   loginListo: id =>
     loginListo(
       (S.logins || []).find(l => l.id === id),
@@ -83,9 +79,7 @@ export const A = {
     ui.resumen = !ui.resumen;
     ui.dwKey = '';
   },
-  tabR: id => {
-    ui.solapa = id as Solapa;
-  },
+  tabR: id => (ui.solapa = id as Solapa),
   notif: () => {
     ui.notif = !ui.notif;
     ui.sel = null;
@@ -154,9 +148,7 @@ export const A = {
       () => toast('No pude copiarlo: ' + id)
     );
   },
-  abrirArch: id => {
-    abrirRuta(id).catch(e => toast('No pude abrirlo: ' + e.message));
-  },
+  abrirArch: id => void abrirRuta(id).catch(e => toast('No pude abrirlo: ' + e.message)),
   okTodo: () => {
     const O = (S.okOrq || []).filter(o => o.estado === 'abierta'),
       P = (S.orqHist || []).filter(m => m.estado === 'propuesta');
@@ -168,16 +160,12 @@ export const A = {
     const m = (S.orqHist || []).find(x => x.id === id);
     if (m?.estado === 'propuesta') m.estado = 'descartada';
   },
-  fp: id => {
-    ui.proyecto = id || null;
-  },
+  fp: id => (ui.proyecto = id || null),
   filtro: id => {
     ui.filtro = id as Filtro;
     ui.limite = 250;
   },
-  mas: () => {
-    ui.limite += 250;
-  },
+  mas: () => (ui.limite += 250),
   copiar: id =>
     navigator.clipboard.writeText(tarea(id)?.sesion || '').then(
       () => toast('Id de sesión copiado.'),
@@ -211,9 +199,7 @@ export const A = {
     const t = tarea(id);
     if (t) t.estado = t.sesion ? 'interrumpida' : 'nueva';
   },
-  detener: id => {
-    detener(tarea(id));
-  },
+  detener: id => detener(tarea(id)),
   reanudar: id => encolar(tarea(id)),
   reanudarTodas: () => S.tareas.filter(t => t.estado === 'interrumpida' && !congelada(t)).forEach(t => encolar(t)),
   hecha: id => {
@@ -231,15 +217,11 @@ export const A = {
     cerrarDlg();
   },
   quitar: id => {
-    if (ui.quitarArm !== id) {
-      ui.quitarArm = id;
-      return;
-    }
+    if (!armado(id)) return;
     const e = efimera(id);
     if (e) finalizarEfimera(e);
     else quitarTarea(id);
     ui.sel = null;
-    ui.quitarArm = null;
   },
   efiDetener: id => {
     const e = efimera(id);
@@ -259,34 +241,12 @@ export const A = {
   loopPausar: id => avisarSi(pausarLoop(tarea(id))),
   loopReanudar: id => avisarSi(reanudarLoop(tarea(id))),
   loopAhora: id => avisarSi(ahoraLoop(tarea(id))),
-  loopCortar: id => {
-    if (ui.quitarArm !== 'loop:' + id) {
-      ui.quitarArm = 'loop:' + id;
-      return;
-    }
-    ui.quitarArm = null;
-    avisarSi(cortarLoop(tarea(id)));
-  },
+  loopCortar: id => armado('loop:' + id) && avisarSi(cortarLoop(tarea(id))),
   flujoPausar: id => avisarSi(pausarFlujo(tarea(id))),
   flujoReanudar: id => avisarSi(reanudarFlujo(tarea(id))),
-  flujoCortar: id => {
-    if (ui.quitarArm !== 'flujo:' + id) {
-      ui.quitarArm = 'flujo:' + id;
-      return;
-    }
-    ui.quitarArm = null;
-    avisarSi(cortarFlujo(tarea(id)));
-  },
+  flujoCortar: id => armado('flujo:' + id) && avisarSi(cortarFlujo(tarea(id))),
   pasoReintentar: (id, b) => avisarSi(reintentarPaso(tarea(id), b.dataset.p)),
-  pasoDesde: (id, b) => {
-    const k = `desde:${id}:${b.dataset.p}`;
-    if (ui.quitarArm !== k) {
-      ui.quitarArm = k;
-      return;
-    }
-    ui.quitarArm = null;
-    avisarSi(rehacerDesde(tarea(id), b.dataset.p));
-  },
+  pasoDesde: (id, b) => armado(`desde:${id}:${b.dataset.p}`) && avisarSi(rehacerDesde(tarea(id), b.dataset.p)),
   loopQuitarPermiso: (id, b) => quitarPermisoLoop(tarea(id), Number(b.dataset.i)),
   rechazar: (id, b) => permiso(permisoDe(id), false, motivoEn(id, b)),
   responder: (id, b) => {

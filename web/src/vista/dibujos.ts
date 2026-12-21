@@ -1,7 +1,8 @@
 // Íconos, nombres y colores que se repiten en la pantalla.
-import type { PasoOrq } from '../dominio/tipos.ts';
+import type { Entrada, PasoOrq } from '../dominio/tipos.ts';
 import type { Filtro } from './ui.ts';
 import { S } from '../dominio/estado.ts';
+import { cat } from '../dominio/eventos.ts';
 
 const PAL = ['#3b7be0', '#12a39a', '#8a5ee6', '#e07b24', '#d6407f', '#7d9a2a', '#c9a227', '#5f7a8c'];
 export const pcol = (id: string) => {
@@ -43,6 +44,8 @@ export const ICO: Record<string, string> = {
   ),
   vos: sv('<circle cx="7" cy="5" r="2.6"/><path d="M2 14c.6-3 2.6-4.5 5-4.5 1 0 1.9.2 2.6.7M9.5 12.2l1.6 1.6 3.2-3.3"/>')
 };
+/** El ícono de un paso de la actividad. */
+export const icoDe = (x: Entrada) => ICO[x.k === 'tool' ? cat(x.tool) : x.k] || ICO.other;
 export const NOM: Record<string, string> = {
   read: 'Leyó',
   edit: 'Editó',

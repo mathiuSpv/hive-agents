@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Page } from 'playwright-core';
-import { abrir, hasta, navegador } from './pagina.ts';
+import { abrir, AHORA, hasta, navegador } from './pagina.ts';
 import { estado, estadoChats, ids, idsChat, registros, registrosChats } from './datos.ts';
 
 const TOLERANCIA = 3;
@@ -43,6 +43,11 @@ async function sacar(dir: string) {
     for (const k of ['comite', 'hijo', 'esperando', 'permiso'] as const) {
       await p.click(`#board .card[data-id="${ids[k]}"]`);
       await foto(`${tema}-detalle-${k}`);
+      if (k === 'hijo') {
+        await p.click('#dwh [data-a=credencial]');
+        await foto(`${tema}-credencial`);
+        await p.click('[data-a=cerrarDlg]');
+      }
       await p.keyboard.press('Escape');
     }
     await p.click('#notb');
@@ -70,6 +75,7 @@ async function sacar(dir: string) {
   await cerrar();
   if (errores.length) throw new Error('La página tuvo errores:\n' + errores.join('\n'));
   for (const tema of ['oscuro', 'claro']) await chats(dir, tema);
+  for (const tema of ['oscuro', 'claro']) await extras(dir, tema);
   console.log(`${readdirSync(dir).length} capturas en ${dir}`);
 }
 
@@ -106,6 +112,49 @@ async function chats(dir: string, tema: string) {
       }
       await p.keyboard.press('Escape');
     }
+  } finally {
+    await cerrar();
+  }
+  if (errores.length) throw new Error('La página tuvo errores:\n' + errores.join('\n'));
+}
+
+/** Lo que no sale en las otras: ephemerals, la solapa Loop del resumen y el diálogo de la credencial. */
+async function extras(dir: string, tema: string) {
+  const e = estadoChats(tema);
+  const efi = (id: string, estado: string, x: object) => ({ id, proyectoId: 'p1', pedido: '¿De dónde sale el **timeout**?', estado, creada: AHORA - 9e5, act: AHORA - 6e5, ...x });
+  const { page: p, errores, cerrar } = await abrir({
+    estado: {
+      ...e,
+      efimeras: [
+        efi('efi-aaaaaaaa', 'revisar', { resultado: 'Sale de `config.yml`:\n\n| Dónde | Valor |\n|---|---|\n| config | 30 s |', durMs: 42000 }),
+        efi('efi-bbbbbbbb', 'interrumpida', { pedido: 'Revisá el pipeline', error: 'No hay conexión con el servidor' })
+      ]
+    },
+    archivos: registrosChats
+  });
+  const foto = async (n: string) => {
+    await p.mouse.move(0, 0);
+    await p.waitForTimeout(250);
+    await p.screenshot({ path: join(dir, `extra-${tema}-${n}.png`), animations: 'disabled', caret: 'hide' });
+  };
+  try {
+    await p.waitForTimeout(1200);
+    await foto('tablero');
+    for (const k of ['efi-aaaaaaaa', 'efi-bbbbbbbb']) {
+      await p.click(`#board .card[data-id="${k}"]`);
+      await foto(k);
+      await p.keyboard.press('Escape');
+    }
+    await p.click(`#board .card[data-id="${idsChat.loop}"]`);
+    await p.click('#dwh [data-a=resumen]');
+    await foto('resumen-loop');
+    await p.keyboard.press('Escape');
+    await p.keyboard.press('Escape');
+    await p.click(`#board .card[data-id="${idsChat.flujo}"]`);
+    await p.click('#dwh [data-a=resumen]');
+    await foto('resumen-flujo');
+    await p.keyboard.press('Escape');
+    await p.keyboard.press('Escape');
   } finally {
     await cerrar();
   }

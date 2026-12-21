@@ -9,6 +9,11 @@ import { ui, ventanaChat } from './ui.ts';
 
 /** Los estilos de la app: se copian a la ventana nueva porque un <link> recién agregado tarda en aplicarse. */
 let cssApp = '';
+/** El globo de ayuda y el nombre del botón ⧉. */
+const rotular = (b: HTMLElement, s: string) => {
+  b.title = s;
+  b.setAttribute('aria-label', s);
+};
 export function chatAparte(auto = false) {
   if (ventanaChat()) {
     ventanaChat()!.focus();
@@ -26,30 +31,15 @@ export function chatAparte(auto = false) {
   d.open();
   d.write('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>HiveAgents · Chat</title></head><body></body></html>');
   d.close();
-  {
-    const fi = d.createElement('link');
-    fi.rel = 'icon';
-    fi.type = 'image/png';
-    fi.href = icono(64);
-    d.head.appendChild(fi);
-  }
+  d.head.append(Object.assign(d.createElement('link'), { rel: 'icon', type: 'image/png', href: icono(64) }));
   adoptarVentanaChat('HiveAgents · Chat');
   d.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') || '');
-  {
-    const st = d.createElement('style');
-    st.textContent = cssApp;
-    d.head.appendChild(st);
-  }
-  const ex = d.createElement('style');
-  ex.textContent = 'html,body{height:100%}body{display:flex}#inbox{flex:1;border-top:0;box-shadow:none}';
-  d.head.appendChild(ex);
+  d.head.append(Object.assign(d.createElement('style'), { textContent: cssApp + 'html,body{height:100%}body{display:flex}#inbox{flex:1;border-top:0;box-shadow:none}' }));
   escucharTambienEn(d);
   d.body.appendChild(d.adoptNode(document.getElementById('inbox')!));
   $('main').classList.add('sinchat');
   w.addEventListener('pagehide', chatVolver);
-  const b = $('#chpop');
-  b.title = 'Volver a poner el chat en la ventana principal';
-  b.setAttribute('aria-label', b.title);
+  rotular($('#chpop'), 'Volver a poner el chat en la ventana principal');
   S.config.chatAparte = true;
   guardar();
   ui.chKey = '';
@@ -63,9 +53,7 @@ export function chatVolver() {
   const ib = w.document.getElementById('inbox');
   if (ib) {
     $('main').appendChild(document.adoptNode(ib));
-    const b = document.getElementById('chpop')!;
-    b.title = 'Abrir el chat en otra ventana';
-    b.setAttribute('aria-label', b.title);
+    rotular(document.getElementById('chpop')!, 'Abrir el chat en otra ventana');
   }
   $('main').classList.remove('sinchat');
   if (!w.closed)

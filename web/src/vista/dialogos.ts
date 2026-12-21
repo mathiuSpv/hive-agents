@@ -9,6 +9,7 @@ import { cerrar, type Pendiente } from '../servicios/cierre.ts';
 import { guardar } from '../servicios/guardado.ts';
 import { planificar } from '../servicios/planificador.ts';
 import { $, toast } from './dom.ts';
+import { boton, fila } from './piezas.ts';
 import { render } from './pintar.ts';
 import { ui } from './ui.ts';
 
@@ -19,13 +20,13 @@ export async function pedirHecha(t: Tarea) {
 }
 export function dlgHecha(t: Tarea, f: Pendiente) {
   ui.cerrando = t.id;
-  const igual = '<button type="button" data-a="cerrarDlg">Cancelar</button><button type="button" data-a="hechaIgual">Marcar hecha igual</button>';
+  const igual = boton({ a: 'hechaIgual', suelto: true }, 'Marcar hecha igual');
   if (f.falla) {
     abrirDlg(
       'hechaSinGit',
       `<h2>No pude revisar git</h2><p><b>${esc(t.titulo)}</b></p>
   <p>${esc(f.falla)}</p><p class="hint">No sé si falta commit, push o PR. Revisalo antes de marcarla hecha.</p>
-  <div class="bt end">${igual}<button class="pri">Reintentar</button></div>`
+  ${pieDlg('Cancelar', igual, 'Reintentar')}`
     );
     return;
   }
@@ -33,7 +34,7 @@ export function dlgHecha(t: Tarea, f: Pendiente) {
     'hecha',
     `<h2>Falta cerrar el trabajo</h2><p><b>${esc(t.titulo)}</b>${f.rama ? ` · rama <code>${esc(f.rama)}</code>` : ''}</p>
   <p>Pendiente: ${esc(f.det.join(', '))}.</p><p class="hint">Si elegís cerrarlo, ${esc(agente(t))} commitea, pushea y arma el PR, y la tarea queda hecha cuando ya no falte nada.</p>
-  <div class="bt end">${igual}<button class="pri">${esc(f.items.join(', ').replace(/^./, c => c.toUpperCase()))}</button></div>`
+  ${pieDlg('Cancelar', igual, esc(f.items.join(', ').replace(/^./, c => c.toUpperCase())))}`
   );
 }
 export function reintentarHecha() {
@@ -46,9 +47,11 @@ export function modalCred(t: Tarea) {
   abrirDlg(
     'cred',
     `<h2>🪪 ${esc(agente(t))}</h2><p class="credd">${esc(ag?.d || 'Agente de ~/.claude/agents, sin descripción.')}</p>
-  <div class="bt end"><button type="button" data-a="cerrarDlg">Cerrar</button></div>`
+  ${pieDlg('Cerrar')}`
   );
 }
+/** Los botones de abajo de un diálogo: el que lo cierra, los del medio (HTML) y el que envía el formulario (HTML). */
+export const pieDlg = (cerrar: string, medio = '', enviar = '') => fila([boton({ a: 'cerrarDlg', suelto: true }, cerrar), medio, enviar && `<button class="pri">${enviar}</button>`], 'end');
 export function abrirDlg(k: string, h: string) {
   $('#dlg').dataset.k = k;
   $('#dlgf').innerHTML = h;

@@ -13,6 +13,7 @@ import { alFinal, botonesArch, cuerpoMd, enCola, escucharCaja, globo, tarjetaOk,
 import { OQI } from './dibujos.ts';
 import { $, onDoc, revBaj } from './dom.ts';
 import { phSug } from './sugerencias.ts';
+import { boton, fila, ib } from './piezas.ts';
 import { ui } from './ui.ts';
 
 export function renderChat() {
@@ -38,14 +39,9 @@ export function renderChat() {
   const l = $('#chl');
   const abajo = alFinal(l);
   l.innerHTML = (H.length ? H.map(om).join('') : vacio('Escribí abajo lo que necesitás: agregar un proyecto, crear y arrancar tareas, preguntar cómo va algo.')) + (orq.ocupado ? vivoOrq() : '');
-  {
-    const cm = $('#chm');
-    cm.dataset.ph = cm.dataset.ph || cm.placeholder;
-    const nc = H.filter(m => m.cola).length;
-    cm.placeholder = orq.ocupado
-      ? `El Orquestador está pensando: lo que mandes queda en cola${nc ? ' (' + nc + ')' : ''} · Esc lo corta`
-      : cm.dataset.ph;
-  }
+  cm.dataset.ph ||= cm.placeholder;
+  const nc = H.filter(m => m.cola).length;
+  cm.placeholder = orq.ocupado ? `El Orquestador está pensando: lo que mandes queda en cola${nc ? ' (' + nc + ')' : ''} · Esc lo corta` : cm.dataset.ph;
   $('#chs').textContent = n ? (n === 1 ? '1 agente trabajando' : n + ' agentes trabajando') : '';
   if (abajo || !H.length) l.scrollTop = l.scrollHeight;
   revBaj();
@@ -57,7 +53,7 @@ function vivoOrq() {
     estado: 'Pensando',
     ayuda: 'Esc corta',
     clase: 'orq',
-    botones: orq.vivo.length ? `<button type="button" class="rp on" data-a="oqVer" title="Ver qué hace" aria-label="Ver qué hace">${ui.verOrq ? '👁 ✕' : '👁 ' + orq.vivo.length}</button>` : '',
+    botones: orq.vivo.length ? boton({ a: 'oqVer', suelto: true, clase: 'rp on', tip: 'Ver qué hace', aria: true }, ui.verOrq ? '👁 ✕' : '👁 ' + orq.vivo.length) : '',
     cuerpo: ui.verOrq ? traza(orq.vivo, true) : `<div class="ult">${esc(ul)}</div>`
   });
 }
@@ -66,7 +62,7 @@ function traza(L: PasoOrq[], abierta: boolean) {
 }
 /** A qué tareas se refiere un mensaje, con un botón para abrir la primera. */
 function reDe(m: Mensaje, xr?: Escalacion | null) {
-  if (m.efi) return efimera(m.efi) ? `<button type="button" class="re efi" data-a="abrir" data-id="${esc(m.efi)}">→ Ver tarjeta</button>` : '';
+  if (m.efi) return efimera(m.efi) ? boton({ a: 'abrir', id: m.efi, suelto: true, clase: 're efi' }, '→ Ver tarjeta') : '';
   const ids = [m.tareaId, xr?.tareaId, ...(m.tareas || [])];
   for (const k of String(m.texto || '').matchAll(/\*\*(Agent-[A-Z0-9]{3})\b/g)) {
     const t = S.tareas.find(u => u.nombre === k[1]);
@@ -75,7 +71,7 @@ function reDe(m: Mensaje, xr?: Escalacion | null) {
   const T = [...new Set(ids.filter(Boolean))].map(tarea).filter((t): t is Tarea => !!t);
   const t = T[0];
   if (!t) return '';
-  return `<button type="button" class="re" data-a="abrir" data-id="${esc(t.id)}" title="${esc(agente(t) + ' · ' + t.titulo)}">→ Re: ${esc(t.nombre || 'Agente')} ${esc(t.titulo)}</button>${
+  return `${boton({ a: 'abrir', id: t.id, suelto: true, clase: 're', tip: agente(t) + ' · ' + t.titulo }, `→ Re: ${esc(t.nombre || 'Agente')} ${esc(t.titulo)}`)}${
     T.length > 1
       ? `<small class="re2" title="${esc(
           T.slice(1)
@@ -96,12 +92,12 @@ export function om(m: Mensaje) {
       clase: m.cola ? 'cola' : '',
       cita: m.cita,
       cuerpo: esc(m.auto ? m.texto.split('\n')[0] : m.texto),
-      pie: m.cola ? enCola('en cola ', `<button type="button" class="rp on" data-a="sacarCola" data-id="${esc(m.id)}" title="Sacar de la cola" aria-label="Sacar de la cola">✕</button>`) : ''
+      pie: m.cola ? enCola('en cola ', boton({ a: 'sacarCola', id: m.id, suelto: true, clase: 'rp on', tip: 'Sacar de la cola', aria: true }, '✕')) : ''
     });
   const fallas = (m.resultados || []).map((r, j) => (r && r !== 'ok' ? describir(m.acciones![j] as Recibida) + ': ' + r : null)).filter(Boolean);
   const acc =
     m.estado === 'propuesta' && m.acciones?.length
-      ? `<ol class="plan">${m.acciones.map(a => `<li>${esc(describir(a as Recibida))}</li>`).join('')}</ol><div class="bt"><button class="pri" data-a="oqEjecutar" data-id="${esc(m.id)}">Ejecutar</button><button data-a="oqDescartar" data-id="${esc(m.id)}">Descartar</button></div>`
+      ? `<ol class="plan">${m.acciones.map(a => `<li>${esc(describir(a as Recibida))}</li>`).join('')}</ol>${fila([boton({ a: 'oqEjecutar', id: m.id, clase: 'pri' }, 'Ejecutar'), boton({ a: 'oqDescartar', id: m.id }, 'Descartar')])}`
       : fallas.length
         ? `<p class="hint">No pude: ${esc(fallas.join(' · '))}</p>`
         : '';
@@ -112,7 +108,10 @@ export function om(m: Mensaje) {
     nota: resp ? '✓ respondido' : xr ? 'pendiente en 🔔' : '',
     clase: 'orq' + (m.estado === 'error' ? ' err' : '') + (resp ? ' resp' : ''),
     attrs: `data-mid="${esc(m.id)}"`,
-    botones: `${reDe(m, xr)}${m.traza?.length ? `<button type="button" class="rp" data-a="verTraza" data-id="${esc(m.id)}" title="Pasos" aria-label="Pasos">${ui.trazas.has(m.id) ? '🧭 ✕' : '🧭 ' + m.traza.length}</button>` : ''}<button type="button" class="rp" data-a="citar" data-id="${esc(m.id)}" title="Responder a este mensaje (si seleccionás un texto, responde a esa parte)" aria-label="Responder">↩</button>`,
+    botones:
+      reDe(m, xr) +
+      (m.traza?.length ? boton({ a: 'verTraza', id: m.id, suelto: true, clase: 'rp', tip: 'Pasos', aria: true }, ui.trazas.has(m.id) ? '🧭 ✕' : '🧭 ' + m.traza.length) : '') +
+      boton({ a: 'citar', id: m.id, suelto: true, clase: 'rp', tip: 'Responder a este mensaje (si seleccionás un texto, responde a esa parte)', aria: 'Responder' }, '↩'),
     antes: ui.trazas.has(m.id) && m.traza?.length ? traza(m.traza, true) : '',
     cuerpo: cuerpoMd(m.texto),
     pie: `${(m.oks || []).map(tarjetaDe).join('')}${m.login ? botonesLogin(m.login) : ''}${m.archivos?.length ? botonesArch(m.archivos) : ''}${acc}`
@@ -131,13 +130,13 @@ function botonesLogin(id: string) {
   if (!L) return '';
   if (L.estado !== 'abierta')
     return `<p class="hint">✅ Login listo${L.como ? ' (' + esc(L.como) + ')' : ''}${L.avisados?.length ? '. Les avisé a ' + esc(L.avisados.join(', ')) : ''}.</p>`;
-  return `<div class="bt"><button class="pri" data-a="loginListo" data-id="${esc(id)}" title="Listo, ya inicié sesión" aria-label="Listo, ya inicié sesión">✓ Listo</button><button class="ib" data-a="loginAbrir" data-id="${esc(id)}" title="Abrir de nuevo" aria-label="Abrir de nuevo">↗</button></div>`;
+  return fila([boton({ a: 'loginListo', id, clase: 'pri', tip: 'Listo, ya inicié sesión', aria: true }, '✓ Listo'), ib('loginAbrir', id, 'Abrir de nuevo', '↗')]);
 }
 export function pintarCita() {
   const q = $('#chq');
   q.hidden = !ui.cita;
   q.innerHTML = ui.cita
-    ? `<span>↩ <b>Orquestador</b>: «${esc(ui.cita.txt.length > 160 ? ui.cita.txt.slice(0, 160) + '…' : ui.cita.txt)}»</span><button type="button" data-a="sinCita" aria-label="Quitar cita">×</button>`
+    ? `<span>↩ <b>Orquestador</b>: «${esc(ui.cita.txt.length > 160 ? ui.cita.txt.slice(0, 160) + '…' : ui.cita.txt)}»</span>${boton({ a: 'sinCita', suelto: true, aria: 'Quitar cita' }, '×')}`
     : '';
 }
 function pedirOq(texto: string) {
