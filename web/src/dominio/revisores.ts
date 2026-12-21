@@ -7,6 +7,7 @@ import rendimiento from './revisores/rendimiento.md';
 import seguridad from './revisores/seguridad.md';
 import tests from './revisores/tests.md';
 import { MOD } from './constantes.ts';
+import { leerEncabezado } from './encabezado.ts';
 import { entProy } from './entornos.ts';
 import type { IdEntorno, Modelo, Proyecto } from './tipos.ts';
 
@@ -49,49 +50,6 @@ const SI = /^(true|yes|on|s[ií])$/i,
 const NOMBRE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 /** Los campos que usa HiveAgents. Los demás (tools, color, listas, mapas) se saltean como hace Claude Code con los que no conoce. */
 const USADOS = new Set(['name', 'titulo', 'description', 'model', 'por-defecto', 'quitar']);
-const sangria = (l: string | undefined) => l != null && (!l.trim() || /^\s/.test(l));
-
-/** El encabezado YAML de un subagente: clave: valor, con comillas, comentarios, valores de varias líneas y bloques | o >. */
-function campos(fm: string): Record<string, string> | string {
-  const C: Record<string, string> = {},
-    L = fm.split('\n');
-  for (let i = 0; i < L.length; i++) {
-    const l = L[i]!;
-    if (!l.trim() || /^\s*#/.test(l)) continue;
-    const m = /^([A-Za-z][\w-]*)[ \t]*:(?:[ \t]+(.*))?$/.exec(l);
-    if (!m) return `la línea ${i + 2} del encabezado no tiene la forma clave: valor`;
-    const k = m[1]!.toLowerCase();
-    if (k in C) return `${k} está dos veces en el encabezado`;
-    // Lo que sigue con sangría es de esta clave.
-    const sigue: string[] = [];
-    while (i + 1 < L.length && sangria(L[i + 1])) sigue.push(L[++i]!);
-    while (sigue.length && !sigue.at(-1)!.trim()) sigue.pop();
-    if (!USADOS.has(k)) continue;
-    let v = (m[2] || '').trim();
-    const bloque = /^([|>])[+-]?$/.exec(v);
-    if (bloque) {
-      const B = sigue.map(x => x.trim());
-      v = (bloque[1] === '|' ? B.join('\n') : B.map(x => x || '\n').join(' ').replace(/ ?\n ?/g, '\n')).trim();
-      C[k] = v;
-      continue;
-    }
-    if (sigue.some(x => /^\s*- /.test(x))) return `${k} no puede ser una lista`;
-    v = [v, ...sigue.map(x => x.trim()).filter(Boolean)].join(' ');
-    const doble = /^"((?:[^"\\]|\\.)*)"[ \t]*(?:#.*)?$/.exec(v),
-      simple = /^'((?:[^']|'')*)'[ \t]*(?:#.*)?$/.exec(v);
-    if (doble) {
-      try {
-        v = String(JSON.parse(`"${doble[1]}"`));
-      } catch {
-        return `el valor de ${k} tiene un escape que no se entiende`;
-      }
-    } else if (simple) v = simple[1]!.replace(/''/g, "'");
-    else if (/^["']/.test(v)) return `el valor de ${k} abre comillas y no las cierra bien`;
-    else v = v.replace(/\s+#.*$/, '');
-    C[k] = v;
-  }
-  return C;
-}
 function siNo(v: string | undefined, k: string): boolean | undefined | string {
   if (v == null || v === '') return undefined;
   return SI.test(v) ? true : NO.test(v) ? false : `${k} tiene que ser true o false`;
@@ -99,14 +57,9 @@ function siNo(v: string | undefined, k: string): boolean | undefined | string {
 
 /** Lee un revisor. Si está vacío o mal escrito dice por qué, y el nombre si se llegó a leer. */
 export function leerRevisor(texto: string, archivo: string, capa: Capa): Lectura {
-  const s = String(texto || '')
-    .replace(/^\uFEFF/, '')
-    .replace(/\r\n?/g, '\n');
-  if (!s.trim()) return { error: 'el archivo está vacío' };
-  const m = /^---[ \t]*\n((?:.*\n)*?)---[ \t]*(?:\n([\s\S]*))?$/.exec(s);
-  if (!m) return { error: 'tiene que empezar con un encabezado entre dos líneas ---' };
-  const C = campos(m[1]!);
-  if (typeof C === 'string') return { error: C };
+  const e = leerEncabezado(texto, USADOS);
+  if ('error' in e) return { error: e.error };
+  const C = e.campos;
   const nombre = (C.name || '').trim().toLowerCase();
   if (!nombre) return { error: 'falta name en el encabezado' };
   if (!NOMBRE.test(nombre)) return { error: `el name "${nombre}" solo puede tener minúsculas, números y guiones (hasta 40)` };
@@ -115,7 +68,7 @@ export function leerRevisor(texto: string, archivo: string, capa: Capa): Lectura
   if (quitar) return { ok: { nombre, quitar: true, capa, archivo } };
   const foco = (C.description || '').trim();
   if (!foco) return { error: 'falta description (el foco del revisor)', nombre };
-  const cuerpo = (m[2] || '').trim();
+  const cuerpo = e.cuerpo.trim();
   if (!cuerpo) return { error: 'no tiene instrucciones debajo del encabezado', nombre };
   if (cuerpo.length > LARGO_MAX) return { error: `las instrucciones pasan de ${LARGO_MAX} caracteres`, nombre };
   const defecto = siNo(C['por-defecto'], 'por-defecto');

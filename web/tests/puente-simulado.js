@@ -13,6 +13,7 @@ export function puenteSimulado({ estado, archivos, guion, lento }) {
     return a;
   };
   const F = { '~/.gestos/state.json': JSON.stringify(estado), ...archivos };
+  const AGENTES = /^(~|C:\\Users\\demo|\\\\wsl\.localhost\\[^\\]+\\home\\ana)[\\/]\.claude[\\/]agents$/;
   const registro = [];
   const espera = ms => new Promise(r => setTimeout(r, ms));
   const anota = (m, ...a) => registro.push([m, ...a]);
@@ -156,6 +157,7 @@ export function puenteSimulado({ estado, archivos, guion, lento }) {
     fs: {
       readFile: async p => {
         if (lento?.lectura && p.endsWith('.claude.json')) await espera(lento.lectura);
+        if (!(p in F) && AGENTES.test(p.replace(/[\\/]revisor\.md$/, ''))) return '---\nname: revisor\ndescription: Revisa el trabajo de otro agente.\n---\nRevisá con cuidado.\n';
         return p in F ? F[p] : fallo('ENOENT', p);
       },
       writeFile: async (p, d) => {
@@ -170,7 +172,8 @@ export function puenteSimulado({ estado, archivos, guion, lento }) {
       appendFile: async (p, d) => {
         F[p] = (F[p] || '') + d;
       },
-      readdir: async p => (p.endsWith('agents') ? [{ name: 'revisor.md', isFile: true, isDirectory: false, isSymbolicLink: false }] : []),
+      // La persona tiene un agente en ~/.claude/agents, en Windows y en cada distro; los proyectos, ninguno.
+      readdir: async p => (AGENTES.test(p) ? [{ name: 'revisor.md', isFile: true, isDirectory: false, isSymbolicLink: false }] : []),
       stat: async p => (/\.html$|adjunto/.test(p) ? { isFile: true, isDirectory: false } : fallo('ENOENT', p)),
       exists: reg('exists', () => true),
       mkdir: reg('mkdir'),

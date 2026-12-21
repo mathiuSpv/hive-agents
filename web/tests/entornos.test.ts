@@ -84,11 +84,8 @@ test('con claude solo en WSL, el Orquestador y los proyectos de Windows usan la 
 test('una tarea de WSL: carpeta, MCP, adjuntos, agentes y nota con rutas de Linux', async () => {
   d.F[`${CASA}/.claude.json`] = JSON.stringify({ mcpServers: { x: { command: 'npx', args: ['@playwright/mcp'] } } });
   d.F['~/.claude.json'] = JSON.stringify({ mcpServers: { deWindows: {} } });
-  d.F[`${CASA}/.claude/agents/revisor.md`] = 'name: revisor\ndescription: mira';
-  Object.assign(D.fs, {
-    readdir: async (p: string) => (p === `${CASA}/.claude/agents` ? [{ name: 'revisor.md', isFile: true }] : []),
-    stat: async () => ({ isDirectory: false })
-  });
+  d.F[`${CASA}\\.claude\\agents\\revisor.md`] = '---\nname: revisor\ndescription: mira\n---\nMirá.';
+  Object.assign(D.fs, { stat: async () => ({ isDirectory: false }) });
   await con({ windows: WIN, Ubuntu: UBU }, [{ path: CASA + '\\demo' }], {}, { cuentas: [{ cuenta: 'a', slug: 'a', estado: 'ok', desde: 1 }] });
   await cargarRoles('wsl:Ubuntu');
   const t = tarea({ rol: 'revisor', detalle: 'mirá "C:\\Mis Fotos\\a.png" y \\\\wsl.localhost\\Ubuntu\\srv\\b\\c.txt' });

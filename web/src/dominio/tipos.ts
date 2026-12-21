@@ -420,11 +420,20 @@ export interface Estado {
   /** Carpetas con copias de sesiones de navegador, para borrarlas cuando la tarea termina. */
   pwDirs?: { t: string; p: string }[];
 }
-/** Agente instalado en ~/.claude/agents: nombre y descripción. */
+/** De dónde sale un rol, en el orden en que gana cuando dos se llaman igual (el de Claude Code). */
+export type FuenteRol = 'proyecto' | 'usuario' | 'plugin';
+/** Un agente de Claude Code que se puede usar como rol. */
 export interface Rol {
   ent: IdEntorno;
+  /** El nombre con el que lo busca claude --agent: el name, o plugin:carpeta:name en los de un plugin. */
   n: string;
   d: string;
+  fuente: FuenteRol;
+  /** El proyecto en que vale: los del proyecto y los plugins que activa su configuración. */
+  proy?: string;
+  /** El plugin, como lo nombra Claude Code (nombre@marketplace). */
+  plugin?: string;
+  archivo: string;
 }
 /** Sesión de navegador preparada para un agente. */
 export interface SesionNav {

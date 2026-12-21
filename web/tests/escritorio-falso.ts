@@ -36,7 +36,7 @@ export function escritorioFalso(archivos: Record<string, string> = {}, sistema: 
       delete F[a];
     },
     copyFile: async (a: string, b: string) => void (F[b] = F[a]!),
-    exists: async (p: string) => p === '~' || Object.keys(F).some(f => f === p || f.startsWith(p + '/')),
+    exists: async (p: string) => p === '~' || Object.keys(F).some(f => f === p || f.startsWith(p + '/') || f.startsWith(p + '\\')),
     stat: async (p: string) => (p in F ? { size: Buffer.byteLength(F[p]!) } : falta(p)),
     readdir: async (p: string) => {
       const L = new Map<string, boolean>();

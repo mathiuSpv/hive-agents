@@ -7,7 +7,7 @@ import { chatSis, feed } from '../dominio/chat.ts';
 import { VIG } from '../dominio/constantes.ts';
 import { escDeJefe, motivoCritica } from '../dominio/escalaciones.ts';
 import { entDe, lugarDe } from '../dominio/entornos.ts';
-import { S, permBase, procs, rolesDe } from '../dominio/estado.ts';
+import { S, permBase, procs } from '../dominio/estado.ts';
 import { descItem, entradas, resTool } from '../dominio/eventos.ts';
 import { usaComite } from '../dominio/limites.ts';
 import { abrirTurno, aPrevia, cancelar, enVuelta, loopVivo, pausar, recibido } from '../dominio/loop.ts';
@@ -15,7 +15,7 @@ import { SIG_EMP, notaEquipo, notaIntegrar, notaLoop, notaPaso, notaSes, notaVue
 import { publica, reglasPublicar } from '../dominio/publicar.ts';
 import { aBandeja, agente, cancelarPermisos, descendientes, devolver, equipoDe, crearHijo, entregar, equipoActual, hijos, jefeActivo, jefeDe, linaje, loopDe, pasoDe, porNombre, proy, tarea } from '../dominio/tareas.ts';
 import { args, esNativa, liberarSesion, SESION_GRACIA } from '../puente/claude.ts';
-import { avisarFaltantes, finDeSesion, resolverDudoso } from './entornos.ts';
+import { agenteDe, avisarFaltantes, finDeSesion, resolverDudoso } from './entornos.ts';
 import type { Evento } from '../base/eventos.ts';
 import type { Consulta, Contexto, Item, Permiso, Proyecto, Tarea } from '../dominio/tipos.ts';
 import type { FinClaude } from '../puente/claude.ts';
@@ -130,6 +130,8 @@ export async function iniciar(t: Tarea) {
     return;
   }
   limpiarPw();
+  // Si el agente del rol no está donde trabaja (un worktree de otra rama, un plugin que sacaron), claude no arrancaría.
+  const agente = await agenteDe(t, p, ent);
   const ses = await prepSesiones(t, ent).catch(() => []);
   const sm = ses.find(x => x.slug === t.cuenta) || ses.find(x => x.slug === S.config.cuentaDef) || ses[0];
   const mcp = await mcpEmp(p, ent, t, sm).catch(() => null);
@@ -180,7 +182,7 @@ export async function iniciar(t: Tarea) {
           nueva,
           sesion,
           modelo: t.modelo || S.config.mEmp,
-          agente: rolesDe(ent).some(r => r.n === t.rol) ? t.rol : null,
+          agente,
           sistema: sisEmp(t),
           nombre: `${t.nombre ? t.nombre + ': ' : ''}${t.ticket ? '#' + t.ticket + ' ' : ''}${t.titulo}`.slice(0, 60),
           modo: S.config.modo,

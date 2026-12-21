@@ -37,7 +37,7 @@ export function leerPasos(v: unknown): PasoPlan[] | string {
       id,
       titulo,
       detalle,
-      rol: renglon(a.rol).slice(0, 40) || 'general',
+      rol: renglon(a.rol).slice(0, 120) || 'general',
       ...(MOD.includes(a.modelo as Modelo) && { modelo: a.modelo as Modelo }),
       // Si no lo dice, se toma lo que no puede pisar a otro.
       escribe: a.escribe == null ? !verifica : a.escribe === true,

@@ -18,7 +18,7 @@ import { borrarPlantilla, guardarPlantilla, plantilla } from '../dominio/plantil
 import { buscarProy, encolar, escribirle, hijos, nombrar, pasoDe, pasoQuieto, sinMensajes, sumarMensaje, tarea } from '../dominio/tareas.ts';
 import { D } from '../puente/escritorio.ts';
 import { detener } from './agentes.ts';
-import type { AccionGuardada, Escalacion, Mensaje, Modelo, Tarea } from '../dominio/tipos.ts';
+import type { AccionGuardada, Escalacion, Mensaje, Modelo, Proyecto, Tarea } from '../dominio/tipos.ts';
 import { sinManejar, type De, type Recibida } from '../dominio/acciones.ts';
 import { abrirArchivos } from './archivos.ts';
 import { artifactParaChad, leerArtifacts } from './artifacts.ts';
@@ -26,7 +26,7 @@ import { avisar } from './avisos.ts';
 import { cerrar, marcarHecha } from './cierre.ts';
 import { aPersona, permiso, responderEsc } from './consultas.ts';
 import { crearEfimera, detenerEfimera, finalizarEfimera, reintentarEfimera } from './efimeras.ts';
-import { avisarFaltantes, cargarRoles, entornoPara } from './entornos.ts';
+import { avisarFaltantes, cargarRoles, cargarRolesDe, entornoPara } from './entornos.ts';
 import { entregarLecturas, leerExterna } from './externas.ts';
 import { cortarFlujo, crearFlujo, pausarFlujo, reanudarFlujo, rehacerDesde, reintentarPaso } from './flujos.ts';
 import { guardar } from './guardado.ts';
@@ -64,6 +64,9 @@ function pedirOk(m: Mensaje, que: string, como: string, acciones?: AccionGuardad
 export const soloPideOk = (a: AccionGuardada & { loop?: unknown }) => (a.tipo === 'crear_tarea' && !!a.loop) || a.tipo === 'crear_workflow' || a.tipo === 'usar_plantilla';
 /** Lo que se le puede hacer a un workflow. */
 const HACER_FLUJO: Record<string, (t: Tarea | null | undefined, paso: unknown) => string> = { pausar: pausarFlujo, reanudar: reanudarFlujo, cortar: cortarFlujo, reintentar: reintentarPaso, desde: rehacerDesde };
+/** Si piden un rol que no está en la lista: pudieron sumar el agente desde que arrancó la app, y hay que volver a leerla. */
+const faltaRol = (p: Proyecto | null | undefined, pedidos: unknown[]): p is Proyecto =>
+  !!p && pedidos.some(r => typeof r === 'string' && r && r !== 'general' && !rolesDe(entProy(p), p.id).some(x => x.n === r));
 /** Con el plan ya aprobado lo crea; si no, se lo muestra entero a la persona. */
 function pedirFlujo(a: De<'crear_workflow'>, m: Mensaje, aprobado: boolean) {
   const p = buscarProy(a.proyecto);
@@ -76,7 +79,7 @@ function pedirFlujo(a: De<'crear_workflow'>, m: Mensaje, aprobado: boolean) {
   if (typeof leidos === 'string') return 'No creé el workflow. ' + leidos;
   // Lo que se muestra es lo que va a correr, aunque después cambie el modelo por defecto o venga de otro proyecto. Un agente que no está
   // instalado ahí corre como general, igual que en una tarea.
-  const pasos = leidos.map(x => ({ ...x, rol: rolesDe(entProy(p)).some(r => r.n === x.rol) ? x.rol : 'general', modelo: x.modelo || S.config.mEmp })),
+  const pasos = leidos.map(x => ({ ...x, rol: rolesDe(entProy(p), p.id).some(r => r.n === x.rol) ? x.rol : 'general', modelo: x.modelo || S.config.mEmp })),
     ticket = String(a.ticket || '').replace(/\D/g, ''),
     worktree = !!a.worktree && !!ticket,
     prioridad = esPrio(a.prioridad) ? a.prioridad : 'normal';
@@ -149,7 +152,7 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
       if (entorno !== 'windows') {
         chatSis(`**${nombre}** usa el Claude Code y el git de **${nomEnt(entorno)}**. Lo podés cambiar en Ajustes → Avanzado.`);
         await cargarRoles(entorno);
-      }
+      } else await cargarRolesDe(S.proyectos.at(-1)!);
       await avisarFaltantes(entorno);
       return 'ok';
     }
@@ -167,7 +170,8 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
       if (!titulo) return 'Falta el título.';
       const ticket = String(a.ticket || '').replace(/\D/g, '');
       const now = Date.now();
-      const rol = rolesDe(entProy(p)).some(r => r.n === a.rol) ? (a.rol as string) : 'general',
+      if (faltaRol(p, [a.rol])) await cargarRolesDe(p);
+      const rol = rolesDe(entProy(p), p.id).some(r => r.n === a.rol) ? (a.rol as string) : 'general',
         modelo = MOD.includes(a.modelo as Modelo) ? (a.modelo as Modelo) : '';
       const loop = a.loop ? leerLoop(a.loop) : undefined;
       if (typeof loop === 'string') return 'No creé el loop. ' + loop;
@@ -220,7 +224,10 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
       return 'ok';
     }
     case 'crear_workflow':
-      return persona ? pedirFlujo(a, m, aprobado) : FLUJO_PERSONA;
+      if (!persona) return FLUJO_PERSONA;
+      const pf = buscarProy(a.proyecto);
+      if (faltaRol(pf, Array.isArray(a.pasos) ? a.pasos.map(x => (x as { rol?: unknown } | null)?.rol) : [])) await cargarRolesDe(pf);
+      return pedirFlujo(a, m, aprobado);
     case 'workflow': {
       if (!t) return 'No existe la tarea.';
       if (!persona) return FLUJO_PERSONA;
@@ -234,6 +241,8 @@ async function ejecutar(a: Recibida, m: Mensaje, lecturas: Promise<string>[], pe
       if (!persona) return FLUJO_PERSONA;
       const pl = plantilla(a.plantilla);
       if (!pl) return 'No existe esa plantilla.';
+      const pp = buscarProy(a.proyecto);
+      if (faltaRol(pp, pl.pasos.map(x => x.rol))) await cargarRolesDe(pp);
       return pedirFlujo({ ...a, tipo: 'crear_workflow', titulo: a.titulo || pl.nombre, objetivo: String(a.pedido || '').trim() || pl.objetivo, pasos: pl.pasos }, m, aprobado);
     }
     case 'borrar_plantilla':

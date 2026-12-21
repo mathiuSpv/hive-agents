@@ -151,7 +151,8 @@ export function crearHijo(j: Tarea, h: PedidoEquipo | null | undefined) {
     rol:
       String(h.rol || 'general')
         .trim()
-        .slice(0, 40) || 'general',
+        // Los agentes de plugins tienen nombres largos (plugin:carpeta:name).
+        .slice(0, 120) || 'general',
     ticket: j.ticket || '',
     usarWt: false,
     worktree: j.worktree || null,

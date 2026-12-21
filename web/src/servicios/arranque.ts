@@ -2,7 +2,8 @@
 import { emitir, oir } from '../base/bus.ts';
 import { DIR } from '../base/constantes.ts';
 import { retomarEfimeras } from '../dominio/efimeras.ts';
-import { S, base, ponerEstado, ponerHome, roles, vivos } from '../dominio/estado.ts';
+import { S, base, ponerEstado, ponerHome, vivos } from '../dominio/estado.ts';
+import { vaciarRoles } from '../dominio/roles.ts';
 import { nombrar, retomarTareas } from '../dominio/tareas.ts';
 import type { InfoUso } from '../base/eventos.ts';
 import type { Consulta, Estado } from '../dominio/tipos.ts';
@@ -54,7 +55,7 @@ export async function cargarTodo() {
     if (x.estado === 'abierta' && x.nivel === 'panel') setTimeout(() => panel(x as Consulta), 2500);
   }
   emitir('estadoCargado');
-  roles.length = 0;
+  vaciarRoles();
   await cargarRoles('windows');
   // Los de WSL pueden tener que esperar a que arranque la distro.
   for (const e of enUso()) if (e !== 'windows') cargarRoles(e).then(() => emitir('todo'));

@@ -2,13 +2,14 @@
 import { emitir } from '../base/bus.ts';
 import { distroDe } from '../base/rutas.ts';
 import { chatSis } from '../dominio/chat.ts';
-import { detectados, distroEn, distros, enDistro, entDe, leerEnt, nomEnt, type Detectado } from '../dominio/entornos.ts';
-import { S, home, ponerClaudeWin, roles } from '../dominio/estado.ts';
+import { detectados, distroEn, distros, enDistro, entDe, entProy, leerEnt, nomEnt, type Detectado } from '../dominio/entornos.ts';
+import { S, home, ponerClaudeWin } from '../dominio/estado.ts';
 import { yaLlego } from '../dominio/tareas.ts';
 import type { IdEntorno, Proyecto, Tarea } from '../dominio/tipos.ts';
 import { archivoSesion, largoSesion, llegoASesion } from '../puente/claude.ts';
 import { D } from '../puente/escritorio.ts';
 import { guardar } from './guardado.ts';
+import { agenteAlArrancar, avisarRoles, cargarRolesEn, cargarRolesProyecto, cargarRolesUsuario, olvidarLecturasRoles, olvidarPlugins, type Casa } from './roles.ts';
 
 const mirando = new Map<IdEntorno, Promise<Detectado>>();
 /** Lo que hay en el entorno. Lo ya visto no se vuelve a mirar, salvo que faltara algo (pudieron instalarlo) o se lo pida. */
@@ -81,6 +82,7 @@ export async function prepararEntornos() {
   distros.splice(0, Infinity, ...(await D.entorno.distros().catch(() => [])));
   detectados.clear();
   avisados.clear();
+  olvidarLecturasRoles();
   const enWin = await hayEnWindows();
   await detectar('windows');
   if (distros.length && ((!S.config.entorno && !enWin) || S.proyectos.some(p => !p.entorno && distroDe(p.path)))) emitir('mensaje', 'Busco Claude Code en WSL…');
@@ -135,23 +137,37 @@ export async function resolverDudoso(t: Tarea): Promise<string> {
   emitir('todo');
   return '';
 }
-/** Los agentes de ~/.claude/agents de ese entorno. */
+/** Cómo leer los roles de ese entorno: su carpeta personal, si se pudo mirar. */
+async function casaPara(e: IdEntorno): Promise<Casa> {
+  if (e === 'windows') return { e, leer: '~', ruta: home };
+  const casa = (await detectar(e)).casa;
+  return { e, leer: casa, ruta: casa };
+}
+/** Los roles de ese entorno: los agentes de la persona, los de cada proyecto que trabaja ahí y los de sus plugins activos. Nunca falla. */
 export async function cargarRoles(e: IdEntorno) {
-  const L: typeof roles = [],
-    casa = e === 'windows' ? '~' : (await detectar(e)).casa;
   try {
-    if (casa)
-      for (const a of await D.fs.readdir(`${casa}/.claude/agents`))
-        if (a.isFile && a.name.endsWith('.md')) {
-          const s = await D.fs.readFile(`${casa}/.claude/agents/${a.name}`, 'utf8').catch(() => '');
-          L.push({
-            ent: e,
-            n: /^name:\s*(.+)$/m.exec(s)?.[1]?.trim() || a.name.slice(0, -3),
-            d: /^description:\s*(.+)$/m.exec(s)?.[1]?.trim() || ''
-          });
-        }
+    await cargarRolesEn(await casaPara(e));
+  } catch (x) {
+    avisarRoles(`No pude leer los roles de ${nomEnt(e)}: ${(x as Error).message}`);
+  }
+}
+/** Los de un proyecto y los de la persona en su entorno, antes de crearle una tarea: pudieron sumar agentes desde que arrancó la app. Nunca falla. */
+export async function cargarRolesDe(p: Proyecto) {
+  try {
+    const c = await casaPara(entProy(p));
+    olvidarPlugins();
+    // Primero lo de la persona: los choques del proyecto se avisan con eso al día.
+    await cargarRolesUsuario(c);
+    await cargarRolesProyecto(c, p);
   } catch {}
-  roles.splice(0, Infinity, ...roles.filter(r => r.ent !== e), ...L);
+}
+/** El agente con el que arranca la tarea, si Claude Code lo va a encontrar donde trabaja; si no, null (general). */
+export async function agenteDe(t: Tarea, p: Proyecto, e: IdEntorno) {
+  try {
+    return await agenteAlArrancar(await casaPara(e), t, p);
+  } catch {
+    return null;
+  }
 }
 /** Los entornos en uso: el general y los de los proyectos. */
 export const enUso = () => [...new Set<IdEntorno>(['windows', ...(S.config.entorno ? [S.config.entorno] : []), ...S.proyectos.flatMap(p => p.entorno || [])])];

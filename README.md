@@ -163,6 +163,26 @@ Steps can't publish, the same as [loops](#loops) and with the same limits. Read-
 
 Before going back to a HiveAgents version without workflows, finish or stop them: that version would treat them as a team.
 
+## Roles
+
+A task can work as one of your Claude Code agents: HiveAgents starts it with `claude --agent <name>`. Besides `general` (plain Claude Code), the roles are the agents that Claude Code itself would find for that task, read from the disk of the project's environment (Windows, the WSL distro or Linux):
+
+| Where | Name | Applies to |
+| --- | --- | --- |
+| `<project>/.claude/agents/**/*.md` | its `name` | Only that project's tasks. Like Claude Code, it also looks in the folders above, up to the root of the repository, and the nearest one wins |
+| `~/.claude/agents/**/*.md` | its `name` | All your projects in that environment |
+| Each installed and enabled plugin: its `agents/` folder, or the files its `.claude-plugin/plugin.json` lists in `agents` | `plugin:name`, with subfolders in between (`rompedor:seguridad`, `rompedor:web:humo`). Without `name`, the file name | The projects where it's enabled |
+
+A plugin counts if it's in `~/.claude/plugins/installed_plugins.json` and enabled in `enabledPlugins`: of your `~/.claude/settings.json`, the project's `.claude/settings.json` and `.claude/settings.local.json`, and the managed settings (`C:\Program Files\ClaudeCode\managed-settings.json` on Windows, `/etc/claude-code/managed-settings.json` on Linux and in each distro). For each plugin the last one that mentions it wins, in that order, as in Claude Code. A plugin that a project enables only shows up as a role in that project.
+
+**Same name.** The project's agent wins, then yours, then the plugin's, which is the order Claude Code uses, and the chat tells you which one is used.
+
+**A file or plugin that doesn't work breaks nothing.** An agent without `name` or `description`, with a `name` that has `:` or that YAML reads as something other than text (`true`, `123`, a list) unless it's in quotes, or with a broken header, a plugin enabled but not installed, without its folder or with an invalid `plugin.json`, and an unreadable `installed_plugins.json` or settings file are skipped: the rest of the list stays and the chat says what and why, once per session. A `.md` without a `---` header is a note, as for Claude Code, and is skipped quietly.
+
+The Orchestrator gets every role with its description, where it comes from and where it applies. The list is read when HiveAgents starts and when you change an environment in Settings; if the Orchestrator asks for a role that isn't on it, the project and your folder are read again, so an agent added while the app is open can be used right away. Before starting a task HiveAgents checks again in the folder where it works: if the agent isn't there (a worktree on a branch without it, or a plugin removed since), `claude --agent` wouldn't start, so the task works as `general` and the chat says so.
+
+Not supported: plugins loaded only with `--plugin-dir`, and moving the configuration with `CLAUDE_CONFIG_DIR` or `CLAUDE_CODE_PLUGIN_CACHE_DIR`: HiveAgents reads `~/.claude`.
+
 ## Approval committee
 
 When a task finishes with changes, a reviewer for each area reads the diff in parallel (read-only) and votes. If one rejects it for a medium or high severity problem, the work goes back to the agent with the findings; if it is still rejected after the last round, it reaches you with the votes. In Settings → Committee you choose which reviewers run, the model, the rounds (1 to 5, default 2) and the maximum number of reviewers per task (1 to 12, default 6).
@@ -176,7 +196,7 @@ Each reviewer is a Markdown file in the format of Claude Code subagents. The bui
 | `~/.claude/hiveagents/revisores/*.md` | All your projects in that environment. As with `~/.claude/agents`, it's the home folder of the project's environment: on Windows `%USERPROFILE%\.claude\hiveagents\revisores`, in WSL `/home/<you>/.claude/hiveagents/revisores` inside the distro, on Linux your home |
 | `<project>/.claude/hiveagents/revisores/*.md` | Only that project, and only if it's a git repository: they're read from git, committed (see below). The whole team uses the same reviewers |
 
-They're kept apart from `~/.claude/agents` on purpose: those are development roles that the Orchestrator offers to agents, and a reviewer there would show up as a role (and a role as a reviewer). Claude Code doesn't load anything from `.claude/hiveagents`.
+They're kept apart from `.claude/agents` on purpose: those are [roles](#roles) that the Orchestrator offers to agents, and a reviewer there would show up as a role (and a role as a reviewer). Claude Code doesn't load anything from `.claude/hiveagents`.
 
 A file whose `name` matches another reviewer replaces it in its place: yours replace the built-in ones and a project's replace yours. If it doesn't say `por-defecto`, it keeps the one of the reviewer it replaces. A new `name` adds a reviewer at the end of the list. To remove one, write a file with its `name` and `quitar: true`.
 
@@ -203,7 +223,7 @@ The body is the reviewer's instructions. They go in the prompt right after "sect
 
 ## Windows or WSL
 
-Each project has an environment: Windows or a WSL distro. Its agents, its committee, git, the worktrees, `~/.claude/agents` and `~/.claude.json` all come from there. HiveAgents picks it when you add the project:
+Each project has an environment: Windows or a WSL distro. Its agents, its committee, git, the worktrees, its [roles](#roles) (`~/.claude/agents` and the plugins) and `~/.claude.json` all come from there. HiveAgents picks it when you add the project:
 
 - A folder inside a distro (`\\wsl.localhost\<distro>\...`) uses that distro, unless Claude Code is only installed on Windows.
 - A folder on a Windows drive uses Windows, or the first distro with Claude Code if Windows doesn't have it. The distro sees it under `/mnt/c`.

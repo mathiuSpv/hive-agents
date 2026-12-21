@@ -2,7 +2,7 @@
 
 import { enLinux } from '../base/sistema.ts';
 import { unir } from '../base/rutas.ts';
-import type { Estado, Entrada, IdEntorno, Rol } from './tipos.ts';
+import type { Estado, Entrada } from './tipos.ts';
 
 /** Proceso de un agente, visto desde acá: solo hace falta saber que está y poder cortarlo. */
 interface Detenible {
@@ -26,9 +26,8 @@ export const base = (): Estado => ({
 });
 export let home = '';
 export let S = base();
-/** Agentes instalados en cada entorno. */
-export const roles: Rol[] = [];
-export const rolesDe = (e: IdEntorno) => roles.filter(r => r.ent === e);
+// Los roles se guardan en roles.ts; siguen saliendo de acá para quien ya los usaba.
+export { roles, rolesDe } from './roles.ts';
 /** Agentes trabajando. El valor es null mientras se prepara el arranque. */
 export const procs = new Map<string, Detenible | null>();
 /** Actividad de cada tarea (las últimas 600 entradas). */

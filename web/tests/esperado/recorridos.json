@@ -509,7 +509,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«3780:d6f87ccdfa44» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«3836:b99145bfd86a» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "exec",
@@ -753,7 +753,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«5200:bc96182507bd» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«5256:ace6d10dede2» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "notify",
@@ -1232,7 +1232,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«7100:ac27726904da» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«7156:6dff2da82129» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "notify",
@@ -1571,7 +1571,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«3780:b5fa6fba5c6e» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«3836:79dc19f0b473» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "exec",
@@ -2008,7 +2008,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«3781:6d10f8e05d98» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«3837:2bbb1b2409e7» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "exec",
@@ -2535,7 +2535,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«3783:ce9d02c3764c» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«3839:ce04a64bccae» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "exec",
@@ -3021,7 +3021,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«3781:e58cd9124455» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«3837:ad74616f5787» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "exists",
@@ -3031,13 +3031,6 @@
     "writeFile",
     "~/.gestos/mcp-p1.json",
     "{\n \"mcpServers\": {}\n}"
-   ],
-   [
-    "notify",
-    {
-     "body": "El Orquestador pide tu OK: Pushear",
-     "tareaId": ""
-    }
    ],
    [
     "spawn",
@@ -3087,6 +3080,13 @@
      "cwd": "C:\\proyectos\\demo"
     },
     "Buscá X"
+   ],
+   [
+    "notify",
+    {
+     "body": "El Orquestador pide tu OK: Pushear",
+     "tareaId": ""
+    }
    ],
    [
     "spawn",
@@ -3151,7 +3151,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«4510:9b425355f0aa» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«4566:47ddae40db03» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "spawn",
@@ -3186,7 +3186,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«4247:864f2acf5f1c» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«4303:58ba8405b68c» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ]
   ],
   "logs": {
@@ -3487,7 +3487,7 @@
     {
      "cwd": "C:\\Users\\demo"
     },
-    "«3780:7b145d05ddea» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
+    "«3836:b618fa2ac273» Recordá: contestá rápido; si hay un próximo pedido obvio de la persona, ponelo e"
    ],
    [
     "exec",

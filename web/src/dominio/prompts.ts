@@ -7,7 +7,7 @@ import { decis } from './decisiones.ts';
 import { efisOrq } from './efimeras.ts';
 import { critCats } from './escalaciones.ts';
 import { detectados, distroEn, distros, entDe, entGeneral, entProy, nomEnt, notaEntorno, rutaPara } from './entornos.ts';
-import { S, home, procs, roles, rolesDe } from './estado.ts';
+import { S, home, procs, rolesDe } from './estado.ts';
 import { descItem } from './eventos.ts';
 import { lecturasTxt } from './externas.ts';
 import { MAX_PARALELO, MAX_PASOS, MAX_RECHAZOS, recortar } from './flujo.ts';
@@ -16,7 +16,7 @@ import { cada, MAX_VUELTAS, MIN_INTERVALO, proximaVuelta, ritmoTxt } from './loo
 import { estadoTxt } from './tablero.ts';
 import { agente, equipoDe, hijos, jefeDe, linaje, loopDe, pasoDe, proy, tarea, tk } from './tareas.ts';
 import type { Revisor } from './revisores.ts';
-import type { Consulta, Escalacion, Flujo, Loop, PasoFlujo, Proyecto, SesionNav, Tarea } from './tipos.ts';
+import type { Consulta, Escalacion, Flujo, IdEntorno, Loop, PasoFlujo, Proyecto, Rol, SesionNav, Tarea } from './tipos.ts';
 
 /** Los programas con los que un agente podría abrir algo en la pantalla, que no tiene que usar. */
 const abridor = () => (enLinux() ? '"xdg-open"' : '"start"');
@@ -105,6 +105,30 @@ function flujoOrq(t: Tarea) {
     })
   };
 }
+/** Los roles para el Orquestador, con de dónde salen y dónde valen. Los de un proyecto o los plugins que activa solo él, únicamente ahí. */
+function rolesOrq() {
+  const L = ['general: Claude Code estándar'],
+    E = [...new Set<IdEntorno>(['windows', ...(S.config.entorno ? [S.config.entorno] : []), ...S.proyectos.map(entProy)])];
+  const linea = (r: Rol, donde: string[]) => {
+    const de = r.fuente === 'plugin' ? `plugin ${r.plugin}` : r.fuente === 'usuario' ? 'agente de la persona' : 'agente del proyecto';
+    L.push(`${r.n} (${[de, ...donde].join('; ')}): ${r.d.replace(/\s+/g, ' ').slice(0, 160)}`);
+  };
+  for (const e of E) {
+    const dondeEnt = e === 'windows' ? [] : [`solo en ${nomEnt(e)}`],
+      deTodos = rolesDe(e).filter(r => r.fuente !== 'proyecto');
+    // Una vez por proyecto: cada rolesDe filtra y combina todos los roles.
+    const P = S.proyectos.filter(p => entProy(p) === e).map(p => ({ p, R: rolesDe(e, p.id) })),
+      nombres = new Map(P.map(({ p, R }) => [p.id, new Set(R.map(r => r.n))])),
+      comunes = new Set(deTodos.map(r => r.n + '\0' + r.archivo));
+    // Un plugin que la persona activa puede estar apagado en un proyecto.
+    for (const r of deTodos) {
+      const no = P.filter(({ p }) => !nombres.get(p.id)!.has(r.n)).map(({ p }) => p.nombre);
+      linea(r, [...dondeEnt, ...(no.length ? [`no en el proyecto ${no.join(', ')}`] : [])]);
+    }
+    for (const { p, R } of P) for (const r of R) if (!comunes.has(r.n + '\0' + r.archivo)) linea(r, [`solo en el proyecto ${p.nombre}`]);
+  }
+  return L;
+}
 export function snapshot() {
   const aca = distroEn(entGeneral());
   const ts = S.tareas
@@ -146,7 +170,7 @@ export function snapshot() {
       })),
       entornos: distros.length ? ['windows', ...distros.map(d => 'wsl:' + d)] : undefined,
       uso_plan: { cinco_horas: S.uso?.h5, siete_dias: S.uso?.d7, freno: ['solo prioridad alta', 'sin prioridad baja', 'ninguno'][topePrio()] },
-      roles: ['general: Claude Code estándar', ...roles.map(r => `${r.n}${r.ent === 'windows' ? '' : ` (solo en ${nomEnt(r.ent)})`}: ${r.d.slice(0, 160)}`)],
+      roles: rolesOrq(),
       tareas: ts,
       consultas_abiertas: S.esc
         .filter(x => x.estado === 'abierta')
@@ -284,7 +308,7 @@ ${
 {"sumar": [{"nombre": "opcional: apodo corto para referirte a él (HiveAgents le asigna un nombre Agent-XXX)", "rol": "rol libre, ej. revisor", "titulo": "su parte", "detalle": "instrucciones completas: qué hacer, qué archivos tocar y cuáles no", "modelo": "opcional: sonnet, opus o haiku"}], "mensajes": [{"a": "nombre", "texto": "..."}], "cerrar": ["nombre"]}
 \`\`\`
 Si el rol coincide con un agente instalado se usa ese agente: ${
-        rolesDe(ent)
+        rolesDe(ent, t.proyectoId)
           .map(r => r.n)
           .join(', ') || 'ninguno'
       }. Todos comparten tu carpeta de trabajo: repartí por archivos o módulos para que no se pisen. Sumá gente solo si ahorra tiempo de verdad; lo chico hacelo vos. Cuando alguien de tu equipo termina o pregunta, te llega como mensaje. Cada consulta trae un id: respondela con
