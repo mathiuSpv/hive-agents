@@ -310,9 +310,9 @@ test('un permiso aprobado que no se usó no queda esperando en una tarea hecha',
   const mensajeViejo = 'La persona aprobó estas acciones para este turno:\nBash: npm publish\nEjecutalas ahora y seguí con la tarea.\n\notra cosa';
   const t = tarea({ estado: 'hecha', sesion: 's', permisosTurno: ['Bash(npm publish)'], mensaje: mensajeViejo });
   retomarTareas();
-  await plan([iniciar(t)]);
+  assert.deepEqual(await plan([mensaje(t, 'seguí')]), ['ok']);
   assert.equal(permitido(t), false);
-  assert.match(procDe(t).entrada, /ya no vale[\s\S]*otra cosa/);
+  assert.match(procDe(t).entrada, /ya no vale[\s\S]*otra cosa[\s\S]*seguí/);
   assert.doesNotMatch(procDe(t).entrada, /npm publish/);
 });
 test('si el agente siguió trabajando después del bloqueo, el permiso lo avisa y el agente no lo repite', async () => {
