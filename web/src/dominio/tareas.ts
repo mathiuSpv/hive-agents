@@ -116,6 +116,17 @@ export function cancelarPermisos(t: Tarea) {
   if (t.loop) delete t.loop.deVuelta;
   if (t.bandeja) t.bandeja = sinPermisos(t.bandeja);
 }
+const EJECUTAR = 'ejecutalas ahora y seguí con la tarea.';
+/** El mensaje que le anuncia al agente lo que se aprobó. siguio: después del bloqueo hizo otras cosas. */
+export const anuncioPermisos = (quien: string, alcance: string, lista: string, siguio = false) =>
+  `${quien} aprobó estas acciones para ${alcance}:\n${lista}\n${siguio ? 'Si después del bloqueo ya las resolviste por otra vía, no las repitas. Si no, ' + EJECUTAR : EJECUTAR.replace('e', 'E')}`;
+const ANUNCIO = /(?:La persona|El Orquestador) aprobó estas acciones para [^\n]*:\n[\s\S]*?\n[^\n]*ejecutalas ahora y seguí con la tarea\./gi;
+/** Lo aprobado que esperaba salir no va más. A diferencia de cancelarPermisos, el mensaje que lo anunciaba pasa a decir que ya no vale. */
+export function soltarPermisos(t: Tarea) {
+  cancelarPermisos(t);
+  if (t.mensaje)
+    t.mensaje = t.mensaje.replace(ANUNCIO, 'Un permiso que se te había aprobado no se llegó a usar y ya no vale. No busques otro camino para esas acciones: si todavía hacen falta, intentalas de nuevo y se vuelve a pedir el OK.');
+}
 /** Lo que se aprobó durante un turno que se cortó va en el que sigue: si no, el agente lo volvería a pedir. */
 export function sumarAprobados(t: Tarea) {
   const L = t.sesion ? (t.bandeja || []).filter(b => b.permisos) : [];
@@ -284,6 +295,8 @@ export function retomarTareas() {
       t.estado = 'interrumpida';
       t.error = 'HiveAgents se cerró antes de que contestara.';
     }
+    // Lo que se aprobó y no se usó no espera en una tarea cerrada: si la reabren, podría repetir algo ya hecho.
+    if (t.estado === 'hecha' && t.permisosTurno?.length) soltarPermisos(t);
     // Un loop no sigue solo al abrir, esté donde esté: lo reanuda la persona.
     if (!l) continue;
     if (l.estado === 'activo') pausar(t, 'Se cerró HiveAgents.');

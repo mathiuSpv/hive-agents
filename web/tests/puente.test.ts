@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import type { Evento } from '../src/base/eventos.ts';
 import { oir } from '../src/base/bus.ts';
 import { base, ponerEstado, S, vivos } from '../src/dominio/estado.ts';
 import type { Tarea } from '../src/dominio/tipos.ts';
-import { args, lanzarClaude, RES_GRACIA, SALIDA_GRACIA, sueltos, type FinClaude } from '../src/puente/claude.ts';
+import { args, fallaPorPermiso, lanzarClaude, RES_GRACIA, SALIDA_GRACIA, sueltos, type FinClaude } from '../src/puente/claude.ts';
 import { conectar, D } from '../src/puente/escritorio.ts';
 import { anotarLinea, escribirEstado, leerEstado, volcarRegistros } from '../src/puente/persistencia.ts';
 import { cargarLog, guardar, marca } from '../src/servicios/guardado.ts';
-import { escritorioFalso } from './escritorio-falso.ts';
+import { aprobados, escritorioFalso } from './escritorio-falso.ts';
 
 const EST = '~/.gestos/state.json';
 const tarea = (id: string) => ({ id, titulo: 't', detalle: '', proyectoId: 'p', rol: 'general', estado: 'nueva', creada: 1, act: 1 }) as Tarea;
@@ -131,6 +132,38 @@ test('args: orden de los argumentos en una sesión nueva y al retomar', () => {
   ]);
   assert.deepEqual(args({ ...o, nueva: false }), [...prefijo, '--resume', 's', '--model', 'opus', ...fin]);
   assert.ok(args({ ...o, nueva: true, modo: 'skip' }).includes('--dangerously-skip-permissions'));
+});
+
+const RAROS = [
+  `s=a1\ncase "$s" in a*) echo 'fin (a)';; esac`,
+  `f() { echo "$1"; }\ncat <<'EOF' > x.txt\nhola (x), "y" \\n $s ñandú\nEOF\nf 'a b' && echo $(echo c)`,
+  'echo a) Edit Bash, b',
+  'dir C:\\\\x\\y | sed "s/\\\\/\\//g" \\\n  && echo \x1e'
+];
+test('args: un comando aprobado va entero en --settings, sin tocar --allowedTools ni los bloqueos', () => {
+  const a = args({ sesion: 's', nueva: false, permisos: ['Bash(git status *)'], exactos: [...RAROS.map(c => `Bash(${c})`), 'PowerShell(ls (x))', 'WebFetch'], denegar: ['Bash(*git push*)'] });
+  assert.deepEqual(a.slice(a.indexOf('--allowedTools') + 1, a.indexOf('--settings')), ['Bash(git status *)', 'WebFetch']);
+  assert.deepEqual(aprobados(a), [...RAROS.map(c => `Bash(${c})`), 'PowerShell(ls (x))']);
+  assert.equal(a[a.indexOf('--disallowedTools') + 1], 'Bash(*git push*)');
+  assert.equal(args({ sesion: 's', nueva: false, permisos: ['A'] }).includes('--settings'), false);
+});
+test('el hook de un comando aprobado acepta ese comando y ningún otro', { skip: spawnSync('sh', ['-c', 'exit 0']).status !== 0 && 'no hay sh' }, () => {
+  const responde = (aprobado: string, pedido: string) => {
+    const a = args({ sesion: 's', nueva: false, exactos: [`Bash(${aprobado})`] }),
+      h = JSON.parse(a[a.indexOf('--settings') + 1]!).hooks.PermissionRequest[0].hooks[0].command as string;
+    const r = spawnSync('sh', ['-c', h], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { description: 'x', command: pedido, timeout: 5 } }), encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim() ? JSON.parse(r.stdout).hookSpecificOutput.decision.behavior : '';
+  };
+  for (const c of RAROS) {
+    assert.equal(responde(c, c), 'allow', c);
+    for (const otro of [c + ' ', c + '\nrm x', 'rm x; ' + c, c.slice(0, -1), `echo '"command":${JSON.stringify(c)}'`]) assert.equal(responde(c, otro), '', otro);
+  }
+  assert.equal(responde('touch x*.txt', 'touch x1.txt'), '', 'un * no es un comodín');
+});
+test('fallaPorPermiso distingue un arranque que falló por los permisos', () => {
+  for (const s of ['"Bash(x…" was read as a value of --allowedTools, not as a prompt', 'fork/exec claude.exe: The filename or extension is too long.', 'El nombre del archivo o la extensión es demasiado largo.', 'argument list too long']) assert.equal(fallaPorPermiso(s), true, s);
+  for (const s of ['El proceso terminó con código 1.', 'API Error: prompt is too long', 'No conversation found with session ID: s']) assert.equal(fallaPorPermiso(s), false, s);
 });
 
 const lanzar = () => {

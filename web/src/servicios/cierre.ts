@@ -6,6 +6,7 @@ import { RAMA_BASE } from '../dominio/constantes.ts';
 import { lugarDe } from '../dominio/entornos.ts';
 import { docIdx } from '../dominio/indice.ts';
 import { loopVivo, terminar } from '../dominio/loop.ts';
+import { soltarPermisos } from '../dominio/tareas.ts';
 import type { Tarea } from '../dominio/tipos.ts';
 import { D } from '../puente/escritorio.ts';
 import { contarPr, esRepo, git, gitOk } from '../puente/git.ts';
@@ -130,6 +131,7 @@ export function marcarHecha(t: Tarea) {
   if (loopVivo(t)) cerrarEquipo(t);
   cerrarFlujo(t, 'La marcaron hecha.');
   terminar(t, 'La marcaron hecha.');
+  if (t.permisosTurno?.length) soltarPermisos(t);
   t.estado = 'hecha';
   t.act = Date.now();
   t.cierre = false;

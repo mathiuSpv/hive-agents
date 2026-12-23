@@ -4,6 +4,7 @@ import { beforeEach, test } from 'node:test';
 import type { Recibida } from '../src/dominio/acciones.ts';
 import { detectados } from '../src/dominio/entornos.ts';
 import { base, ponerEstado, ponerHome, procs, S } from '../src/dominio/estado.ts';
+import { avisoSiguio } from '../src/dominio/escalaciones.ts';
 import { snapshot } from '../src/dominio/prompts.ts';
 import type { Escalacion, Estado, Tarea } from '../src/dominio/tipos.ts';
 import { encolar, entregar, retomarTareas } from '../src/dominio/tareas.ts';
@@ -287,6 +288,53 @@ test('un permiso aprobado sigue valiendo si el proceso se corta antes de abrir l
     await plan([iniciar(t)]);
     assert.notEqual(procDe(t), p);
     assert.equal(procDe(t).args.join(' ').includes('npm run raro'), corte === 'cae', corte);
+  }
+});
+test('si claude no arranca por el permiso, lo dice, lo saca y se puede retomar sin él', async () => {
+  const t = tarea({ estado: 'esperando', sesion: 's' });
+  await plan([permisoDe(t)]);
+  const p = procDe(t);
+  assert.equal(permitido(t), true);
+  p.ev('stderr', '"Bash(npm publish…" was read as a value of --allowedTools, not as a prompt');
+  p.ev('close', 1);
+  await asentar();
+  assert.deepEqual([t.estado, t.permisosTurno], ['interrumpida', []]);
+  assert.match(t.error!, /no arrancó por el permiso aprobado[\s\S]*sin ese permiso/);
+  await plan([iniciar(t)]);
+  assert.notEqual(procDe(t), p);
+  assert.equal(permitido(t), false);
+  assert.match(procDe(t).entrada, /^Un permiso que se te había aprobado no se llegó a usar y ya no vale/);
+  assert.doesNotMatch(procDe(t).entrada, /npm publish|jecutalas/);
+});
+test('un permiso aprobado que no se usó no queda esperando en una tarea hecha', async () => {
+  const mensajeViejo = 'La persona aprobó estas acciones para este turno:\nBash: npm publish\nEjecutalas ahora y seguí con la tarea.\n\notra cosa';
+  const t = tarea({ estado: 'hecha', sesion: 's', permisosTurno: ['Bash(npm publish)'], mensaje: mensajeViejo });
+  retomarTareas();
+  await plan([iniciar(t)]);
+  assert.equal(permitido(t), false);
+  assert.match(procDe(t).entrada, /ya no vale[\s\S]*otra cosa/);
+  assert.doesNotMatch(procDe(t).entrada, /npm publish/);
+});
+test('si el agente siguió trabajando después del bloqueo, el permiso lo avisa y el agente no lo repite', async () => {
+  for (const siguio of [false, true]) {
+    const t = tarea({ estado: 'encola', sesion: 's-' + siguio });
+    planificar();
+    await asentar();
+    const p = procDe(t),
+      usa = (id: string, name: string, command: string) => linea(p, { type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input: { command } }] } }),
+      niega = (id: string) => linea(p, { type: 'system', subtype: 'permission_denied', tool_use_id: id, tool_name: 'Bash' });
+    usa('a', 'Bash', 'npm publish');
+    niega('a');
+    usa('b', 'Read', '');
+    usa('c', 'Bash', 'npm publish --otra');
+    niega('c');
+    if (siguio) usa('d', 'Bash', 'npm run publicar');
+    await termina(p);
+    const x = S.esc.find(e => e.tareaId === t.id)!;
+    assert.equal(x.tipo === 'permiso' && x.siguio, siguio ? 1 : undefined);
+    assert.equal(avisoSiguio(x) !== '', siguio);
+    await plan([{ tipo: 'permiso', consulta: x.id, aprobar: true } as Recibida]);
+    assert.match(procDe(t).entrada, siguio ? /ya las resolviste por otra vía, no las repitas\. Si no, ejecutalas ahora/ : /\nEjecutalas ahora y seguí con la tarea/);
   }
 });
 test('una tarea sin arrancar que quedó esperando recibe el mensaje y se puede iniciar', async () => {

@@ -233,6 +233,8 @@ export interface Permiso extends EscalacionBase {
   tipo: 'permiso';
   items: Item[];
   texto: string;
+  /** Cuántas acciones hizo el agente después del bloqueo, sin contar lecturas: pudo resolverlo por otra vía. */
+  siguio?: number;
 }
 export interface Consulta extends EscalacionBase {
   tipo: 'consulta';

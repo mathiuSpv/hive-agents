@@ -8,13 +8,13 @@ import { VIG } from '../dominio/constantes.ts';
 import { escDeJefe, motivoCritica } from '../dominio/escalaciones.ts';
 import { entDe, lugarDe } from '../dominio/entornos.ts';
 import { S, permBase, procs } from '../dominio/estado.ts';
-import { descItem, entradas, resTool } from '../dominio/eventos.ts';
+import { cat, descItem, entradas, resTool } from '../dominio/eventos.ts';
 import { usaComite } from '../dominio/limites.ts';
 import { abrirTurno, aPrevia, cancelar, enVuelta, loopVivo, pausar, recibido } from '../dominio/loop.ts';
 import { SIG_EMP, notaEquipo, notaIntegrar, notaLoop, notaPaso, notaSes, notaVuelta, promptTarea, sisEmp } from '../dominio/prompts.ts';
 import { publica, reglasPublicar } from '../dominio/publicar.ts';
-import { aBandeja, agente, cancelarPermisos, descendientes, devolver, equipoDe, crearHijo, entregar, equipoActual, hijos, jefeActivo, jefeDe, linaje, loopDe, pasoDe, porNombre, proy, tarea } from '../dominio/tareas.ts';
-import { args, esNativa, liberarSesion, SESION_GRACIA } from '../puente/claude.ts';
+import { aBandeja, agente, cancelarPermisos, descendientes, devolver, equipoDe, crearHijo, entregar, equipoActual, hijos, jefeActivo, jefeDe, linaje, loopDe, pasoDe, porNombre, proy, soltarPermisos, tarea } from '../dominio/tareas.ts';
+import { args, esNativa, fallaPorPermiso, liberarSesion, SESION_GRACIA } from '../puente/claude.ts';
 import { agenteDe, avisarFaltantes, finDeSesion, resolverDudoso } from './entornos.ts';
 import type { Evento } from '../base/eventos.ts';
 import type { Consulta, Contexto, Item, Permiso, Proyecto, Tarea } from '../dominio/tipos.ts';
@@ -38,6 +38,10 @@ import { crearWt, nombreWt } from './worktree.ts';
 /** Lo que se va juntando mientras un agente trabaja. */
 interface Turno extends Contexto {
   den: Item[];
+  /** Claude llegó a arrancar. */
+  init?: boolean;
+  /** Lo que hizo después del primer bloqueo, sin contar lecturas ni lo que también se bloqueó. */
+  siguio: Set<string>;
   final: string | null;
   err?: boolean;
   t0: number;
@@ -162,7 +166,7 @@ export async function iniciar(t: Tarea) {
   feed(t, 'on', nueva ? 'Empezó a trabajar.' : mensaje ? 'Retomó con tu mensaje.' : 'Retomó la tarea.');
   const delTurno = t.permisosTurno || [],
     deLoop = l ? abrirTurno(l, delTurno) : loopDe(t)?.permisos || [];
-  const permisos = [...new Set([...permBase(), ...delTurno, ...deLoop])];
+  const exactos = [...new Set([...delTurno, ...deLoop])];
   t.permisosTurno = [];
   delete t.novedades;
   t.mensaje = null;
@@ -171,7 +175,7 @@ export async function iniciar(t: Tarea) {
   t.estado = 'curso';
   t.error = null;
   t.act = Date.now();
-  const ctx: Turno = { tools: {}, by: {}, den: [], final: null, t0: Date.now(), ult: Date.now(), sigs: [] };
+  const ctx: Turno = { tools: {}, by: {}, den: [], siguio: new Set(), final: null, t0: Date.now(), ult: Date.now(), sigs: [] };
   turnos.set(t.id, ctx);
   try {
     procs.set(
@@ -186,7 +190,8 @@ export async function iniciar(t: Tarea) {
           sistema: sisEmp(t),
           nombre: `${t.nombre ? t.nombre + ': ' : ''}${t.ticket ? '#' + t.ticket + ' ' : ''}${t.titulo}`.slice(0, 60),
           modo: S.config.modo,
-          permisos,
+          permisos: permBase(),
+          exactos,
           denegar: [...(paso && !paso.escribe ? EDITAN : []), ...(sinPublicar(t) ? reglasPublicar(ent) : [])],
           mcp,
           dirs
@@ -212,8 +217,10 @@ function evEmp(t: Tarea, o: Evento, ctx: Turno) {
       if (b.type === 'tool_use') {
         ctx.sigs.push(resTool(b));
         if (ctx.sigs.length > 30) ctx.sigs.shift();
+        if (ctx.den.length && b.id && !['read', 'search'].includes(cat(b.name))) ctx.siguio.add(b.id);
       }
   if (o.type === 'system' && o.subtype === 'init') {
+    ctx.init = true;
     if (o.model) t.modeloReal = o.model;
   }
   // init no alcanza: claude lo manda antes de guardar el mensaje en la sesión, y si se corta ahí lo pierde.
@@ -238,6 +245,7 @@ function evEmp(t: Tarea, o: Evento, ctx: Turno) {
     m.tokIn = (m.tokIn || 0) + (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
   }
   if (o.type === 'system' && o.subtype === 'permission_denied') {
+    ctx.siguio.delete(o.tool_use_id!);
     const b = ctx.tools[o.tool_use_id!];
     const it: Item = { tool: o.tool_name!, input: b?.input || {} };
     // Estas no se pueden aprobar: preguntarlas no serviría. El agente ya recibió que están bloqueadas.
@@ -319,11 +327,16 @@ function finEmp(t: Tarea, ctx: Turno, r: FinClaude) {
     pausar(t, 'La detuviste.');
   } else if (ctx.den.length) {
     t.estado = 'esperando';
-    nuevaEsc<Permiso>(t, { tipo: 'permiso', nivel: 'vos', items: ctx.den, texto: ctx.final || '' });
+    nuevaEsc<Permiso>(t, { tipo: 'permiso', nivel: 'vos', items: ctx.den, texto: ctx.final || '', ...(ctx.siguio.size && { siguio: ctx.siguio.size }) });
     feed(t, 'al', 'Pide permiso para: ' + ctx.den.map(descItem).join('; '));
   } else if (ctx.final == null || ctx.err) {
     t.estado = 'interrumpida';
     t.error = errorDe(ctx, r);
+    // Con el permiso guardado, cada reintento se cortaría igual.
+    if (!ctx.init && t.permisosTurno?.length && fallaPorPermiso(t.error)) {
+      soltarPermisos(t);
+      t.error = 'Claude Code no arrancó por el permiso aprobado, así que lo saqué. Podés retomar la tarea sin ese permiso: si lo necesita, lo vuelve a pedir. Detalle: ' + t.error;
+    }
     feed(t, 'al', 'Se cortó: ' + t.error);
     const j = jefeDe(t);
     if (paso) fallarPaso(t, t.error);

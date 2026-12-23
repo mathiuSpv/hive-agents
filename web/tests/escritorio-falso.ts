@@ -10,6 +10,16 @@ export interface ProcFalso {
   /** Dispara un evento del proceso: 'stdout', 'stderr', 'close' o 'error'. */
   ev(t: string, d: unknown): void;
 }
+/** Los comandos aprobados que se le pasaron a claude, como Bash(<comando>). Van en un hook, dentro de --settings. */
+export function aprobados(args: string[]): string[] {
+  const i = args.indexOf('--settings');
+  if (i < 0) return [];
+  const L = JSON.parse(args[i + 1]!).hooks.PermissionRequest as { matcher: string; hooks: { command: string }[] }[];
+  return L.map(h => {
+    const m = /^case "\$\(tr '\\134' '\\036'\)" in \*'"command":([\s\S]*)'\*\) echo /.exec(h.hooks[0]!.command)!;
+    return `${h.matcher}(${JSON.parse(m[1]!.replaceAll("'\\''", "'").replaceAll('\x1e', '\\'))})`;
+  });
+}
 export function escritorioFalso(archivos: Record<string, string> = {}, sistema: 'windows' | 'linux' = 'windows') {
   const F: Record<string, string> = { ...archivos };
   const llamadas: string[] = [];

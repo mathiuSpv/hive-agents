@@ -22,7 +22,7 @@ import { guardarPendiente } from '../src/servicios/guardado.ts';
 import { ahoraLoop, cortarLoop, pausarLoop, quitarPermisoLoop, reanudarLoop } from '../src/servicios/loops.ts';
 import { orq, pedirAlOrquestador, resolverOk } from '../src/servicios/orquestador.ts';
 import { planificar } from '../src/servicios/planificador.ts';
-import { escritorioFalso, type ProcFalso } from './escritorio-falso.ts';
+import { aprobados, escritorioFalso, type ProcFalso } from './escritorio-falso.ts';
 
 const MIN = 60e3,
   T0 = new Date('2026-12-16T14:00:00Z').getTime();
@@ -60,7 +60,7 @@ const abierta = (t: Tarea) => S.esc.find(x => x.tareaId === t.id && x.estado ===
 const pasan = (ms: number) => mock.timers.setTime(Date.now() + ms);
 const estadoLoop = (t: Tarea) => [t.estado, t.loop!.estado, t.loop!.vuelta, t.loop!.hist.length];
 const sesionDe = (p: ProcFalso) => p.args[p.args.findIndex(a => a === '--session-id' || a === '--resume') + 1];
-const permite = (p: ProcFalso, regla: string) => p.args.slice(p.args.indexOf('--allowedTools'), p.args.indexOf('--disallowedTools')).includes(regla);
+const permite = (p: ProcFalso, regla: string) => aprobados(p.args).includes(regla);
 
 beforeEach(async () => {
   mock.timers.reset();

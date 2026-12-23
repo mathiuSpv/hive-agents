@@ -21,7 +21,7 @@ import { guardarPendiente } from '../src/servicios/guardado.ts';
 import { orq, pedirAlOrquestador, resolverOk } from '../src/servicios/orquestador.ts';
 import { planificar } from '../src/servicios/planificador.ts';
 import { loginListo } from '../src/servicios/sesiones.ts';
-import { escritorioFalso, type ProcFalso } from './escritorio-falso.ts';
+import { aprobados, escritorioFalso, type ProcFalso } from './escritorio-falso.ts';
 
 const T0 = new Date('2026-12-17T14:00:00Z').getTime();
 let d: ReturnType<typeof escritorioFalso>;
@@ -482,10 +482,10 @@ test('un permiso vale para el turno de ese paso y para ningún otro', async () =
   await asentar();
   planificar();
   await asentar();
-  assert.ok(opciones(ult(), '--allowedTools').includes('Bash(npm run raro)'));
+  assert.ok(aprobados(ult().args).includes('Bash(npm run raro)'));
   assert.match(ult().entrada, /aprobó estas acciones para este turno/);
   await termina('A');
-  assert.equal(opciones(ult(), '--allowedTools').includes('Bash(npm run raro)'), false);
+  assert.equal(aprobados(ult().args).includes('Bash(npm run raro)'), false);
   assert.match(ult().entrada, /^Tarea: Paso b/);
 });
 test('un permiso aprobado que no se llegó a usar no pasa a la sesión nueva al rehacer el paso', async () => {
@@ -500,7 +500,7 @@ test('un permiso aprobado que no se llegó a usar no pasa a la sesión nueva al 
   assert.equal(rehacerDesde(t, 'a'), '');
   await asentar();
   assert.match(ult().entrada, /^Tarea: Paso a/);
-  assert.equal(opciones(ult(), '--allowedTools').includes('Bash(npm run raro)'), false);
+  assert.equal(aprobados(ult().args).includes('Bash(npm run raro)'), false);
 });
 test('push, PR y publicar se bloquean en los pasos, también sin permisos, y no se preguntan', async () => {
   S.config.modo = 'skip';

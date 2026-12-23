@@ -2,7 +2,7 @@
 import { md } from '../base/markdown.ts';
 import { esc } from '../base/texto.ts';
 import { hora } from '../base/tiempo.ts';
-import { nomNivel } from '../dominio/escalaciones.ts';
+import { avisoSiguio, nomNivel } from '../dominio/escalaciones.ts';
 import { descItem } from '../dominio/eventos.ts';
 import type { Escalacion, PedidoOk } from '../dominio/tipos.ts';
 import { sirveParaTodas } from '../servicios/consultas.ts';
@@ -76,7 +76,7 @@ export function tarjetaEsc(x: Escalacion, cabecera?: string) {
   const id = esc(x.id),
     enChat = !cabecera;
   if (x.tipo === 'permiso')
-    return `<article class="ec">${cabecera || ''}<p class="eq">Pide permiso para:</p>${pedidoEsc(x)}${x.texto && !enChat ? `<details><summary>Lo que dijo el empleado</summary>${cuerpoMd(x.texto)}</details>` : ''}${enChat ? '' : `<input id="m-${id}" placeholder="Motivo, si rechazás">`}<div class="bt">${ib('aprobar', x.id, 'Aprobar y seguir', '✓', 'pri')}${sirveParaTodas(x) ? boton({ a: 'aprobarTodas', id: x.id, tip: 'No lo vuelve a pedir en este loop. Vale solo para este comando, tal cual, y lo podés quitar desde el detalle' }, '✓ Para todas las vueltas') : ''}${ib('rechazar', x.id, 'Rechazar', '✕')}</div>${enChat ? '<p class="hint">También está en 🔔. Si le escribís abajo, no lo aprueba: le llega tu mensaje y la tarea sigue.</p>' : ''}</article>`;
+    return `<article class="ec">${cabecera || ''}<p class="eq">Pide permiso para:</p>${pedidoEsc(x)}${x.siguio ? `<p class="hint">⚠️ ${esc(avisoSiguio(x))}</p>` : ''}${x.texto && !enChat ? `<details><summary>Lo que dijo el empleado</summary>${cuerpoMd(x.texto)}</details>` : ''}${enChat ? '' : `<input id="m-${id}" placeholder="Motivo, si rechazás">`}<div class="bt">${ib('aprobar', x.id, 'Aprobar y seguir', '✓', 'pri')}${sirveParaTodas(x) ? boton({ a: 'aprobarTodas', id: x.id, tip: 'No lo vuelve a pedir en este loop. Vale solo para este comando, tal cual, y lo podés quitar desde el detalle' }, '✓ Para todas las vueltas') : ''}${ib('rechazar', x.id, 'Rechazar', '✕')}</div>${enChat ? '<p class="hint">También está en 🔔. Si le escribís abajo, no lo aprueba: le llega tu mensaje y la tarea sigue.</p>' : ''}</article>`;
   return `<article class="ec">${cabecera || ''}${pedidoEsc(x)}${(x.trail || []).map(r => `<p class="tr"><b>${esc(nomNivel(r.nivel, r.quien))}:</b> ${esc(r.motivo || 'no pudo decidir')}</p>`).join('')}${x.opciones?.length ? `<div class="op">${x.opciones.map((o, i) => boton({ a: 'opcion', id: x.id, attrs: `data-i="${i}"` }, esc(o))).join('')}</div>` : ''}${enChat ? '<p class="hint">Respondé abajo: tu mensaje cierra la consulta y la tarea sigue. Las opciones lo completan.</p>' : `<textarea id="r-${id}" rows="3" placeholder="Tu respuesta"></textarea>${fila([ib('responder', x.id, 'Responder', '➤', 'pri')])}`}</article>`;
 }
 

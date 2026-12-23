@@ -5,7 +5,7 @@ import { fecha, rel } from '../base/tiempo.ts';
 import { CATS } from './constantes.ts';
 import { decis } from './decisiones.ts';
 import { efisOrq } from './efimeras.ts';
-import { critCats } from './escalaciones.ts';
+import { avisoSiguio, critCats } from './escalaciones.ts';
 import { detectados, distroEn, distros, entDe, entGeneral, entProy, nomEnt, notaEntorno, rutaPara } from './entornos.ts';
 import { S, home, procs, rolesDe } from './estado.ts';
 import { descItem } from './eventos.ts';
@@ -179,7 +179,8 @@ export function snapshot() {
           tarea: x.tareaId,
           tipo: x.tipo,
           esta_con: x.nivel,
-          pregunta: x.tipo === 'permiso' ? x.items.map(descItem).join('; ') : x.pregunta
+          pregunta: x.tipo === 'permiso' ? x.items.map(descItem).join('; ') : x.pregunta,
+          aviso: avisoSiguio(x) || undefined
         })),
       carpeta_personal: aca ? detectados.get(entGeneral())?.home || '~' : home,
       trabajando_ahora: procs.size,
@@ -415,6 +416,7 @@ export function promptRevision(X: Escalacion[], R: Tarea[]) {
         x.tipo +
         ': ' +
         (x.tipo === 'permiso' ? x.items.map(descItem).join('; ') : x.pregunta) +
+        (avisoSiguio(x) && NL + '  Aviso: ' + avisoSiguio(x)) +
         (x.tipo === 'consulta' && x.contexto ? NL + '  Contexto: ' + String(x.contexto).slice(0, 800) : '') +
         (x.tipo === 'consulta' && x.opciones?.length ? NL + '  Opciones: ' + x.opciones.join(' | ') : '')
       );

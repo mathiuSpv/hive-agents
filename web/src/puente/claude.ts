@@ -16,6 +16,8 @@ interface OpcionesClaude {
   modo?: string;
   tools?: string;
   permisos?: string[];
+  /** Lo que se aprobó para este turno, como lo arma regla(): vale solo para ese comando, letra por letra. */
+  exactos?: string[];
   /** Además de las herramientas nativas, que no van nunca. */
   denegar?: string[] | null;
   mcp?: string | null;
@@ -57,6 +59,26 @@ export const esNativa = (tool: string, input?: { [k: string]: unknown }) => NATI
 
 const PREFIJO = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-prompts', 'none'];
 
+const EXACTA = /^(Bash|PowerShell)\(([\s\S]+)\)$/;
+const APROBAR = JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } } });
+const comillas = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
+/**
+ * Los comandos aprobados van en un hook que contesta el pedido de permiso, no en --allowedTools: ahí un ")" suelto (el de un case) no deja arrancar
+ * a claude, un * dejaría pasar otros comandos y hay comandos que ninguna regla habilita. El hook compara el comando como viene en el JSON: adentro
+ * de un texto las comillas van escapadas, así que "command":"..." solo puede ser el comando entero. Las barras
+ * invertidas se cambian de los dos lados por un carácter que un JSON nunca trae suelto: el sh de Git en Windows junta dos seguidas en una.
+ * Lo de --disallowedTools le sigue ganando.
+ */
+function ajustesExactos(reglas: string[]) {
+  const PermissionRequest = reglas.map(r => {
+    const [, matcher, comando] = EXACTA.exec(r)!;
+    return { matcher, hooks: [{ type: 'command', command: `case "$(tr '\\134' '\\036')" in *${comillas('"command":' + JSON.stringify(comando).replaceAll('\\', '\x1e'))}*) echo '${APROBAR}';; esac` }] };
+  });
+  return JSON.stringify({ hooks: { PermissionRequest } });
+}
+/** Si claude no llegó a arrancar por cómo se le pasaron los permisos: no los entendió, o no entran en la línea de comandos. */
+export const fallaPorPermiso = (err: string) => /--allowed-?tools|--settings|argument list too long|(filename|extension|command line) is too long|demasiado larg/i.test(err);
+
 export function args(o: OpcionesClaude) {
   const a = [...PREFIJO];
   a.push(...(o.nueva ? ['--session-id', o.sesion] : ['--resume', o.sesion]));
@@ -67,7 +89,11 @@ export function args(o: OpcionesClaude) {
   if (o.modo === 'skip') a.push('--dangerously-skip-permissions');
   else if (o.modo) a.push('--permission-mode', o.modo);
   if (o.tools) a.push('--tools', o.tools);
-  if (o.permisos?.length) a.push('--allowedTools', ...o.permisos);
+  const exactos = o.exactos || [],
+    comandos = exactos.filter(r => EXACTA.test(r)),
+    permisos = [...new Set([...(o.permisos || []), ...exactos.filter(r => !EXACTA.test(r))])];
+  if (permisos.length) a.push('--allowedTools', ...permisos);
+  if (comandos.length) a.push('--settings', ajustesExactos(comandos));
   a.push('--disallowedTools', ...(o.denegar || []), ...SIN_NATIVAS);
   if (o.mcp) a.push('--strict-mcp-config', '--mcp-config', o.mcp);
   if (o.dirs?.length) a.push('--add-dir', ...o.dirs);

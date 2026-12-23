@@ -32,6 +32,11 @@ export function escDeJefe(t: Tarea, id: unknown) {
     (x): x is Consulta => x.tipo === 'consulta' && x.estado === 'abierta' && x.nivel === 'jefe' && x.con === t.id && x.id.startsWith(i)
   );
 }
+/** Aviso para quien decide: el pedido puede haber quedado viejo. '' si el agente no hizo nada después del bloqueo. */
+export const avisoSiguio = (x: Escalacion) =>
+  x.tipo === 'permiso' && x.siguio
+    ? `Después del bloqueo el agente siguió trabajando (${x.siguio} ${x.siguio === 1 ? 'acción' : 'acciones'}): puede haberlo resuelto por otra vía. Fijate qué dijo antes de aprobar, para no repetirlo.`
+    : '';
 export function chatEsc(x: Escalacion) {
   const t = tarea(x.tareaId);
   if (!t) return;
@@ -46,6 +51,7 @@ export function chatEsc(x: Escalacion) {
         t.titulo +
         ') para:\n' +
         x.items.map(i => '- ' + descItem(i)).join('\n') +
+        (x.siguio ? '\n\n⚠️ ' + avisoSiguio(x) : '') +
         '\n\n¿Lo apruebo?'
       : (x.critica ? '⚠️ **Crítica** (' + x.critica + ') · ' : '') +
         '**' +

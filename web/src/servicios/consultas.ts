@@ -11,7 +11,7 @@ import { descItem, regla } from '../dominio/eventos.ts';
 import { panelMods, usaPanel } from '../dominio/limites.ts';
 import { basePanel } from '../dominio/prompts.ts';
 import { esComando, publica } from '../dominio/publicar.ts';
-import { aBandeja, agente, encolar, jefeActivo, jefeDe, loopDe, pasoDe, tarea } from '../dominio/tareas.ts';
+import { aBandeja, agente, anuncioPermisos, encolar, jefeActivo, jefeDe, loopDe, pasoDe, tarea } from '../dominio/tareas.ts';
 import { avisar } from './avisos.ts';
 import { guardar } from './guardado.ts';
 import { votar } from './lectura.ts';
@@ -221,7 +221,7 @@ export function permiso(x: Permiso | undefined, ok: boolean, motivo?: string, qu
   if (ok)
     encolar(
       t,
-      `${yo ? 'La persona' : 'El Orquestador'} aprobó estas acciones para ${todas ? 'todas las vueltas del loop' : t.loop && l ? 'esta vuelta' : 'este turno'}:\n${lista}\nEjecutalas ahora y seguí con la tarea.`,
+      anuncioPermisos(yo ? 'La persona' : 'El Orquestador', todas ? 'todas las vueltas del loop' : t.loop && l ? 'esta vuelta' : 'este turno', lista, !!x.siguio),
       x.items.map(regla)
     );
   else
