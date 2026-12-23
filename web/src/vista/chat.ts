@@ -1,0 +1,170 @@
+// Chat con el Orquestador.
+import { md } from '../base/markdown.ts';
+import { esc } from '../base/texto.ts';
+import { describir } from '../dominio/describir.ts';
+import { efimera } from '../dominio/efimeras.ts';
+import { escId } from '../dominio/escalaciones.ts';
+import { S } from '../dominio/estado.ts';
+import { agente, tarea } from '../dominio/tareas.ts';
+import type { Recibida } from '../dominio/acciones.ts';
+import type { Escalacion, Mensaje, PasoOrq, PedidoOk, Tarea } from '../dominio/tipos.ts';
+import { orq, pedirAlOrquestador } from '../servicios/orquestador.ts';
+import { alFinal, botonesArch, cuerpoMd, enCola, escucharCaja, globo, tarjetaOk, vacio, vivo } from './conversacion.ts';
+import { OQI } from './dibujos.ts';
+import { $, onDoc, revBaj } from './dom.ts';
+import { phSug } from './sugerencias.ts';
+import { boton, fila, ib } from './piezas.ts';
+import { ui } from './ui.ts';
+
+export function renderChat() {
+  const cm = $('#chm');
+  if (cm) cm.placeholder = phSug(S.orqSug, 'Pedí lo que necesites: proyectos, tareas, empleados (Ctrl+K · soltá archivos para adjuntar su ruta)');
+  const H = S.orqHist || [];
+  const ts = S.tareas.filter(t => t.estado !== 'hecha').sort((a, b) => (a.creada || 0) - (b.creada || 0));
+  const n = ts.filter(t => t.estado === 'curso').length;
+  const k = JSON.stringify([
+    H.length,
+    H.map(m => (m.estado || '') + (m.cola ? 'c' : '')).join(),
+    (S.logins || []).map(l => l.estado[0]).join(''),
+    (S.okOrq || []).map(o => o.estado[0] + o.t).join(),
+    (S.efimeras || []).map(e => e.id).join(),
+    orq.ocupado,
+    orq.vivo.length,
+    ui.verOrq,
+    [...ui.trazas].join(),
+    n
+  ]);
+  if (k === ui.chKey) return;
+  ui.chKey = k;
+  const l = $('#chl');
+  const abajo = alFinal(l);
+  l.innerHTML = (H.length ? H.map(om).join('') : vacio('Escribí abajo lo que necesitás: agregar un proyecto, crear y arrancar tareas, preguntar cómo va algo.')) + (orq.ocupado ? vivoOrq() : '');
+  cm.dataset.ph ||= cm.placeholder;
+  const nc = H.filter(m => m.cola).length;
+  cm.placeholder = orq.ocupado ? `El Orquestador está pensando: lo que mandes queda en cola${nc ? ' (' + nc + ')' : ''} · Esc lo corta` : cm.dataset.ph;
+  $('#chs').textContent = n ? (n === 1 ? '1 agente trabajando' : n + ' agentes trabajando') : '';
+  if (abajo || !H.length) l.scrollTop = l.scrollHeight;
+  revBaj();
+}
+function vivoOrq() {
+  const u = orq.vivo[orq.vivo.length - 1];
+  const ul = u ? (OQI[u.k] || '') + ' ' + String(u.s).replace(/\s+/g, ' ').slice(0, 180) : 'Arrancando…';
+  return vivo({
+    estado: 'Pensando',
+    ayuda: 'Esc corta',
+    clase: 'orq',
+    botones: orq.vivo.length ? boton({ a: 'oqVer', suelto: true, clase: 'rp on', tip: 'Ver qué hace', aria: true }, ui.verOrq ? '👁 ✕' : '👁 ' + orq.vivo.length) : '',
+    cuerpo: ui.verOrq ? traza(orq.vivo, true) : `<div class="ult">${esc(ul)}</div>`
+  });
+}
+function traza(L: PasoOrq[], abierta: boolean) {
+  return `<ol class="traza">${L.map(e => `<li class="${e.k}"><span>${OQI[e.k] || '·'}</span><div>${e.k === 'pen' || e.k === 'txt' ? md(abierta ? e.s : e.s.slice(0, 1200)) : esc(e.s)}</div></li>`).join('')}</ol>`;
+}
+/** A qué tareas se refiere un mensaje, con un botón para abrir la primera. */
+function reDe(m: Mensaje, xr?: Escalacion | null) {
+  if (m.efi) return efimera(m.efi) ? boton({ a: 'abrir', id: m.efi, suelto: true, clase: 're efi' }, '→ Ver tarjeta') : '';
+  const ids = [m.tareaId, xr?.tareaId, ...(m.tareas || [])];
+  for (const k of String(m.texto || '').matchAll(/\*\*(Agent-[A-Z0-9]{3})\b/g)) {
+    const t = S.tareas.find(u => u.nombre === k[1]);
+    if (t) ids.push(t.id);
+  }
+  const T = [...new Set(ids.filter(Boolean))].map(tarea).filter((t): t is Tarea => !!t);
+  const t = T[0];
+  if (!t) return '';
+  return `${boton({ a: 'abrir', id: t.id, suelto: true, clase: 're', tip: agente(t) + ' · ' + t.titulo }, `→ Re: ${esc(t.nombre || 'Agente')} ${esc(t.titulo)}`)}${
+    T.length > 1
+      ? `<small class="re2" title="${esc(
+          T.slice(1)
+            .map(u => u.nombre + ' · ' + u.titulo)
+            .join('\n')
+        )}">+${T.length - 1}</small>`
+      : ''
+  }`;
+}
+/** Un mensaje del chat. */
+export function om(m: Mensaje) {
+  if (m.rol === 'orq' && m.estado === 'ejecutada' && !String(m.texto || '').trim()) return '';
+  const xr = m.esc ? escId(m.esc) : null;
+  const resp = xr && xr.estado !== 'abierta';
+  if (m.rol === 'vos')
+    return globo({
+      de: 'vos',
+      clase: m.cola ? 'cola' : '',
+      cita: m.cita,
+      cuerpo: esc(m.auto ? m.texto.split('\n')[0] : m.texto),
+      pie: m.cola ? enCola('en cola ', boton({ a: 'sacarCola', id: m.id, suelto: true, clase: 'rp on', tip: 'Sacar de la cola', aria: true }, '✕')) : ''
+    });
+  const fallas = (m.resultados || []).map((r, j) => (r && r !== 'ok' ? describir(m.acciones![j] as Recibida) + ': ' + r : null)).filter(Boolean);
+  const acc =
+    m.estado === 'propuesta' && m.acciones?.length
+      ? `<ol class="plan">${m.acciones.map(a => `<li>${esc(describir(a as Recibida))}</li>`).join('')}</ol>${fila([boton({ a: 'oqEjecutar', id: m.id, clase: 'pri' }, 'Ejecutar'), boton({ a: 'oqDescartar', id: m.id }, 'Descartar')])}`
+      : fallas.length
+        ? `<p class="hint">No pude: ${esc(fallas.join(' · '))}</p>`
+        : '';
+  return globo({
+    de: 'agente',
+    quien: 'Orquestador',
+    t: m.t,
+    nota: resp ? '✓ respondido' : xr ? 'pendiente en 🔔' : '',
+    clase: 'orq' + (m.estado === 'error' ? ' err' : '') + (resp ? ' resp' : ''),
+    attrs: `data-mid="${esc(m.id)}"`,
+    botones:
+      reDe(m, xr) +
+      (m.traza?.length ? boton({ a: 'verTraza', id: m.id, suelto: true, clase: 'rp', tip: 'Pasos', aria: true }, ui.trazas.has(m.id) ? '🧭 ✕' : '🧭 ' + m.traza.length) : '') +
+      boton({ a: 'citar', id: m.id, suelto: true, clase: 'rp', tip: 'Responder a este mensaje (si seleccionás un texto, responde a esa parte)', aria: 'Responder' }, '↩'),
+    antes: ui.trazas.has(m.id) && m.traza?.length ? traza(m.traza, true) : '',
+    cuerpo: cuerpoMd(m.texto),
+    pie: `${(m.oks || []).map(tarjetaDe).join('')}${m.login ? botonesLogin(m.login) : ''}${m.archivos?.length ? botonesArch(m.archivos) : ''}${acc}`
+  });
+}
+const OK_TXT: Record<PedidoOk['estado'], string> = { abierta: '', aprobada: '✓ Aprobado', rechazada: '✕ Rechazado', descartada: 'Descartado', vencida: 'Venció sin tu OK' };
+function tarjetaDe(id: string) {
+  const o = (S.okOrq || []).find(x => x.id === id);
+  if (!o) return '';
+  if (o.estado !== 'abierta') return `<p class="hint">${OK_TXT[o.estado]}: ${esc(o.que)}</p>`;
+  const varios = (S.okOrq || []).filter(x => x.estado === 'abierta').length > 1;
+  return tarjetaOk(o, varios ? 'Hay más de un pedido: elegí con el botón.' : 'Usá los botones o contestá <b>ok</b> o <b>no</b> en el chat.');
+}
+function botonesLogin(id: string) {
+  const L = (S.logins || []).find(l => l.id === id);
+  if (!L) return '';
+  if (L.estado !== 'abierta')
+    return `<p class="hint">✅ Login listo${L.como ? ' (' + esc(L.como) + ')' : ''}${L.avisados?.length ? '. Les avisé a ' + esc(L.avisados.join(', ')) : ''}.</p>`;
+  return fila([boton({ a: 'loginListo', id, clase: 'pri', tip: 'Listo, ya inicié sesión', aria: true }, '✓ Listo'), ib('loginAbrir', id, 'Abrir de nuevo', '↗')]);
+}
+export function pintarCita() {
+  const q = $('#chq');
+  q.hidden = !ui.cita;
+  q.innerHTML = ui.cita
+    ? `<span>↩ <b>Orquestador</b>: «${esc(ui.cita.txt.length > 160 ? ui.cita.txt.slice(0, 160) + '…' : ui.cita.txt)}»</span>${boton({ a: 'sinCita', suelto: true, aria: 'Quitar cita' }, '×')}`
+    : '';
+}
+function pedirOq(texto: string) {
+  const s = texto.trim();
+  if (!s) {
+    $('#chm').focus();
+    return;
+  }
+  S.orqSug = null;
+  const c = ui.cita;
+  ui.cita = null;
+  pintarCita();
+  pedirAlOrquestador(s, c);
+}
+export function escucharCita() {
+  onDoc('selectionchange', e => {
+    const sl = ((e?.target as unknown as Document | undefined)?.defaultView || window).getSelection();
+    const t = sl?.toString().trim();
+    if (!sl || !t) return;
+    const a = sl.anchorNode,
+      n = (a?.nodeType === 1 ? (a as HTMLElement) : a?.parentElement)?.closest<HTMLElement>('.om.orq');
+    ui.seleccion = n ? { id: n.dataset.mid!, txt: t } : null;
+  });
+}
+export function escucharFormChat() {
+  escucharCaja($('#chf'), $('#chm'), () => S.orqSug, s => {
+    if (!s.trim()) return;
+    $('#chm').value = '';
+    pedirOq(s);
+  });
+}

@@ -1,0 +1,9 @@
+*.exe
+*.exe~
+/hiveagents
+rsrc_windows_386.syso
+*.db
+*.db-shm
+*.db-wal
+web/dist/
+node_modules/

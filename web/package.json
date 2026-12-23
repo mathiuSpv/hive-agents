@@ -1,0 +1,16 @@
+{
+  "name": "hiveagents-web",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "tipos": "tsc --noEmit",
+    "test": "node --import ./tests/md.ts --test tests/*.test.ts",
+    "capturas": "node tests/capturas.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "playwright-core": "1.66.0",
+    "typescript": "7.0.2"
+  }
+}

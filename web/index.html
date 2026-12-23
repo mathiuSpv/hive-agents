@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!--
+  HiveAgents: tablero de escritorio que reparte tareas entre sesiones de Claude Code ("empleados").
+  Uso: la sirve HiveAgents en su ventana (ver main.go, web.go y src/shim); todo se pide por chat al Orquestador.
+  Cada tarea corre `claude -p` en la carpeta de su proyecto; su agente es responsable y puede sumar equipo.
+  Las consultas suben por los responsables hasta la persona; permisos y pedidos llegan al chat y a notificaciones. Estado y logs en ~/.gestos.
+  Si la app se cierra, lo que estaba corriendo queda interrumpido y se reanuda con su sesión.
+  Diseño: sala de control; banda negra de lecturas, tablero en gris acero, rojo de alarma solo para lo que espera a la persona.
+-->
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HiveAgents</title>
+<meta name="claude:search" content="App de escritorio para coordinar sesiones de Claude Code como un equipo de empleados. Cada tarea se asigna a un rol y corre en su proyecto; cada responsable arma su equipo y las consultas suben por los responsables hasta la persona, que responde en el chat; el Orquestador, recibe pedidos en texto y los convierte en tareas. Tablero kanban con columnas de estado y medidor de uso del plan, en gris acero con acento rojo, como un panel de sala de control.">
+<link rel="stylesheet" href="/fuentes.css">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img id="logo" alt="">HiveAgents</div>
+  <div id="ro"></div>
+  <div class="acts"><button data-a="notif" id="notb" class="ico" title="Notificaciones" aria-label="Notificaciones">🔔</button><button data-a="ajustes" class="ico" title="Ajustes" aria-label="Ajustes">⚙️</button></div>
+</header>
+<div id="gate" class="strip" hidden></div>
+<div id="aviso" class="strip" hidden></div>
+<main><div id="izq"><nav id="pf" aria-label="Filtrar por proyecto"></nav><div id="board"></div></div><div id="split" title="Arrastrá para ajustar el alto del chat (doble clic: volver al tamaño inicial)"></div><aside id="inbox"><h2 id="cht">Chat<span id="chs"></span><button type="button" id="chpop" data-a="chatAparte" title="Abrir el chat en otra ventana" aria-label="Abrir el chat en otra ventana">⧉</button></h2><div id="chl"></div><form id="chf" class="caja"><button type="button" id="chbaj" class="baj" data-a="irFinal" data-id="chl" hidden>↓ Ir al último mensaje <kbd>Alt+↓</kbd></button><div id="chq" hidden></div><textarea id="chm" rows="2" placeholder="Pedí lo que necesites: proyectos, tareas, empleados (Ctrl+K · soltá archivos para adjuntar su ruta)"></textarea><button class="pri ib" title="Enviar" aria-label="Enviar">➤</button></form></aside></main>
+<div id="veil" data-a="cerrar" hidden></div>
+<section id="dws" hidden></section>
+<aside id="dw" hidden><div id="dwh"></div><div id="dwb"><div id="dwv"></div><div id="dwt"></div></div><form id="dwf" class="caja"><button type="button" id="dwbaj" class="baj" data-a="irFinal" data-id="dwb" hidden>↓ Ir al último mensaje <kbd>Alt+↓</kbd></button><textarea id="msg" rows="2"></textarea><button id="send" class="pri ib" title="Enviar" aria-label="Enviar">➤</button></form></aside>
+<aside id="notif" hidden><header class="oqh"><h2>Notificaciones</h2><button class="x" data-a="cerrar" aria-label="Cerrar">×</button></header><div id="notl"></div></aside>
+<dialog id="dlg"><form id="dlgf"></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
